@@ -3,6 +3,7 @@ import { FACILITIES } from '../data/facilities';
 import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
 import { engineerPower } from './mastery';
+import { boardsPerBatch } from './prestige';
 
 const level = (record: Record<string, number>, id: string) => Math.max(0, record[id] || 0);
 
@@ -53,7 +54,8 @@ export function batchPayout(s: GameState, batches: number, now = Date.now()): nu
   if (batches <= 0) return 0;
   const lotBonus = 1 + level(s.upgradeLevels, 'lot-bonus') * 0.20;
   const researchYield = 1 + level(s.rdLevels, 'batch-yield') * 0.10;
-  const perBatch = Math.max(0.25, incomePerMinute(s, now) / 24);
+  const boardYield = boardsPerBatch(s) / 12;
+  const perBatch = Math.max(0.25, incomePerMinute(s, now) / 24 * boardYield);
   return perBatch * batches * lotBonus * researchYield;
 }
 
