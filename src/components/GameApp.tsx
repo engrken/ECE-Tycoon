@@ -22,7 +22,7 @@ import { adService } from '../lib/adapters/ads';
 import { billing } from '../lib/adapters/billing';
 import { tapHaptic, successHaptic } from '../lib/adapters/haptics';
 import { exportSave, importSave, persistSave } from '../lib/adapters/storage';
-import { incomePerMinute, upgradeCost } from '../engine/economy';
+import { incomePerMinute, researchCost, upgradeCost } from '../engine/economy';
 import { compact, peso, pluralize } from '../engine/format';
 import { rankForLevel, xpForNextLevel } from '../engine/progression';
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
@@ -157,7 +157,7 @@ export function GameApp(){
             <Animated.View style={{height:8,width:38,borderRadius:7,backgroundColor:C.green,transform:[{translateX:dot.interpolate({inputRange:[0,1],outputRange:[0,260]})}]}}/>
           </View>}
           <View style={S.grid}>
-            {production.stations.map(([icon,title,subtitle])=><Pressable key={title} onPress={()=>{const now=Date.now(),remaining=stationCooldownUntil.current-now;if(remaining>0){notify(`Station recharging · ${Math.ceil(remaining/1000)}s`);return;}const processed=useGameStore.getState().processStation();if(processed){stationCooldownUntil.current=now+4000;gameAudio.play('station_boost_tap');notify(`${title} processed · +5% batch progress`);}}} style={S.station}>
+            {production.stations.map(([icon,title,subtitle])=><Pressable key={title} onPress={()=>{const now=Date.now(),remaining=stationCooldownUntil.current-now;if(remaining>0){notify(`Station recharging · ${Math.ceil(remaining/1000)}s`);return;}const processed=useGameStore.getState().processStation();if(processed){stationCooldownUntil.current=now+4000;gameAudio.play('station_boost_tap');const dispatchNote=processed.completedBatches?` · ${processed.completedBatches} batch dispatched`:'';const bonusNote=processed.bonusBoards?` · +${processed.bonusBoards} bonus board`:'';notify(`${title} processed · +${processed.progressPercent.toFixed(1)}% batch progress${dispatchNote}${bonusNote}`);}}} style={S.station}>
               <Text style={{fontSize:20,color:C.blue}}>{icon}</Text><Text style={S.label}>{title}</Text><Text style={S.tiny}>{subtitle}</Text>
             </Pressable>)}
           </View>
@@ -214,7 +214,7 @@ export function GameApp(){
       <Card><Text style={S.eyebrow}>TAPE-OUT PRESTIGE</Text><Text style={S.label}>{game.runLifetimeCredits>=PRESTIGE_THRESHOLD*Math.pow(2.5,game.prestigeCount)?'Tape-Out is ready':'Build lifetime run credits to qualify'}</Text><Btn title="CAREER PROFILE" kind="soft" onPress={()=>setModal('profile')}/></Card>
     </ScrollView>;
   };
-  const research=()=> <ScrollView contentContainerStyle={S.content}><View style={S.row}><Text style={S.title}>R&D</Text></View>{RD_UPGRADES.map(r=>{const level=game.rdLevels[r.id]||0,cost=upgradeCost(r.baseCost,r.growth,level),unlocked=game.unlockedFacilityIds.includes(r.unlock);return <Card key={r.id}><View style={S.row}><View style={{width:42,height:42,borderRadius:12,backgroundColor:C.paleBlue,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.blue}}>{r.icon}</Text></View><View style={{flex:1}}><Text style={S.label}>{r.title}</Text><Text style={S.sub}>{r.description}</Text><Text style={S.good}>{level>=60?'Mastery +'+(level-60):'Lv. '+level+'/60'} · +{level*5}% efficiency</Text></View></View><Btn title={!unlocked?`UNLOCKS WITH ${FACILITIES.find(f=>f.id===r.unlock)?.name||'FACILITY'}`:level>=60?(game.prestigeCount>=1?'MASTERY · '+peso(cost):'MAX · TAPE-OUT TO MASTER'):`RESEARCH · ${peso(cost)}`} kind={unlocked?'blue':'soft'} disabled={!unlocked||(level>=60&&game.prestigeCount<1)||game.credits<cost} onPress={()=>{if(useGameStore.getState().buyRd(r.id)){gameAudio.play('upgrade_buy');notify(`${r.title} researched`);}}}/></Card>;})}</ScrollView>;
+  const research=()=> <ScrollView contentContainerStyle={S.content}><View style={S.row}><Text style={S.title}>R&D</Text></View>{RD_UPGRADES.map(r=>{const level=game.rdLevels[r.id]||0,cost=researchCost(r.baseCost,r.growth,level,game),unlocked=game.unlockedFacilityIds.includes(r.unlock);return <Card key={r.id}><View style={S.row}><View style={{width:42,height:42,borderRadius:12,backgroundColor:C.paleBlue,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.blue}}>{r.icon}</Text></View><View style={{flex:1}}><Text style={S.label}>{r.title}</Text><Text style={S.sub}>{r.description}</Text><Text style={S.good}>{level>=60?'Mastery +'+(level-60):'Lv. '+level+'/60'}</Text></View></View><Btn title={!unlocked?`UNLOCKS WITH ${FACILITIES.find(f=>f.id===r.unlock)?.name||'FACILITY'}`:level>=60?(game.prestigeCount>=1?'MASTERY · '+peso(cost):'MAX · TAPE-OUT TO MASTER'):`RESEARCH · ${peso(cost)}`} kind={unlocked?'blue':'soft'} disabled={!unlocked||(level>=60&&game.prestigeCount<1)||game.credits<cost} onPress={()=>{if(useGameStore.getState().buyRd(r.id)){gameAudio.play('upgrade_buy');notify(`${r.title} researched`);}}}/></Card>;})}</ScrollView>;
   const team=()=>{
     const owned=teamMode==='ENGINEERS'?ENGINEERS.filter(e=>game.engineerIds.includes(e.id)):EQUIPMENT.filter(e=>game.equipmentIds.includes(e.id));
     const activeEngineerIds=new Set(Object.values(game.activeTeam));
