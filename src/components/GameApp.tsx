@@ -191,7 +191,7 @@ export function GameApp(){
           </View>
           <Text style={S.good}>● ACTIVE</Text>
         </View>
-        <Text style={S.sub}>Build the Philippines from its first Garage Bench through the electronics and semiconductor sectors. Each future country will begin its own fresh industrial campaign using the same opening progression; your career and collected team remain player-wide.</Text>
+        <Text style={S.sub}>Build {activeCountry.name} from its first Garage Bench through the electronics and semiconductor sectors. Every other country begins its own fresh industrial campaign using the same opening progression; your career and collected team remain player-wide.</Text>
         <Text style={S.eyebrow}>PLANNED INTERNATIONAL EXPANSION</Text>
         <View style={S.row}>
           {PLANNED_COUNTRY_CAMPAIGNS.map(country=><View key={country.id} style={[S.pill,{flex:1,opacity:0.82}]}>
