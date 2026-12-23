@@ -13,7 +13,8 @@
       "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/launcher/ic_launcher_foreground.png",
-        "backgroundImage": "./assets/launcher/ic_launcher_background.png"
+        "backgroundImage": "./assets/launcher/ic_launcher_background.png",
+        "monochromeImage": "./assets/launcher/ic_launcher_foreground.png"
       },
       "softwareKeyboardLayoutMode": "pan"
     },

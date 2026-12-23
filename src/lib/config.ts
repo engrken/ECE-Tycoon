@@ -13,4 +13,4 @@ export const DESIGN_COLORS={
  gold:'#F5B82E',goldLight:'#FDE073',goldDark:'#C28312',amber:'#F97316',coral:'#EF6A4D',violet:'#8B5CF6',violetLight:'#C4B5FD',violetDark:'#6D28D9',pinkSoft:'#DDD6FE'
 } as const;
 export const RARITY_COLORS={common:'#CBD5E1',rare:'#1A73E8',epic:'#8B5CF6',legendary:'#F5B82E'} as const;
-export const COLORS={...DESIGN_COLORS,canvas:DESIGN_COLORS.sky,card:DESIGN_COLORS.white,ink:DESIGN_COLORS.navy,muted:DESIGN_COLORS.slate,line:DESIGN_COLORS.border,greenDeep:DESIGN_COLORS.greenDark,red:DESIGN_COLORS.coral,paleBlue:DESIGN_COLORS.bluePale,paleGreen:DESIGN_COLORS.greenPale,paleViolet:DESIGN_COLORS.pinkSoft} as const;
+export const COLORS={...DESIGN_COLORS,canvas:DESIGN_COLORS.sky,card:DESIGN_COLORS.white,ink:DESIGN_COLORS.navy,muted:DESIGN_COLORS.slate,line:DESIGN_COLORS.border,greenDeep:DESIGN_COLORS.greenDark,cyan:DESIGN_COLORS.teal,red:DESIGN_COLORS.coral,paleBlue:DESIGN_COLORS.bluePale,paleGreen:DESIGN_COLORS.greenPale,paleViolet:DESIGN_COLORS.pinkSoft} as const;
