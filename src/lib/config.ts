@@ -1,6 +1,6 @@
 export const APP_NAME='Bench to Fab: ECE Tycoon';
 export const PACKAGE_ID='com.benchtofab.ecetycoon';
-export const SAVE_SCHEMA_VERSION=6;
+export const SAVE_SCHEMA_VERSION=7;
 export const CONTENT_VERSION='1.0.8';
 export const RELEASE_CHANNEL='TEST';
 // Keep guest cloud saves disabled in the tester build until database isolation and helper routines are production-ready.
