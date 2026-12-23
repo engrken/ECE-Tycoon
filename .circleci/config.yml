@@ -25,7 +25,7 @@ jobs:
           with:
             package-manager: npm
             cache: false
-            override-command: npm install --no-package-lock --no-audit --no-fund
+            override-command: npm install --no-audit --no-fund
       - run:
           name: App TypeScript typecheck
           command: npm run typecheck
