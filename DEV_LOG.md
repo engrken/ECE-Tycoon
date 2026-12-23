@@ -156,3 +156,9 @@
 
 - Permanent mock offers (No Forced Ads, Double Income, Master Engineers Pack) are now one-time entitlements; repeat taps are rejected in the store layer and the UI shows OWNED.
 - Master Engineers Pack grants Mika, Aya, Bea, and Sam at 1/5 stars. Existing pack engineers advance a star, and a duplicate already at 5/5 converts into one Wildcard Shard. The pack updates daily card-collection progress by four.
+
+
+## 2026-12-23 — Audio startup preferences and support entry
+
+- Audio players now initialize only after the local save has hydrated, applying the saved mute and volume preferences before ambient playback starts. The audio player does not start when save recovery is paused.
+- Added a concise Support / Feedback entry in Settings that directs reports to the project's GitHub Issues page.
