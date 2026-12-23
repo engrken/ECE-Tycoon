@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - cloud-save-foundation
+    paths-ignore:
+      - '.circleci/**'
+      - '.github/workflows/**'
+      - '**.md'
 
 permissions:
   contents: read
