@@ -35,7 +35,7 @@ function campaignProgress(overrides = {}) {
   };
 }
 
-let campaignModule, migrationModule, prestigeModule, countries;
+let campaignModule, migrationModule, prestigeModule, economyModule, gachaModule, masteryModule, rewardsModule, progressionModule, countries;
 function loadModules() {
   execFileSync(process.execPath, [
     compiler, '--target', 'ES2022', '--module', 'Node16', '--moduleResolution', 'Node16',
@@ -43,11 +43,21 @@ function loadModules() {
     '--rootDir', path.join(root, 'src'), '--outDir', temp,
     path.join(root, 'src/engine/campaigns.ts'),
     path.join(root, 'src/engine/prestige.ts'),
+    path.join(root, 'src/engine/economy.ts'),
+    path.join(root, 'src/engine/gacha.ts'),
+    path.join(root, 'src/engine/mastery.ts'),
+    path.join(root, 'src/engine/rewards.ts'),
+    path.join(root, 'src/engine/progression.ts'),
     path.join(root, 'src/lib/validation/migrations.ts')
   ], { cwd: root, stdio: 'inherit' });
   campaignModule = require(path.join(temp, 'engine/campaigns.js'));
   migrationModule = require(path.join(temp, 'lib/validation/migrations.js'));
   prestigeModule = require(path.join(temp, 'engine/prestige.js'));
+  economyModule = require(path.join(temp, 'engine/economy.js'));
+  gachaModule = require(path.join(temp, 'engine/gacha.js'));
+  masteryModule = require(path.join(temp, 'engine/mastery.js'));
+  rewardsModule = require(path.join(temp, 'engine/rewards.js'));
+  progressionModule = require(path.join(temp, 'engine/progression.js'));
   countries = require(path.join(temp, 'data/countries.js'));
 }
 function withSouthKoreaPlayable(run) {
@@ -154,7 +164,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
     patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
     countryCampaigns: { 'south-korea': legacyKorea }
   });
-  assert.equal(migrated.saveVersion, 7);
+  assert.equal(migrated.saveVersion, 8);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.activeCountryId, 'philippines');
   assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
@@ -195,6 +205,152 @@ test('auto-upgrade intervals use robust elapsed-time boundaries', () => {
   assert.equal(prestigeModule.countElapsedIntervals(30, 15), 0);
   assert.equal(prestigeModule.countElapsedIntervals(0, 30, 15), 2);
   assert.equal(prestigeModule.countElapsedIntervals(0, 30, 0), 0);
+});
+
+
+function economyState(overrides = {}) {
+  return makeGame({
+    unlockedFacilityIds: ['garage-bench'],
+    activeTeam: {},
+    engineerIds: [],
+    engineerStars: {},
+    engineerMastery: {},
+    equipmentIds: [],
+    patentCredits: 0,
+    patentNodes: [],
+    upgradeLevels: {},
+    rdLevels: {},
+    ownedPerks: [],
+    boostEndsAt: 0,
+    ...overrides
+  });
+}
+
+test('base income starts from unlocked facility production only', () => {
+  assert.equal(economyModule.incomePerMinute(economyState(), 1000), 12);
+  assert.equal(economyModule.incomePerMinute(economyState({ unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'] }), 1000), 46);
+});
+
+test('income modifiers stack only from owned and assigned player assets', () => {
+  const base = economyState();
+  const staffed = economyState({
+    engineerIds: ['mika'],
+    activeTeam: { Lead: 'mika' },
+    engineerStars: { mika: 1 }
+  });
+  const equipped = economyState({ equipmentIds: ['dmm'] });
+  assert.ok(Math.abs(economyModule.incomePerMinute(staffed, 1000) - 12.4608) < 1e-9);
+  assert.equal(economyModule.incomePerMinute(equipped, 1000), 12.6);
+  assert.ok(economyModule.incomePerMinute(base, 1000) < economyModule.incomePerMinute(staffed, 1000));
+});
+
+test('timed income boosts expire at their exact deadline', () => {
+  const boosted = economyState({ boostEndsAt: 2000 });
+  assert.equal(economyModule.incomePerMinute(boosted, 1999), 24);
+  assert.equal(economyModule.incomePerMinute(boosted, 2000), 12);
+});
+
+test('Patent Tree and Patent Credits income bonuses remain explicit multipliers', () => {
+  const noPatent = economyState();
+  const localYield = economyState({ patentNodes: ['base-yield'] });
+  const unspentCredits = economyState({ patentCredits: 2 });
+  assert.equal(economyModule.incomePerMinute(localYield, 1000), 15);
+  assert.equal(economyModule.incomePerMinute(unspentCredits, 1000), 14.4);
+  assert.equal(economyModule.incomePerMinute(noPatent, 1000), 12);
+});
+
+test('production speed and manual station progress use the documented upgrade effects', () => {
+  const upgraded = economyState({
+    upgradeLevels: { intake: 2, conveyor: 1, 'dispatch-speed': 1, 'diagnostic-speed': 1 },
+    rdLevels: { 'esd-conveyor': 2, 'rush-diagnostics': 15 }
+  });
+  assert.ok(Math.abs(economyModule.productionSpeedMultiplier(upgraded) - 1.82) < 1e-9);
+  assert.equal(economyModule.stationProgressFraction(upgraded), 0.1);
+  assert.equal(economyModule.stationProgressFraction(economyState({ rdLevels: { 'rush-diagnostics': 99 } })), 0.1);
+});
+
+test('R&D discounts are capped at 50 percent and never make a purchase free', () => {
+  const undiscounted = economyState();
+  const discounted = economyState({ rdLevels: { 'rd-automation': 10 } });
+  const overDiscounted = economyState({ rdLevels: { 'rd-automation': 25 } });
+  assert.equal(economyModule.researchCost(100, 2, 2, undiscounted), 400);
+  assert.equal(economyModule.researchCost(100, 2, 2, discounted), 200);
+  assert.equal(economyModule.researchCost(1, 1.1, 0, overDiscounted), 1);
+  assert.equal(economyModule.researchCost(100, 2, 0, overDiscounted), 50);
+});
+
+test('batch payouts respect Patent batch capacity and lot/research yield', () => {
+  const base = economyState();
+  const improved = economyState({
+    patentNodes: ['extra-batches'],
+    upgradeLevels: { 'lot-bonus': 2 },
+    rdLevels: { 'batch-yield': 3 }
+  });
+  assert.equal(economyModule.batchPayout(base, 1, 1000), 0.5);
+  assert.ok(Math.abs(economyModule.batchPayout(improved, 1, 1000) - 1.1375) < 1e-9);
+  assert.equal(economyModule.batchPayout(base, 0, 1000), 0);
+});
+
+test('base and Patent-adjusted gacha odds each total exactly 100 percent', () => {
+  for (const table of [gachaModule.ENGINEER_GACHA_RATES, gachaModule.EQUIPMENT_GACHA_RATES]) {
+    for (const tier of ['basic', 'premium']) {
+      const rates = table[tier];
+      assert.equal(Object.values(rates).reduce((sum, value) => sum + value, 0), 100);
+      const adjusted = gachaModule.withPatentDropBonus(rates, true);
+      assert.equal(Object.values(adjusted).reduce((sum, value) => sum + value, 0), 100);
+      assert.deepEqual(gachaModule.withPatentDropBonus(rates, false), rates);
+    }
+  }
+});
+
+test('rarity rolls respect cumulative probability boundaries', () => {
+  const rates = gachaModule.ENGINEER_GACHA_RATES.basic;
+  assert.equal(gachaModule.rollRarity(rates, () => 0), 'Common');
+  assert.equal(gachaModule.rollRarity(rates, () => 0.55), 'Rare');
+  assert.equal(gachaModule.rollRarity(rates, () => 0.85), 'Epic');
+  assert.equal(gachaModule.rollRarity(rates, () => 0.97), 'Legendary');
+});
+
+test('equipment rarity thresholds and deterministic rarity selection remain stable', () => {
+  assert.equal(gachaModule.equipmentRarity(0.1), 'Common');
+  assert.equal(gachaModule.equipmentRarity(0.11), 'Rare');
+  assert.equal(gachaModule.equipmentRarity(0.2), 'Rare');
+  assert.equal(gachaModule.equipmentRarity(0.21), 'Epic');
+  assert.equal(gachaModule.equipmentRarity(0.26), 'Epic');
+  assert.equal(gachaModule.equipmentRarity(0.27), 'Legendary');
+  const items = [{ name: 'common', rarity: 'Common' }, { name: 'legendary', rarity: 'Legendary' }];
+  assert.equal(gachaModule.pickByRarity(items, 'Legendary', item => item.rarity, () => 0).name, 'legendary');
+  assert.equal(gachaModule.pickByRarity(items, 'Epic', item => item.rarity, () => 0.99).name, 'legendary');
+});
+
+test('engineer mastery cost and power scale monotonically', () => {
+  const engineer = { id: 'sample', name: 'Sample', role: 'Lead', rarity: 'Rare', boost: 0.12 };
+  assert.equal(masteryModule.engineerMasteryCost(0), 3);
+  assert.equal(masteryModule.engineerMasteryCost(1), 5);
+  assert.equal(masteryModule.engineerMasteryCost(5), 13);
+  assert.ok(masteryModule.engineerPower(engineer, 5, 0) > masteryModule.engineerPower(engineer, 1, 0));
+  assert.ok(masteryModule.engineerPower(engineer, 1, 10) > masteryModule.engineerPower(engineer, 1, 0));
+});
+
+test('daily login reward milestones and invalid inputs remain finite', () => {
+  assert.deepEqual(rewardsModule.dailyLoginReward(100, 1), { credits: 300, gems: 0 });
+  assert.deepEqual(rewardsModule.dailyLoginReward(100, 7), { credits: 3000, gems: 5 });
+  assert.deepEqual(rewardsModule.dailyLoginReward(100, 15), { credits: 6000, gems: 10 });
+  assert.deepEqual(rewardsModule.dailyLoginReward(100, 30), { credits: 12000, gems: 30 });
+  assert.deepEqual(rewardsModule.dailyLoginReward(100, 45), { credits: 2000, gems: 0 });
+  assert.deepEqual(rewardsModule.dailyLoginReward(-100, 7), { credits: 1, gems: 5 });
+  assert.ok(Number.isFinite(rewardsModule.dailyLoginReward(Number.NaN, Number.NaN).credits));
+  assert.ok(Number.isFinite(rewardsModule.dailyLoginReward(Number.POSITIVE_INFINITY, 30).credits));
+});
+
+test('career XP thresholds and professional rank labels stay aligned', () => {
+  assert.equal(progressionModule.xpForNextLevel(1), 150);
+  assert.equal(progressionModule.rankForLevel(1), 'Apprentice');
+  assert.equal(progressionModule.rankForLevel(5), 'Bench Technician');
+  assert.equal(progressionModule.rankForLevel(10), 'Junior ECE');
+  assert.equal(progressionModule.rankForLevel(20), 'Licensed ECE');
+  assert.equal(progressionModule.rankForLevel(60), 'Distinguished Fellow I');
+  assert.equal(progressionModule.rankForLevel(70), 'Distinguished Fellow II');
 });
 
 test('future save versions fail closed instead of being overwritten', () => {
