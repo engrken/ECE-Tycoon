@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward, canGrantMockProduct, canStartRewardedAd } from '../engine/monetization';
+import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward, canGrantMockProduct, FREE_REWARDED_AD_DAILY_LIMIT } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -227,7 +227,11 @@ export const useGameStore = create<Store>((set, get) => ({
     if (!Number.isSafeInteger(now) || now <= 0) return false;
     const previous = get().game;
     const g = resetDaily(previous);
-    if (!canStartRewardedAd(g.dailyRewardedAdsShown, g.lastRewardedAdAt, now)) {
+    // Eligibility is checked before opening the placement. Once the adapter
+    // reports an actual impression, count it even if the device clock changes
+    // while the ad is loading or the player later cancels.
+    if (!Number.isSafeInteger(g.dailyRewardedAdsShown) || g.dailyRewardedAdsShown < 0
+      || g.dailyRewardedAdsShown >= FREE_REWARDED_AD_DAILY_LIMIT) {
       if (g !== previous) set({ game: g });
       return false;
     }
