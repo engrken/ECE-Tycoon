@@ -4,6 +4,7 @@ import { ENGINEERS } from '../../data/engineers';
 import { DAILY_TASKS } from '../../data/tasks';
 import { COUNTRY_CAMPAIGNS, INITIAL_COUNTRY_ID } from '../../data/countries';
 import type { CountryCampaignProgress, GameState } from '../../types/game';
+import { AD_FREE_DAILY_REWARD_LIMIT } from '../../engine/monetization';
 
 const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 'garage-bench' };
 const defaults: GameState = {
@@ -13,7 +14,7 @@ const defaults: GameState = {
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
   totalPlaySeconds: 0, campaignPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
-  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0,
+  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0, dailyAdFreeClaims: 0;
   dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0,
   dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
   totalResearchPurchased: 0, totalFacilityUnlocks: 0,
@@ -141,6 +142,14 @@ function migrateV7ToV8(source: Record<string, unknown>): Record<string, unknown>
     saveVersion: 8
   };
 }
+
+function migrateV8ToV9(source: Record<string, unknown>): Record<string, unknown> {
+  const rawClaims = source.dailyAdFreeClaims;
+  const dailyAdFreeClaims = typeof rawClaims === 'number' && Number.isSafeInteger(rawClaims) && rawClaims >= 0
+    ? Math.min(AD_FREE_DAILY_REWARD_LIMIT, rawClaims)
+    : 0;
+  return { ...source, dailyAdFreeClaims, saveVersion: 9 };
+}
 export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
@@ -159,6 +168,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 5) migrated = migrateV5ToV6(migrated);
     else if (version === 6) migrated = migrateV6ToV7(migrated);
     else if (version === 7) migrated = migrateV7ToV8(migrated);
+    else if (version === 8) migrated = migrateV8ToV9(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);

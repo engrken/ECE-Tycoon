@@ -500,3 +500,15 @@
 - Renamed the Career Profile's Patent Tree section to include the active country's name, avoiding the impression that its nodes apply globally.
 - This is a presentation-only source change on top of save schema version 7. No app version or Android version code was bumped while the release remains unvalidated.
 - No dependency install, TypeScript/Expo validation, GitHub Actions run, APK build, device QA, EAS operation, deployment, Neon mutation, or PR merge was performed.
+
+
+## 2026-12-23 — No Ads offer and rewarded placement policy
+
+- Reframed the legacy `no-forced-ads` entitlement as **NO ADS · LIFETIME**, preserving the stored entitlement ID so existing saves retain ownership.
+- Set a proposed Philippine one-time display price of ₱149.00. It is not connected to Google Play Billing and no payment is taken in TEST mode.
+- Defined the ad policy as optional rewarded placements only; no forced interstitial, launch, or banner ads.
+- Replaced the unlimited rewarded-ad bypass with five instant ad-free reward claims per local calendar day, shared across eligible boosts, gems, free engineer/equipment pulls, and doubled offline earnings. Existing daily game caps remain in place.
+- Added save schema v9 with a guarded dailyAdFreeClaims counter and v8→v9 migration; the counter resets with the other daily counters.
+- Updated Shop labels, Settings/privacy/What's New disclosures, tester acceptance checks, README, and monetization design documentation. The current app/package version metadata remains 1.0.8 / Android versionCode 4; version bump is reserved for release preparation after validation.
+- Kept `MockAdAdapter` and `MockBillingAdapter`; no ad SDK, Play Billing SDK, product configuration, package additions, Actions run, APK build, deployment, or charge was initiated.
+- Validation is pending: the systems suite was expanded from 29 to 33 cases but not executed. TypeScript, Expo Doctor, APK build, and physical-device QA remain outstanding.

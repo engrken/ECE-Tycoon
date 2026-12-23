@@ -30,7 +30,7 @@ export const SaveSchema = z.object({
   boardsInspected: finite, totalPlaySeconds: finite, campaignPlaySeconds: finite, tasksClaimed: z.array(z.string()),
   dailyDispatches: finite, dailyBoardsInspected: finite, dailyPlaySeconds: finite, dailyUpgradeCount: finite,
   dailyResearchCount: finite, dailyCollectionCount: finite, dailyTaskGemsClaimed: z.number().int().min(0).max(10),
-  dailyTaskGemRewards: z.record(z.string(), counter), dailyGemClaims: z.number().int().min(0).max(3),
+  dailyTaskGemRewards: z.record(z.string(), counter), dailyGemClaims: z.number().int().min(0).max(3), dailyAdFreeClaims: z.number().int().min(0).max(5),
   dailyRewardClaimed: counter, dailyRewardStreak: counter, lastDailyClaimAt: finite,
   dailyEngineerPulls: counter, dailyEquipmentPulls: counter, dailyPullResetDate: z.string(),
   totalUpgradesPurchased: counter, totalResearchPurchased: counter, totalFacilityUnlocks: counter,
