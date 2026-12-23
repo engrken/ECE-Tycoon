@@ -387,3 +387,11 @@
 - Expanded the reviewed-but-unapplied SQL operator script to create both functions as `SECURITY DEFINER`, set a fixed search path, fully qualify table references, revoke function execution from `PUBLIC`, and grant only `EXECUTE` to `ece_tycoon_api`.
 - The app role grant plan now contains no table-level DELETE; table operations are limited to column-scoped SELECT/INSERT/UPDATE and the two explicit function calls. The functions are owned by the migration executor, which must be `neondb_owner`.
 - No SQL was executed in Neon. The functions and narrowed grants are not installed; the updated API must not be deployed until an operator has reviewed and applied the companion SQL after separate disposable-database testing.
+
+
+## 2026-12-23 — Record remaining guest row-isolation risk
+
+- A read-only catalog query confirmed row-level security is disabled on all four `game_cloud` tables (`relrowsecurity=false`, `relforcerowsecurity=false`). The API role does not have `BYPASSRLS`, but that is not an isolation guarantee while RLS is off.
+- Documented that guest isolation currently depends on token validation, server-derived guest IDs, and parameterized SQL predicates. The service role can still read save/session rows across guests if its credential is compromised or a future query omits the guest predicate.
+- Added a release-readiness follow-up to move guest-scoped reads/writes behind token-validating SECURITY DEFINER functions or design a trusted RLS context. A caller-controlled custom setting alone is not sufficient.
+- No Neon RLS setting, policy, data, grant, function, or branch was changed.

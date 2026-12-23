@@ -77,3 +77,14 @@ The API code now calls `game_cloud.delete_guest_account_for_token(text)` and `ga
 The delete function accepts only the SHA-256 hash of the presented token and deletes the account only when that token hash maps to a non-revoked, unexpired session. The cleanup function preserves the global one-hour maintenance marker, minimum 30-day retention since expiry/revocation, 50-account batch cap, and 100-row rate-limit fingerprint cleanup cap.
 
 These routines are not present in Neon yet. Before deploying the updated API, an operator must review and apply the SQL as `neondb_owner`, after testing the function bodies on a disposable PostgreSQL database. No Neon function, grant, row, schema, or branch was changed in this work.
+
+
+## Residual risk — database row isolation
+
+A read-only PostgreSQL catalog inspection confirmed that row-level security is disabled (`relrowsecurity = false`, `relforcerowsecurity = false`) on all four `game_cloud` tables. The `ece_tycoon_api` role does not have `BYPASSRLS`, but that does not provide protection while RLS is disabled.
+
+The API currently derives `guestId` from a validated opaque token and uses parameterized SQL with that ID for save reads, writes, and conflict checks. This is application-enforced isolation, not database-enforced per-guest isolation. The proposed narrow grants still permit the service role to read save rows and session metadata across guest accounts if the API credential is compromised or a future query omits the guest predicate.
+
+Before broad public release, consider moving guest-scoped reads/writes and session validation behind fixed-purpose `SECURITY DEFINER` functions that accept a token hash and enforce the guest relationship internally. That is a broader change than the current delete/cleanup functions. Alternatively, a reviewed RLS design must derive tenant identity from a trusted, non-user-spoofable context; a caller-settable custom GUC alone is not a security boundary. This item remains open and is not covered by the current grant script.
+
+No RLS settings, policies, tables, rows, grants, or functions were changed during this inspection.

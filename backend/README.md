@@ -56,3 +56,8 @@ The existing API role was inspected read-only and found to have broad table-leve
 Instead, the script creates two `SECURITY DEFINER` functions owned by `neondb_owner`: `delete_guest_account_for_token(text)` deletes only the guest account belonging to a currently valid token, while `prune_expired_cloud_data()` preserves the hourly maintenance marker and its existing 30-day/50-account/100-fingerprint cleanup bounds. `PUBLIC` execution is revoked; `ece_tycoon_api` receives `EXECUTE` only. Both functions use a fixed safe search path and fully qualified table names.
 
 **Operator step only:** review and apply this SQL as `neondb_owner` only after testing against a separate disposable PostgreSQL database. It is not run from CI, application startup, or Vercel deployment. Once applied, deploy the matching API code; the application now calls these functions rather than issuing direct DELETE statements. No grants, functions, rows, or schema objects were changed by committing this source.
+
+
+### Remaining row-isolation limitation
+
+The live schema currently has RLS disabled on all four `game_cloud` tables. The API scopes queries to a guest ID derived from a valid device token and uses parameterized SQL, but the database does not yet enforce per-guest row isolation. This is documented in `SECURITY_REVIEW.md` as a follow-up before broad public release; the delete/cleanup functions in the operator script do not resolve cross-guest SELECT access.
