@@ -14,6 +14,7 @@ function campaignSnapshot(game: GameState): CountryCampaignProgress {
     boostEndsAt: game.boostEndsAt,
     speedBoostEndsAt: game.speedBoostEndsAt,
     batchProgress: game.batchProgress,
+    campaignPlaySeconds: game.campaignPlaySeconds,
     patentNodes: [...game.patentNodes]
   };
 }
@@ -33,6 +34,7 @@ function freshCountryCampaign(countryId: string): CountryCampaignProgress {
     boostEndsAt: 0,
     speedBoostEndsAt: 0,
     batchProgress: 0,
+    campaignPlaySeconds: 0,
     patentNodes: []
   };
 }
