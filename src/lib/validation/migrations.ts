@@ -2,11 +2,12 @@ import { SAVE_SCHEMA_VERSION, CONTENT_VERSION } from '../config';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../../data/upgrades';
 import { ENGINEERS } from '../../data/engineers';
 import { DAILY_TASKS } from '../../data/tasks';
-import type { GameState } from '../../types/game';
+import { COUNTRY_CAMPAIGNS, INITIAL_COUNTRY_ID } from '../../data/countries';
+import type { CountryCampaignProgress, GameState } from '../../types/game';
 
 const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 'garage-bench' };
 const defaults: GameState = {
-  saveVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, activeCountryId: 'philippines', credits: 420, gems: 3, patentCredits: 0,
+  saveVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, activeCountryId: INITIAL_COUNTRY_ID, countryCampaigns: {}, credits: 420, gems: 3, patentCredits: 0,
   careerXp: 0, careerLevel: 1, totalCareerXpEarned: 0, prestigeCount: 0, wildcardShards: 0, runLifetimeCredits: 420,
   lastSavedAt: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
@@ -30,6 +31,26 @@ const asNonNegativeIntRecord = (value: unknown, maximum = Number.MAX_SAFE_INTEGE
   }
   return result;
 };
+function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | null {
+  const record = asRecord(value);
+  const numeric = ['credits', 'patentCredits', 'runLifetimeCredits', 'boostEndsAt', 'speedBoostEndsAt', 'batchProgress'];
+  if (numeric.some(key => typeof record[key] !== 'number' || !Number.isFinite(record[key]) || (record[key] as number) < 0)) return null;
+  if (typeof record.prestigeCount !== 'number' || !Number.isSafeInteger(record.prestigeCount) || record.prestigeCount < 0) return null;
+  if (typeof record.activeFacilityId !== 'string' || !Array.isArray(record.unlockedFacilityIds)) return null;
+  return {
+    credits: record.credits as number,
+    patentCredits: record.patentCredits as number,
+    prestigeCount: record.prestigeCount,
+    runLifetimeCredits: record.runLifetimeCredits as number,
+    unlockedFacilityIds: [...new Set(record.unlockedFacilityIds.filter((id): id is string => typeof id === 'string'))],
+    activeFacilityId: record.activeFacilityId,
+    upgradeLevels: asNonNegativeIntRecord(record.upgradeLevels),
+    rdLevels: asNonNegativeIntRecord(record.rdLevels),
+    boostEndsAt: record.boostEndsAt as number,
+    speedBoostEndsAt: record.speedBoostEndsAt as number,
+    batchProgress: record.batchProgress as number
+  };
+}
 const sumLevels = (value: unknown) => Object.values(asRecord(value)).reduce<number>(
   (total, level) => total + (typeof level === 'number' && Number.isFinite(level) && level > 0 ? Math.floor(level) : 0), 0
 );
@@ -71,6 +92,9 @@ function migrateV4ToV5(source: Record<string, unknown>): Record<string, unknown>
     ? source.activeCountryId : 'philippines';
   return { ...source, activeCountryId, saveVersion: 5 };
 }
+function migrateV5ToV6(source: Record<string, unknown>): Record<string, unknown> {
+  return { ...source, countryCampaigns: asRecord(source.countryCampaigns), saveVersion: 6 };
+}
 export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
@@ -86,6 +110,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 2) migrated = migrateV2ToV3(migrated);
     else if (version === 3) migrated = migrateV3ToV4(migrated);
     else if (version === 4) migrated = migrateV4ToV5(migrated);
+    else if (version === 5) migrated = migrateV5ToV6(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -93,7 +118,7 @@ export function migrateSave(raw: unknown): GameState {
   const current = { ...defaults, ...migrated } as GameState;
   current.saveVersion = SAVE_SCHEMA_VERSION;
   current.contentVersion = CONTENT_VERSION;
-  if (typeof current.activeCountryId !== 'string' || !/^[a-z0-9-]{2,64}$/.test(current.activeCountryId)) current.activeCountryId = 'philippines';
+  if (typeof current.activeCountryId !== 'string' || !COUNTRY_CAMPAIGNS.some(country => country.id === current.activeCountryId && country.status === 'active')) current.activeCountryId = INITIAL_COUNTRY_ID;
   current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.upgradeLevels) };
   current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.rdLevels) };
   current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerStars, 5) };
@@ -103,6 +128,26 @@ export function migrateSave(raw: unknown): GameState {
   current.unlockedFacilityIds = [...new Set(current.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
   if (!current.unlockedFacilityIds.includes('garage-bench')) current.unlockedFacilityIds.unshift('garage-bench');
   if (!current.unlockedFacilityIds.includes(current.activeFacilityId)) current.activeFacilityId = current.unlockedFacilityIds[0] || 'garage-bench';
+  const preservedCampaigns: Record<string, CountryCampaignProgress> = {};
+  for (const [countryId, value] of Object.entries(asRecord(current.countryCampaigns))) {
+    if (!/^[a-z0-9-]{2,64}$/.test(countryId)) continue;
+    const progress = normalizeCountryCampaign(value);
+    if (progress) preservedCampaigns[countryId] = progress;
+  }
+  preservedCampaigns[current.activeCountryId] = {
+    credits: current.credits,
+    patentCredits: current.patentCredits,
+    prestigeCount: current.prestigeCount,
+    runLifetimeCredits: current.runLifetimeCredits,
+    unlockedFacilityIds: [...current.unlockedFacilityIds],
+    activeFacilityId: current.activeFacilityId,
+    upgradeLevels: { ...current.upgradeLevels },
+    rdLevels: { ...current.rdLevels },
+    boostEndsAt: current.boostEndsAt,
+    speedBoostEndsAt: current.speedBoostEndsAt,
+    batchProgress: current.batchProgress
+  };
+  current.countryCampaigns = preservedCampaigns;
   current.settings = { ...defaults.settings, ...(current.settings || {}) };
   return current;
 }
