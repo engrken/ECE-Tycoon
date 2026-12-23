@@ -9,3 +9,5 @@ ios/
 *.p8
 *.p12
 *.mobileprovision
+_zip_staging/
+bench_to_fab_ece_assets.zip
