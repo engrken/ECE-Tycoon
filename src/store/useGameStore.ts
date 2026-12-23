@@ -8,8 +8,8 @@ import { FACILITIES, getSectorUnlockStatus } from '../data/facilities';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
-import { PATENT_NODES, PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
-import { batchCapacity, boardsPerBatch, countElapsedIntervals } from '../engine/prestige';
+import { PATENT_NODES } from '../data/prestige';
+import { batchCapacity, boardsPerBatch, calculateTapeOut, countElapsedIntervals } from '../engine/prestige';
 import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
 import { DAILY_TASKS } from '../data/tasks';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity, withPatentDropBonus } from '../engine/gacha';
@@ -317,14 +317,11 @@ export const useGameStore = create<Store>((set, get) => ({
       offlineCredits: 0, offlineElapsedMs: 0 };
   }),
   tapeOut: () => {
-    const g = get().game, threshold = PRESTIGE_THRESHOLD * Math.pow(2.5, g.prestigeCount);
-    if (g.runLifetimeCredits < threshold) return 0;
-    const patents = Math.max(1, Math.floor(Math.pow(g.runLifetimeCredits / threshold, .4)));
-    const startingCredits = (g.patentNodes.includes('faster-start') ? 2500 : 500) + patents * 50;
-    const next = { ...g, credits: startingCredits, patentCredits: g.patentCredits + patents, prestigeCount: g.prestigeCount + 1,
-      runLifetimeCredits: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
-      upgradeLevels: {}, rdLevels: {}, batchProgress: 0, lastSavedAt: Date.now() };
-    set({ game: next }); save(next); return patents;
+    const result = calculateTapeOut(get().game);
+    if (!result) return 0;
+    set({ game: result.game });
+    save(result.game);
+    return result.patents;
   },
   reset: async () => {
     // Switch memory first so checkpoints queued while storage is clearing can
