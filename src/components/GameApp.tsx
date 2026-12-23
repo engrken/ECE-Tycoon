@@ -272,7 +272,9 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
   const [cloudNote,setCloudNote]=useState('');
   const close=()=>setModal(null),store=useGameStore.getState();
   useEffect(()=>{
+    if(modal!=='settings')return;
     let active=true;
+    setCloudSessionLoadState('checking');
     void getStoredCloudSession().then(session=>{
       if(!active)return;
       setCloudSession(session);
@@ -283,7 +285,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
       setCloudNote('Secure device storage could not be read. Cloud Save is locked to protect any existing guest save. Close and reopen Settings to retry.');
     });
     return()=>{active=false;};
-  },[]);
+  },[modal]);
 
   const claim=!!game.lastDailyClaimAt&&new Date(game.lastDailyClaimAt).toDateString()===new Date().toDateString();
   const expectedStreak=claim?game.dailyRewardStreak:(game.lastDailyClaimAt&&new Date(game.lastDailyClaimAt).toDateString()===new Date(Date.now()-86400000).toDateString()?game.dailyRewardStreak+1:1);
