@@ -18,7 +18,7 @@ import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, withPatentDropBonus, type GachaTier } from '../engine/gacha';
 import { SHOP_OFFERS } from '../data/shop';
-import { PLAY_PRODUCT_IDS } from '../engine/monetization';
+import { AD_FREE_DAILY_REWARD_LIMIT, adFreeRewardsRemaining, PLAY_PRODUCT_IDS } from '../engine/monetization';
 import { checkGooglePlayBillingReady, verifyGooglePlayPurchase } from '../lib/adapters/billing';
 import { DAILY_TASKS } from '../data/tasks';
 import { PATENT_NODES, PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
@@ -92,7 +92,14 @@ export function GameApp(){
   const [reveal,setReveal]=useState(''),[notice,setNotice]=useState('');
   const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
-  const rewardPolicyLabel='REWARDED ADS UNAVAILABLE · NO SIMULATED ADS ARE SHOWN';
+  const hasNoAdsEntitlement=game.ownedPerks.includes('no-forced-ads');
+  const noAdsClaimsRemaining=adFreeRewardsRemaining(game.dailyAdFreeClaims);
+  const canClaimAdFreeReward=hasNoAdsEntitlement&&noAdsClaimsRemaining>0;
+  const rewardPolicyLabel=hasNoAdsEntitlement
+    ? noAdsClaimsRemaining>0
+      ? `NO ADS ACTIVE · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} SHARED INSTANT CLAIMS LEFT TODAY`
+      : 'NO ADS ACTIVE · DAILY CLAIMS USED · RESETS AT MIDNIGHT'
+    : 'REWARDED ADS UNAVAILABLE · NO SIMULATED ADS ARE SHOWN';
   const active=FACILITIES.find(f=>f.id===game.activeFacilityId)||FACILITIES[0];
   const activeCountry=getCountryCampaign(game.activeCountryId);
   const taskProgress=(id:string)=>id==='dispatch'?game.dailyDispatches:id==='inspect'?game.dailyBoardsInspected:id==='play'?Math.floor(game.dailyPlaySeconds/60):id==='upgrade'?game.dailyUpgradeCount:id==='research'?game.dailyResearchCount:game.dailyCollectionCount;
@@ -265,9 +272,21 @@ export function GameApp(){
   useEffect(()=>{const animation=Animated.loop(Animated.timing(dot,{toValue:1,duration:4200,useNativeDriver:true}));animation.start();return()=>animation.stop();},[]);
 
   const reward=(kind:'income'|'speed'|'gem'|'engineer'|'equipment'|'offline')=>{
-    notify(kind==='offline'
-      ? 'Double offline rewards are unavailable until a real rewarded-ad provider is configured.'
-      : 'Real rewarded ads are not configured yet. No ad was shown and no reward was granted.');
+    if(!hasNoAdsEntitlement){
+      notify('Rewarded ads are not configured. No ad was shown and no reward was granted.');
+      return;
+    }
+    const result=useGameStore.getState().claimAdFreeReward(kind);
+    if(!result){
+      notify(kind==='offline'
+        ? 'No offline credits are available to double.'
+        : 'Your five shared No Ads claims have been used for today.');
+      return;
+    }
+    gameAudio.play(kind==='offline'?'coin_pop':'task_claim');
+    const remaining=adFreeRewardsRemaining(useGameStore.getState().game.dailyAdFreeClaims);
+    notify(result+' · '+remaining+'/'+AD_FREE_DAILY_REWARD_LIMIT+' No Ads claims left today');
+    if(kind==='offline')setModal(null);
   };
 
   const floor=()=>{
@@ -278,7 +297,7 @@ export function GameApp(){
     const speedTimer=boostClock(game.speedBoostEndsAt),incomeTimer=boostClock(game.boostEndsAt);
     return <ScrollView contentContainerStyle={S.content}>
       <View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>{active.name}</Text><Text style={S.title}>Production floor</Text></View></View>
-      <View style={S.row}><Btn title="ADS UNAVAILABLE" kind="soft" icon={ARTWORK.ui.boostBonus} disabled={true} onPress={()=>reward('gem')}/><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:'⚡ SPEED ×2 · ADS UNAVAILABLE'} disabled={true} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:'↗ INCOME ×2 · ADS UNAVAILABLE'} disabled={true} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View>
+      <View style={S.row}><Btn title={hasNoAdsEntitlement?`+5 CORES · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'ADS UNAVAILABLE'} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={!canClaimAdFreeReward} onPress={()=>reward('gem')}/><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:hasNoAdsEntitlement?`⚡ SPEED ×2 · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'⚡ SPEED ×2 · ADS UNAVAILABLE'} disabled={!canClaimAdFreeReward} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:hasNoAdsEntitlement?`↗ INCOME ×2 · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'↗ INCOME ×2 · ADS UNAVAILABLE'} disabled={!canClaimAdFreeReward} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View>
       <Text style={S.tiny}>{rewardPolicyLabel}</Text>
       <Card>
         <View style={S.row}><View><Text style={S.eyebrow}>LIVE LINE STATUS</Text><Text style={S.title}>{production.lineTitle}</Text></View><View style={{alignItems:'flex-end'}}><Text style={S.good}>● LINE OPEN</Text><Text style={S.tiny}>Batch {Math.floor(game.totalDispatches)+1}</Text></View></View>
@@ -379,13 +398,13 @@ export function GameApp(){
       {teamMode==='ENGINEERS'?<><Card><View style={S.row}><View><Text style={S.eyebrow}>TOTAL BOOST</Text><Text style={S.title}>+{Math.round(engineerTotalBoost*100)}% active roster</Text></View><Text style={S.good}>{owned.length}/{ENGINEERS.length} hired</Text></View><View style={S.separator}/><Text style={S.label}>ACTIVE ROSTER</Text><View style={S.grid}>{(['Lead','Diagnostics','Supply','QA'] as const).map(role=>{const id=game.activeTeam[role],e=ENGINEERS.find(x=>x.id===id),stars=e?game.engineerStars[e.id]||0:0,mastery=e?game.engineerMastery[e.id]||0:0;return <Pressable key={role} disabled={!e} onPress={()=>{if(e){setReveal(e.id);setModal('card-detail');}}} style={[S.smallCard,{width:'23.5%'}]}><Image source={ARTWORK.roles[role]} style={{width:36,height:36}} resizeMode="contain"/><Text style={S.eyebrow}>{role.toUpperCase()}</Text><Text numberOfLines={2} style={S.label}>{e?e.name:'Unassigned'}</Text><Text style={S.tiny}>{e?e.rarity+' · '+stars+'/5★ · M+'+mastery:'OPEN SLOT'}</Text><Text style={S.good}>{e?'+'+Math.round(engineerPower(e,stars,mastery)*100)+'%':'—'}</Text></Pressable>;})}</View><Btn title={bestAssigned?'BEST TEAM ALREADY ASSIGNED':'ASSIGN BEST'} kind={bestAssigned?'soft':'green'} disabled={bestAssigned} onPress={()=>{useGameStore.getState().assignBest();notify('Best available engineers assigned');}}/></Card>
         <Card><View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>RECRUITMENT</Text><Text style={S.title}>Engineer Hiring</Text></View><Btn title="ⓘ DROP RATES" kind="soft" onPress={()=>setModal('odds-engineer')}/></View><Text style={S.sub}>Duplicates raise stars. A duplicate beyond 5/5 becomes a Wildcard Shard.</Text>
           <View style={{flexDirection:'row',justifyContent:'space-around'}}><Image source={ARTWORK.gacha.hireBasic} style={{width:104,height:90}} resizeMode="contain"/><Image source={ARTWORK.gacha.hirePremium} style={{width:104,height:90}} resizeMode="contain"/></View><Segments items={['BASIC HIRE','PREMIUM HIRE']} value={hireTier==='basic'?'BASIC HIRE':'PREMIUM HIRE'} onChange={v=>setHireTier(v==='BASIC HIRE'?'basic':'premium')}/>
-          <View style={S.row}><Btn title="REWARDED ADS UNAVAILABLE" kind="green" disabled={true} onPress={()=>void reward('engineer')}/><Btn title={hireTier==='basic'?'HIRE · 6 GEMS':'PREMIUM · 25 GEMS'} disabled={game.gems<(hireTier==='basic'?6:25)} onPress={()=>revealPull(useGameStore.getState().pullEngineer(hireTier==='basic'?6:25,hireTier==='premium'),'engineer')}/></View>
+          <View style={S.row}><Btn title={hasNoAdsEntitlement?`NO-ADS BASIC HIRE · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} CLAIMS`:'REWARDED ADS UNAVAILABLE'} kind="green" disabled={!canClaimAdFreeReward} onPress={()=>reward('engineer')}/><Btn title={hireTier==='basic'?'HIRE · 6 GEMS':'PREMIUM · 25 GEMS'} disabled={game.gems<(hireTier==='basic'?6:25)} onPress={()=>revealPull(useGameStore.getState().pullEngineer(hireTier==='basic'?6:25,hireTier==='premium'),'engineer')}/></View>
           <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Image source={ARTWORK.currency.wildcard} style={{width:22,height:22}}/><Text style={S.tiny}>Wildcard Shards: {game.wildcardShards} · Max-star duplicates convert automatically into shards.</Text></View>
         </Card>
         <View style={S.grid}>{ENGINEERS.map(e=>{const stars=game.engineerStars[e.id]||0,has=game.engineerIds.includes(e.id);return <Pressable key={e.id} disabled={!has} onPress={()=>{setReveal(e.id);setModal('card-detail');}} style={[S.smallCard,{width:'23.5%',opacity:has?1:.48,borderColor:e.rarity==='Legendary'?'#E5B951':e.rarity==='Epic'?C.violet:e.rarity==='Rare'?C.blue:C.line}]}><Image source={ARTWORK.engineers[e.id]} style={{width:'100%',height:76,opacity:has?1:0.35}} resizeMode="contain"/><Text numberOfLines={2} style={S.label}>{has?e.name:'Not received'}</Text><Text style={S.tiny}>{e.rarity} · {stars}/5★ · M+{game.engineerMastery[e.id]||0}</Text><Text style={S.good}>{has?'+'+Math.round(engineerPower(e,stars,game.engineerMastery[e.id]||0)*100)+'% '+e.role:'Not received'}</Text></Pressable>;})}</View>
       </>:<><Card><View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>TOTAL BOOST</Text><Text style={S.title}>{Math.round(EQUIPMENT.filter(e=>game.equipmentIds.includes(e.id)).reduce((s,e)=>s+e.boost,0)*100)}% total · {owned.length}/{EQUIPMENT.length}</Text></View><Btn title="ⓘ ODDS" kind="soft" onPress={()=>setModal('odds-equipment')}/></View>{(['Assembly Speed','Batch Income','Diagnostic Speed','Station Income','QA Speed'] as const).map(stat=>{const value=EQUIPMENT.filter(e=>game.equipmentIds.includes(e.id)&&e.stat===stat).reduce((sum,e)=>sum+e.boost,0);return <View key={stat} style={S.row}><Text style={S.sub}>{stat}</Text><Text style={S.good}>+{Math.round(value*100)}%</Text></View>;})}<Text style={S.sub}>All owned tools stack passively across facilities and contribute to the matching production stat.</Text>
           <View style={{flexDirection:'row',justifyContent:'space-around'}}><Image source={ARTWORK.gacha.equipmentBasic} style={{width:104,height:90}} resizeMode="contain"/><Image source={ARTWORK.gacha.equipmentPremium} style={{width:104,height:90}} resizeMode="contain"/></View><Segments items={['BASIC CRATE','PREMIUM CRATE']} value={crateTier==='basic'?'BASIC CRATE':'PREMIUM CRATE'} onChange={v=>setCrateTier(v==='BASIC CRATE'?'basic':'premium')}/>
-          <Btn title="REWARDED ADS UNAVAILABLE" kind="green" disabled={true} onPress={()=>void reward('equipment')}/>
+          <Btn title={hasNoAdsEntitlement?`NO-ADS BASIC CRATE · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} CLAIMS`:'REWARDED ADS UNAVAILABLE'} kind="green" disabled={!canClaimAdFreeReward} onPress={()=>reward('equipment')}/>
           <Btn title={crateTier==='basic'?'OPEN CRATE · 3 GEMS':'PREMIUM CRATE · 10 GEMS'} disabled={game.gems<(crateTier==='basic'?3:10)} onPress={()=>revealPull(useGameStore.getState().pullEquipment(crateTier==='basic'?3:10,crateTier==='premium'),'equipment')}/>
           <Text style={S.tiny}>{crateTier==='basic'?'Balanced tools and common equipment':'Better odds for Epic and Legendary equipment'}</Text>
         </Card>
@@ -406,7 +425,7 @@ export function GameApp(){
         const enabled=ENABLE_PLAY_BILLING&&iapConnected&&iapBillingReady&&Boolean(product)&&!iapBusy&&!iapRestoreBusy&&!owned;
         return <View key={offer.id} style={{gap:6}}>
           <Image source={ARTWORK.banners[offer.id]} style={{width:'100%',height:96,borderRadius:12}} resizeMode="cover"/>
-          <View style={S.row}><View style={{flex:1}}><Text style={S.label}>{offer.title}</Text><Text style={S.sub}>{offer.detail}</Text><Text style={S.tiny}>LIFETIME · ONE-TIME · NON-CONSUMABLE</Text></View><Text style={S.good}>{owned?'OWNED':price||'NOT AVAILABLE IN PLAY'}</Text></View>
+          <View style={S.row}><View style={{flex:1}}><Text style={S.label}>{offer.title}</Text><Text style={S.sub}>{offer.detail}</Text><Text style={S.tiny}>LIFETIME · ONE-TIME · NON-CONSUMABLE</Text></View><Text style={S.good}>{owned?(offer.id==='no-forced-ads'?`OWNED · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} CLAIMS TODAY`:'OWNED'):price||'NOT AVAILABLE IN PLAY'}</Text></View>
           <Btn title={owned?'PURCHASED':enabled?'BUY · '+price:iapBusy?'PURCHASE IN PROGRESS':'NOT AVAILABLE YET'} disabled={!enabled} kind="soft" onPress={()=>startStorePurchase(offer.productId)}/>
         </View>;
       })}
@@ -599,7 +618,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,r
     );
   };
   const body=()=>{
-    if(modal==='offline')return <><Text style={S.title}>Welcome back, Engineer!</Text><Card><Text style={S.eyebrow}>OFFLINE PRODUCTION</Text><Text style={S.title}>{offlineHours}h {offlineMinutes}m elapsed</Text><Text style={{fontSize:28,fontWeight:'900',color:C.greenDeep}}>+{peso(offline)}</Text><Text style={S.sub}>Your facilities continued producing. Offline time is capped at 8 hours, extendable to 24 hours with the Patent Tree.</Text></Card><Text style={S.tiny}>{rewardPolicyLabel}</Text><Btn title={`CLAIM ${peso(offline)}`} kind="green" onPress={()=>{store.setOfflineClaimed();gameAudio.play('coin_pop');close();}}/><Btn title="DOUBLE CLAIM UNAVAILABLE · REAL ADS NOT CONFIGURED" kind="soft" disabled={true} onPress={rewardOffline}/></>;
+    if(modal==='offline')return <><Text style={S.title}>Welcome back, Engineer!</Text><Card><Text style={S.eyebrow}>OFFLINE PRODUCTION</Text><Text style={S.title}>{offlineHours}h {offlineMinutes}m elapsed</Text><Text style={{fontSize:28,fontWeight:'900',color:C.greenDeep}}>+{peso(offline)}</Text><Text style={S.sub}>Your facilities continued producing. Offline time is capped at 8 hours, extendable to 24 hours with the Patent Tree.</Text></Card><Text style={S.tiny}>{rewardPolicyLabel}</Text><Btn title={`CLAIM ${peso(offline)}`} kind="green" onPress={()=>{store.setOfflineClaimed();gameAudio.play('coin_pop');close();}}/><Btn title={hasNoAdsEntitlement?`NO-ADS DOUBLE CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} CLAIMS`:'DOUBLE CLAIM UNAVAILABLE · REAL ADS NOT CONFIGURED'} kind="soft" disabled={!hasNoAdsEntitlement||noAdsClaimsRemaining===0||offline<=0} onPress={rewardOffline}/></>;
     if(modal==='odds-engineer'||modal==='odds-equipment'){
       const baseRates=modal==='odds-engineer'?ENGINEER_GACHA_RATES:EQUIPMENT_GACHA_RATES;
       const rates={basic:withPatentDropBonus(baseRates.basic,game.patentNodes.includes('drop-rates')),premium:withPatentDropBonus(baseRates.premium,game.patentNodes.includes('drop-rates'))};

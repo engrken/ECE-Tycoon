@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { FREE_REWARDED_AD_DAILY_LIMIT, monotonicRewardedAdTimestamp, sanitizeVerifiedEntitlements } from '../engine/monetization';
+import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT, canClaimAdFreeReward, monotonicRewardedAdTimestamp, sanitizeVerifiedEntitlements } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -47,7 +47,9 @@ type Store = {
   init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => StationActionResult | null; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
-  recordRewardedAd: (now: number) => boolean; applyVerifiedEntitlements: (perks: string[]) => Promise<void>; claimTask: (taskId: string) => boolean; assignBest: () => void;
+  recordRewardedAd: (now: number) => boolean; applyVerifiedEntitlements: (perks: string[]) => Promise<void>;
+  claimAdFreeReward: (kind: 'income'|'speed'|'gem'|'engineer'|'equipment'|'offline') => string | null;
+  claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, premium?: boolean) => string;
   pullEquipment: (gemCost?: number, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
@@ -207,6 +209,80 @@ export const useGameStore = create<Store>((set, get) => ({
     const next = { ...current, ownedPerks };
     set({ game: next });
     await persistSave(next);
+  },
+  claimAdFreeReward: (kind) => {
+    const current = get().game;
+    const game = resetDaily(current);
+    const availableOfflineCredits = get().offlineCredits;
+    if (!game.ownedPerks.includes('no-forced-ads') ||
+        !canClaimAdFreeReward(game.dailyAdFreeClaims) ||
+        (kind === 'offline' && availableOfflineCredits <= 0)) {
+      if (game !== current) set({ game });
+      return null;
+    }
+
+    const now = Date.now();
+    let next: GameState = { ...game, dailyAdFreeClaims: game.dailyAdFreeClaims + 1 };
+    let message: string;
+
+    if (kind === 'income') {
+      next = { ...next, boostEndsAt: Math.max(now, game.boostEndsAt) + 120_000 };
+      message = '2-minute double-income boost activated';
+    } else if (kind === 'speed') {
+      next = { ...next, speedBoostEndsAt: Math.max(now, game.speedBoostEndsAt) + 120_000 };
+      message = '2-minute double-speed boost activated';
+    } else if (kind === 'gem') {
+      next = { ...next, gems: Math.min(Number.MAX_SAFE_INTEGER, game.gems + 5) };
+      message = '+5 Gems claimed';
+    } else if (kind === 'engineer') {
+      const rarity = rollRarity(withPatentDropBonus(ENGINEER_GACHA_RATES.basic, game.patentNodes.includes('drop-rates')));
+      const engineer = pickByRarity(ENGINEERS, rarity, item => item.rarity);
+      const stars = game.engineerStars[engineer.id] || 0;
+      const base = {
+        ...next,
+        dailyEngineerPulls: game.dailyEngineerPulls + 1,
+        dailyCollectionCount: game.dailyCollectionCount + 1,
+      };
+      if (stars >= 5) {
+        next = { ...base, wildcardShards: Math.min(Number.MAX_SAFE_INTEGER, game.wildcardShards + 1) };
+        message = engineer.name + ' duplicate converted to +1 Wildcard Shard';
+      } else {
+        next = addXp({
+          ...base,
+          engineerIds: [...new Set([...game.engineerIds, engineer.id])],
+          engineerStars: { ...game.engineerStars, [engineer.id]: stars + 1 },
+        }, 20);
+        message = engineer.name + ' recruited · ' + (stars + 1) + '/5 stars';
+      }
+    } else if (kind === 'equipment') {
+      const rarity = rollRarity(withPatentDropBonus(EQUIPMENT_GACHA_RATES.basic, game.patentNodes.includes('drop-rates')));
+      const equipment = pickByRarity(EQUIPMENT, rarity, item => equipmentRarity(item.boost));
+      const duplicate = game.equipmentIds.includes(equipment.id);
+      const base = {
+        ...next,
+        dailyEquipmentPulls: game.dailyEquipmentPulls + 1,
+        dailyCollectionCount: game.dailyCollectionCount + 1,
+        gems: duplicate ? Math.min(Number.MAX_SAFE_INTEGER, game.gems + 1) : game.gems,
+        equipmentIds: duplicate ? game.equipmentIds : [...game.equipmentIds, equipment.id],
+      };
+      next = duplicate ? base : addXp(base, 20);
+      message = duplicate ? equipment.name + ' duplicate · +1 Gem' : equipment.name + ' added to equipment';
+    } else {
+      const doubledCredits = Math.min(Number.MAX_SAFE_INTEGER, Math.floor(availableOfflineCredits) * 2);
+      next = {
+        ...next,
+        credits: Math.min(Number.MAX_SAFE_INTEGER, game.credits + doubledCredits),
+        runLifetimeCredits: Math.min(Number.MAX_SAFE_INTEGER, game.runLifetimeCredits + doubledCredits),
+        lastSavedAt: now,
+      };
+      set({ game: next, offlineCredits: 0, offlineElapsedMs: 0 });
+      save(next);
+      return 'Doubled offline earnings claimed · +' + doubledCredits + ' Credits';
+    }
+
+    set({ game: next });
+    save(next);
+    return message;
   },
   recordRewardedAd: (now) => {
     const timestamp = monotonicRewardedAdTimestamp(get().game.lastRewardedAdAt, now);

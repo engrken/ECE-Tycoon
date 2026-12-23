@@ -643,3 +643,13 @@
 - Reconnect is user-initiated only: no polling, retry timer, workflow, network purchase, Neon query, or automatic checkout was added. The action disables itself while a reconnect attempt is in progress; purchases remain gated until the existing server verification readiness check succeeds.
 - Added physical-device acceptance checks for initial disconnect, manual recovery, repeated taps, and fail-closed purchase controls. These checks have not been run.
 - No GitHub Actions workflow, Android build, EAS operation, deployment, Play Console setup, Neon mutation, merge, or paid service was initiated.
+
+
+## 2026-12-23 — Complete the No Ads daily instant-claim benefit
+
+- Restored five daily shared ad-free reward claims only for the persisted, Google Play-verified No Ads lifetime entitlement.
+- Implemented the six eligible uses: 2-minute income boost, 2-minute speed boost, +5 Gems, standard engineer hire, standard equipment crate, and doubled offline Credits.
+- Duplicate engineers convert into a Wildcard Shard; duplicate equipment returns one Gem. All claim types consume the same daily counter.
+- Free players still cannot claim instant rewards while the rewarded-ad provider is unavailable. No ad video, forced placement, or network ad request was added.
+- The current daily counter uses the device's local calendar day; trusted server-ledger enforcement and refund/revocation synchronization remain production blockers.
+- Tests/build/device QA remain pending.

@@ -216,3 +216,13 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Start the app while Google Play Store is temporarily unavailable; the Shop reports the disconnected state and does not start a purchase.
 - [ ] Restore Play Store availability and tap **RETRY GOOGLE PLAY CONNECTION**; the app reconnects without restarting and refreshes products/readiness.
 - [ ] Repeated taps while reconnecting are ignored, and a failed retry leaves every purchase control disabled.
+
+
+## No Ads lifetime benefit checks
+
+- [ ] With a server-verified No Ads entitlement, all reward actions share one five-claim counter.
+- [ ] Verify the claims cover 2-minute income boost, 2-minute speed boost, +5 Gems, standard engineer hire, standard equipment crate, and doubled offline Credits.
+- [ ] Verify a sixth claim is blocked regardless of reward category and the counter resets at the next local calendar day.
+- [ ] Verify a player without No Ads cannot use the instant claim path; rewarded-ad controls remain unavailable until a real provider and consent flow are configured.
+- [ ] Verify No Ads disables every ad placement, including any later rewarded, banner, interstitial, or launch placement.
+- [ ] Record local-clock tampering as a known limitation; server-authoritative daily claim enforcement is required before public monetization release.
