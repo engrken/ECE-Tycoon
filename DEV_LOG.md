@@ -276,3 +276,12 @@
 - Corrected the root Expo TypeScript project scope: its recursive `**/*.ts` include was pulling in `backend/api/cloud.ts` before backend dependencies were installed, causing the app typecheck to fail on `@vercel/functions` and `pg`.
 - Added `backend` to the root `tsconfig.json` exclude list. The backend remains independently compiled by `backend/tsconfig.json` after CircleCI installs its own dependencies under `backend/`.
 - No dependencies, lockfiles, runtime code, or CI job count were changed. The next development-branch push is the consolidated validation attempt; no EAS build, GitHub Actions run, Vercel deployment, PR merge, or production release was initiated.
+
+## 2026-12-23 — Expo Doctor SDK 58 alignment
+
+- Removed `newArchEnabled` from `app.json`. Expo SDK 55 and later always use the New Architecture, and the setting is no longer part of the supported app-config schema.
+- Added `expo-asset ~58.0.21` as a direct dependency required by `expo-audio`.
+- Aligned the app dependencies with the SDK 58 versions reported by Expo Doctor: `expo ~58.1.5`, `react-native 0.88.2`, and `typescript ~6.0.3`. The independent Node 26 backend TypeScript toolchain remains unchanged.
+- Updated both CircleCI npm install commands to allow job-local lockfile generation. CI dependency caching remains disabled; these generated workspace lockfiles are not committed to the repository.
+- Pipeline #21 failed in Expo Doctor after 16/20 checks passed. The reported config, peer-dependency, and package-version issues are addressed in this change; the next validation will determine whether the remaining Expo Doctor checks and later CI steps pass.
+- No EAS build/update/submit/deploy, Vercel deployment, GitHub Actions run, PR merge, or paid resource was initiated.

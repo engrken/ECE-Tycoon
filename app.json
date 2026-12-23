@@ -7,7 +7,6 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "benchtofab",
-    "newArchEnabled": true,
     "android": {
       "package": "com.benchtofab.ecetycoon",
       "versionCode": 3,
