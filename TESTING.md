@@ -5,6 +5,17 @@
 **Release channel:** TEST  
 **Distribution:** Android APK shared directly with invited testers; not a Play Store release. The temporary GitHub artifact itself is readable by repository readers.
 
+## Country campaign checks for the next device test
+
+These are acceptance checks for the next APK; they have **not** been device-tested yet.
+
+- A fresh install identifies the Philippines as the active national campaign.
+- The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
+- A pre-country save migrates to save schema version 6 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
+- A saved game contains a Philippines campaign snapshot matching its active factory progression.
+- When a future country is promoted to playable, activating it should create a fresh 420-Credit Garage Bench campaign; returning to the Philippines or another saved country should restore that country's own facilities and upgrades.
+- Career level, Gems, engineers, equipment, perks, settings, and player-wide career records remain shared when a country campaign changes.
+
 ## Build and installation status
 
 The first APK is produced by the manual-only GitHub Actions workflow **Build ECE Tycoon Test APK**. It runs the app typecheck and Expo Doctor, generates the Android native project, compiles the release APK with Gradle on the standard `ubuntu-24.04` runner, verifies the APK, and uploads the artifact for 3 days. The repository is public, so standard GitHub-hosted runners are free and unlimited. The short-lived APK artifact uses the account's included Actions artifact-storage allowance; verify that enough storage remains before starting the workflow. No EAS cloud build, paid runner, or Play Store submission is involved. <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
