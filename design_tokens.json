@@ -1,0 +1,41 @@
+{
+  "appName": "Bench to Fab: ECE Tycoon",
+  "style": "Tactile hardware flat-vector / soft-isometric",
+  "colors": {
+    "navy": "#162A4C",
+    "navy_mid": "#23406E",
+    "navy_dark": "#0F1E38",
+    "blue": "#1A73E8",
+    "blue_dark": "#1255B2",
+    "blue_light": "#60A5FA",
+    "blue_pale": "#E6F0FD",
+    "sky": "#EEF4FA",
+    "sky_deep": "#DCE8F6",
+    "white": "#FFFFFF",
+    "slate": "#64748B",
+    "slate_light": "#CBD5E1",
+    "border": "#D8E4F0",
+    "green": "#22C55E",
+    "green_dark": "#15803D",
+    "green_pale": "#DCFCE7",
+    "teal": "#0EA5E9",
+    "cyan": "#22D3EE",
+    "cyan_dark": "#0284C7",
+    "cyan_deep": "#0369A1",
+    "gold": "#F5B82E",
+    "gold_light": "#FDE073",
+    "gold_dark": "#C28312",
+    "amber": "#F97316",
+    "coral": "#EF6A4D",
+    "violet": "#8B5CF6",
+    "violet_light": "#C4B5FD",
+    "violet_dark": "#6D28D9",
+    "pink_soft": "#DDD6FE"
+  },
+  "rarityColors": {
+    "common": "#CBD5E1",
+    "rare": "#1A73E8",
+    "epic": "#8B5CF6",
+    "legendary": "#F5B82E"
+  }
+}
