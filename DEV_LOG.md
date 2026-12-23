@@ -296,3 +296,10 @@
 - Removed the CircleCI config from the development branch. The earlier CircleCI pipeline #23 remained blocked before job execution; this migration avoids relying on that scheduler.
 - The push containing this workflow is the single consolidated validation trigger. Later source changes should continue to be batched before pushes.
 - No EAS build/update/submit/deploy, Vercel deployment, PR merge, or paid operation was initiated.
+
+## 2026-12-23 — TypeScript 6 path configuration compatibility
+
+- The first GitHub Actions run installed 483 app packages successfully and reached the app TypeScript check.
+- TypeScript 6 reported `baseUrl` as deprecated (TS5101). Removed the redundant root `baseUrl: "."` option while preserving the existing `@/*` path mapping, which resolves relative to the tsconfig when no baseUrl is set.
+- Expo Doctor, Android JavaScript export, and backend typecheck were skipped after the app typecheck stopped. They remain pending the next consolidated GitHub Actions run.
+- No lockfile was committed, no dependency cache or artifact upload was enabled, and no EAS build, deployment, merge, or paid operation was initiated.
