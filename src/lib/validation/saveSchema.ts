@@ -1,8 +1,22 @@
 import { z } from 'zod';
 const finite = z.number().finite().nonnegative();
 const counter = z.number().int().nonnegative();
+const countryCampaignProgress = z.object({
+  credits: finite,
+  patentCredits: finite,
+  prestigeCount: counter,
+  runLifetimeCredits: finite,
+  unlockedFacilityIds: z.array(z.string()),
+  activeFacilityId: z.string(),
+  upgradeLevels: z.record(z.string(), counter),
+  rdLevels: z.record(z.string(), counter),
+  boostEndsAt: finite,
+  speedBoostEndsAt: finite,
+  batchProgress: finite
+});
+
 export const SaveSchema = z.object({
-  saveVersion: counter, contentVersion: z.string(), activeCountryId: z.string().min(2).max(64).regex(/^[a-z0-9-]+$/), credits: finite, gems: finite, patentCredits: finite,
+  saveVersion: counter, contentVersion: z.string(), activeCountryId: z.string().min(2).max(64).regex(/^[a-z0-9-]+$/), countryCampaigns: z.record(z.string(), countryCampaignProgress), credits: finite, gems: finite, patentCredits: finite,
   careerXp: finite, careerLevel: z.number().int().min(1), totalCareerXpEarned: finite,
   prestigeCount: counter, wildcardShards: finite, runLifetimeCredits: finite, lastSavedAt: finite,
   unlockedFacilityIds: z.array(z.string()), activeFacilityId: z.string(),
