@@ -163,15 +163,23 @@ export function GameApp(){
     cancelled.current=false;setAdSeconds(5);setModal('ad');
     let seconds=5;const timer=setInterval(()=>{seconds=Math.max(0,seconds-1);setAdSeconds(seconds);},1000);
     try{
-      const result=await adService.showRewarded();
+      let result:{completed:boolean};
+      try{
+        result=await adService.showRewarded();
+      }catch{
+        if(!cancelled.current)notify('Rewarded ad was unavailable. Please try again later.');
+        return;
+      }
       if(result.completed&&!cancelled.current){
         if(grantReward(kind)){
           if(kind==='offline')setModal(null);
-          await useGameStore.getState().checkpoint();
+          try{
+            await useGameStore.getState().checkpoint();
+          }catch{
+            notify('Reward granted, but saving failed. Keep the app open and retry a save.');
+          }
         }else notify('This reward is not available right now');
       }
-    }catch{
-      if(!cancelled.current)notify('Rewarded ad was unavailable. Please try again later.');
     }finally{clearInterval(timer);setBusy(false);if(!cancelled.current)setModal(current=>current==='ad'?null:current);}
   };
   const purchase=(id:string,title:string)=>Alert.alert('Test Purchase',`Mock billing only. ${title}${SHOP_OFFERS.find(o=>o.id===id)?` (${SHOP_OFFERS.find(o=>o.id===id)?.price}, one-time)`:''} will be granted locally. This TEST build will not open Google Play Billing or charge money.`,[
