@@ -47,7 +47,7 @@ export const SaveSchema = z.object({
   patentNodes: z.array(z.string()),
   settings: z.object({ music: z.number().finite().min(0).max(100), sounds: z.number().finite().min(0).max(100),
     mute: z.boolean(), haptics: z.boolean(), unitPaths: z.boolean() }),
-  lastSeenContentVersion: z.string()
+  lastSeenContentVersion: z.string(), tutorialCompleted: z.boolean()
 }).passthrough().superRefine((value, context) => {
   if (value.careerXp >= xpForNextLevel(value.careerLevel)) {
     context.addIssue({ code: 'custom', path: ['careerXp'], message: 'Career XP must be below the current level-up threshold.' });
