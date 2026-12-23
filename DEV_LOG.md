@@ -559,3 +559,5 @@
 - Added deterministic coverage for the three-per-day cap, ten-minute cooldown boundaries, clock rollback, malformed counter/timestamp values, and v9→v10 migration. The test harness has not been run; TypeScript, Expo Doctor, APK build, and physical-device QA remain pending. No Actions run, EAS operation, deployment, Neon mutation, paid service, or merge was initiated.
 
 - Follow-up UI audit found the income boost and secondary reward screens needed consistent disabled-state/status messaging. The shared frequency state is now displayed on Floor, Team, Shop, and Welcome Back screens, and all ad-backed buttons use the same cap/cooldown gate.
+
+- Strengthened the adapter contract to report the actual impression moment. The three-per-day limit now counts shown ads even when cancelled, while pre-display load failures do not consume a slot. Reward credit still requires completion. Corrected the displayed cooldown timer at minute boundaries.

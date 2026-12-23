@@ -133,7 +133,8 @@ The same local `npm run test:systems` command also validates deterministic econo
 - [ ] Free-player reward actions are always optional and clearly say WATCH AD; there is no forced interstitial, banner, or launch ad.
 - [ ] The TEST rewarded placement is only a five-second simulation, not a real video or network request.
 - [ ] Free players can complete no more than three rewarded placements per local day across all reward types; a fourth completed ad is blocked until midnight.
-- [ ] A ten-minute cooldown is enforced between completed rewarded placements, including across midnight; a backwards device-clock change cannot shorten it.
+- [ ] A ten-minute cooldown is enforced between shown rewarded placements, including across midnight; a backwards device-clock change cannot shorten it.
+- [ ] A shown ad that is cancelled still consumes one daily slot/cooldown but grants no reward; an ad that fails to load before display consumes no slot.
 - [ ] Rewarded ads never appear automatically, interrupt production, launch at startup, or use banner/interstitial/pop-up placements.
 - [ ] The frequency/cooldown status is visible on the Floor, Team, Shop, and Welcome Back reward screens; buttons are consistently blocked during cooldown or after the daily cap.
 - [ ] The No Ads shop offer is displayed as ₱149.00 one-time/lifetime, not a subscription, and the test purchase explicitly says no charge occurs.

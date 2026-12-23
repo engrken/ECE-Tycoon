@@ -98,12 +98,13 @@ export function GameApp(){
   const rewardedAdsLeft=rewardedAdsRemaining(game.dailyRewardedAdsShown);
   const rewardedCooldownMs=rewardedAdCooldownRemainingMs(game.lastRewardedAdAt,Date.now());
   const canWatchRewardedAd=canStartRewardedAd(game.dailyRewardedAdsShown,game.lastRewardedAdAt,Date.now());
+  const rewardedCooldownSeconds=Math.ceil(rewardedCooldownMs/1000);
   const rewardPolicyLabel=noAdsEntitled
     ? `NO ADS ACTIVE · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} INSTANT CLAIMS LEFT TODAY`
     : rewardedAdsLeft===0
       ? 'OPTIONAL ADS LIMIT REACHED · RESETS AT MIDNIGHT'
       : rewardedCooldownMs>0
-        ? `OPTIONAL ADS ONLY · NEXT AD IN ${Math.floor(rewardedCooldownMs/60000)}:${String(Math.ceil(rewardedCooldownMs/1000)%60).padStart(2,'0')}`
+        ? `OPTIONAL ADS ONLY · NEXT AD IN ${Math.floor(rewardedCooldownSeconds/60)}:${String(rewardedCooldownSeconds%60).padStart(2,'0')}`
         : `OPTIONAL REWARDED ADS ONLY · ${rewardedAdsLeft}/3 LEFT TODAY · 10-MINUTE BREAK`;
   const rewardActionBlocked=noAdsEntitled?noAdsClaimsRemaining===0:!canWatchRewardedAd;
   const active=FACILITIES.find(f=>f.id===game.activeFacilityId)||FACILITIES[0];
@@ -181,19 +182,26 @@ export function GameApp(){
     cancelled.current=false;setAdSeconds(5);setModal('ad');
     let seconds=5;const timer=setInterval(()=>{seconds=Math.max(0,seconds-1);setAdSeconds(seconds);},1000);
     try{
+      let adWasShown=false;
       let result:{completed:boolean};
       try{
-        result=await adService.showRewarded();
+        result=await adService.showRewarded(()=>{
+          if(adWasShown)return;
+          const store=useGameStore.getState();
+          adWasShown=store.recordRewardedAd(Date.now());
+          if(adWasShown){
+            void store.checkpoint().catch(()=>notify('The ad limit could not be saved yet. Keep the app open and retry a save.'));
+          }
+        });
       }catch{
         if(!cancelled.current)notify('Rewarded ad was unavailable. Please try again later.');
         return;
       }
+      if(!adWasShown){
+        if(!cancelled.current)notify('Rewarded ad was unavailable. Please try again later.');
+        return;
+      }
       if(result.completed&&!cancelled.current){
-        const store=useGameStore.getState();
-        if(!store.recordRewardedAd(Date.now())){
-          notify('Optional rewarded-ad limit reached · please wait before watching another ad');
-          return;
-        }
         if(grantReward(kind)){
           if(kind==='offline')setModal(null);
           try{
@@ -202,6 +210,8 @@ export function GameApp(){
             notify('Reward granted, but saving failed. Keep the app open and retry a save.');
           }
         }else notify('This reward is not available right now');
+      }else if(!cancelled.current){
+        notify('Complete the rewarded placement to receive its reward.');
       }
     }finally{clearInterval(timer);busyLock.current=false;setBusy(false);if(!cancelled.current)setModal(current=>current==='ad'?null:current);}
   };
