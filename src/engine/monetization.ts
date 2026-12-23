@@ -1,3 +1,5 @@
+import type { GameState } from '../types/game';
+
 export const NO_ADS_PRODUCT_ID = 'no-forced-ads' as const;
 export const PLAY_PRODUCT_IDS = {
   noAdsLifetime: 'no_ads_lifetime',
@@ -58,4 +60,25 @@ export function canClaimAdFreeReward(claims: number): boolean {
 export function adFreeRewardsRemaining(claims: number): number {
   if (!Number.isSafeInteger(claims) || claims < 0) return AD_FREE_DAILY_REWARD_LIMIT;
   return Math.max(0, AD_FREE_DAILY_REWARD_LIMIT - Math.min(AD_FREE_DAILY_REWARD_LIMIT, claims));
+}
+
+/**
+ * External saves do not control purchase ownership or monetization usage counters.
+ * Preserve only the entitlement and daily policy state already trusted on this device.
+ */
+export function mergeTrustedMonetizationState(
+  imported: GameState,
+  local: GameState,
+  today = new Date().toDateString()
+): GameState {
+  const sameLocalDay = local.dailyPullResetDate === today;
+  return {
+    ...imported,
+    ownedPerks: sanitizeVerifiedEntitlements(local.ownedPerks),
+    dailyAdFreeClaims: sameLocalDay ? local.dailyAdFreeClaims : 0,
+    dailyRewardedAdsShown: sameLocalDay ? local.dailyRewardedAdsShown : 0,
+    // Preserve the last shown timestamp across midnight so cooldown is not shortened.
+    lastRewardedAdAt: local.lastRewardedAdAt,
+    dailyPullResetDate: today,
+  };
 }

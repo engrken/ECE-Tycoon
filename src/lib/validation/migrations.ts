@@ -266,5 +266,11 @@ export function migrateSave(raw: unknown): GameState {
 export function migrateImportedSave(raw: unknown): GameState {
   const imported = migrateSave(raw);
   imported.ownedPerks = [];
+  // External saves cannot decide whether the player has consumed today's No Ads claims,
+  // set the rewarded-ad impression cap, or move the cooldown clock.
+  imported.dailyAdFreeClaims = 0;
+  imported.dailyRewardedAdsShown = 0;
+  imported.lastRewardedAdAt = 0;
+  imported.dailyPullResetDate = new Date().toDateString();
   return imported;
 }

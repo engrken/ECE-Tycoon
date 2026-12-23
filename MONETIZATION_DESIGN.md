@@ -87,3 +87,6 @@ When the backend has verified the lifetime No Ads non-consumable and the entitle
 Players without a verified No Ads entitlement cannot use the instant claims. While the rewarded-ad provider remains unconfigured, free-player reward buttons stay unavailable and grant nothing.
 
 **Anti-abuse limitation:** this daily counter is currently reset against the device's local calendar date for offline play. A user who controls the device clock may manipulate the reset. Server-authoritative daily claim accounting, tied to verified entitlement state and refund/revocation processing, is required before the No Ads benefit can be treated as tamper-resistant for a public release.
+
+
+External JSON and remote cloud saves cannot carry No Ads ownership, the local five-claim counter, the rewarded-ad impression count, or its cooldown timestamp. The import/restore path merges back only this device's previously verified Google Play entitlements and its own usage for the current local day. The last rewarded impression timestamp is retained across midnight. The device clock remains a known limitation until the policy is moved to a server-side ledger.

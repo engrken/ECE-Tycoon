@@ -18,7 +18,7 @@ import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, withPatentDropBonus, type GachaTier } from '../engine/gacha';
 import { SHOP_OFFERS } from '../data/shop';
-import { AD_FREE_DAILY_REWARD_LIMIT, adFreeRewardsRemaining, PLAY_PRODUCT_IDS, sanitizeVerifiedEntitlements } from '../engine/monetization';
+import { AD_FREE_DAILY_REWARD_LIMIT, adFreeRewardsRemaining, mergeTrustedMonetizationState, PLAY_PRODUCT_IDS } from '../engine/monetization';
 import { checkGooglePlayBillingReady, verifyGooglePlayPurchase } from '../lib/adapters/billing';
 import { DAILY_TASKS } from '../data/tasks';
 import { PATENT_NODES, PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
@@ -561,9 +561,11 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,r
     let replaced=false;
     try{
       const restored={
-        ...validateSave(migrateImportedSave(remote.save)),
-        // External data cannot grant paid perks, but it must not erase this device's prior verified ownership.
-        ownedPerks:sanitizeVerifiedEntitlements(previousGame.ownedPerks),
+        ...mergeTrustedMonetizationState(
+          validateSave(migrateImportedSave(remote.save)),
+          previousGame,
+          new Date().toDateString()
+        ),
         lastSavedAt:Date.now(),
       };
       // Make the restored state authoritative before queuing its disk write.
@@ -663,7 +665,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,r
 {!!cloudNote&&<Text style={S.good}>{cloudNote}</Text>}
 </Card>
 </> : <><Text style={S.eyebrow}>INTERNAL BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL GAMEPLAY · LIVE SERVICES NOT CONNECTED</Text><Text style={S.sub}>Progress is saved on this device. Export your JSON save before reinstalling or resetting progress.</Text><Text style={S.sub}>Cloud Save remains disabled until database-enforced player isolation is implemented and reviewed.</Text><Text style={S.sub}>No simulated videos or fake purchase grants are available. Previously verified Google Play entitlements are cached locally; imported files cannot create them. Checkout remains gated until real Play products, server credentials, the purchase ledger, operator flags, and backend deployment are configured. Rewarded ads and Cloud Save remain disabled.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){
-  store.replace({...imported,ownedPerks:sanitizeVerifiedEntitlements(previous.ownedPerks)});
+  store.replace(mergeTrustedMonetizationState(imported,previous,new Date().toDateString()));
   replaced=true;
   await persistSave(useGameStore.getState().game);
   notify('Save imported successfully');

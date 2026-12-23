@@ -663,3 +663,11 @@
 - No real ad SDK or network ad request is made. Players without verified No Ads ownership cannot use instant claims while the rewarded-ad provider remains disabled.
 - Daily claim reset currently uses the device's local calendar and is not tamper-proof; a server-side claim ledger and refund/revocation synchronization are required before public release.
 - Added a No Ads product regression assertion and tester acceptance checklist. The 51-scenario harness has not been executed; build and physical-device QA remain pending.
+
+
+## 2026-12-23 — Preserve No Ads usage through external save restore
+
+- Extended external-save sanitization to strip paid perks, No Ads daily claims, rewarded-ad impression counters, and imported cooldown timestamps.
+- Added a deterministic merge helper that preserves only this device's previously verified Google Play entitlements and current-day monetization usage. A fresh local day resets usage counters while retaining the last shown ad timestamp across midnight.
+- Wired both JSON import and remote cloud restore to this merge helper. An external file can no longer reset the five-claim No Ads allowance or the rewarded-ad cap.
+- Added regression coverage for same-day preservation, new-day reset, and cooldown persistence. Suite remains unexecuted.

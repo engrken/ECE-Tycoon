@@ -228,3 +228,12 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Players without a verified No Ads entitlement cannot use instant claims. When AdMob is not configured, those reward buttons stay unavailable and grant nothing.
 - [ ] The Shop displays the actual Google Play localized price only; no local price or placeholder amount is authoritative.
 - [ ] Record that the daily counter currently uses the device calendar. Server-authoritative anti-tamper enforcement is a production blocker.
+
+
+## External-save monetization-state integrity
+
+- [ ] A JSON/cloud payload with forged paid perks is stripped before merge.
+- [ ] An external payload cannot reset this device's already-used No Ads claims for the current local day.
+- [ ] An external payload cannot reset the current day's rewarded-ad impression count or erase its cooldown timestamp.
+- [ ] A new local calendar day resets daily claim/impression counters, but preserves the last-ad timestamp across midnight.
+- [ ] A No Ads owner remains entitled after an external save restore even if Google Play cannot reconnect immediately.

@@ -602,9 +602,13 @@ test('schema v10 migration clears all unverified local mock purchases and reward
 
 test('schema v11 JSON import cannot reintroduce locally forged purchase perks', () => {
   const migrated = migrationModule.migrateImportedSave({
-    saveVersion: 11, ownedPerks: ['no-forced-ads', 'double-income']
+    saveVersion: 11, ownedPerks: ['no-forced-ads', 'double-income'],
+    dailyAdFreeClaims: 5, dailyRewardedAdsShown: 3, lastRewardedAdAt: 123456
   });
   assert.deepEqual(migrated.ownedPerks, []);
+  assert.equal(migrated.dailyAdFreeClaims, 0);
+  assert.equal(migrated.dailyRewardedAdsShown, 0);
+  assert.equal(migrated.lastRewardedAdAt, 0);
 });
 
 test('normal schema-v11 local save loading preserves previously verified purchase ownership', () => {
@@ -612,6 +616,37 @@ test('normal schema-v11 local save loading preserves previously verified purchas
     saveVersion: 11, ownedPerks: ['no-forced-ads', 'double-income']
   });
   assert.deepEqual(loaded.ownedPerks, ['no-forced-ads', 'double-income']);
+});
+
+test('external save merge preserves only local verified ownership and current-day monetization usage', () => {
+  const imported = {
+    ownedPerks: ['fake-perk'],
+    dailyAdFreeClaims: 0,
+    dailyRewardedAdsShown: 0,
+    lastRewardedAdAt: 0,
+    dailyPullResetDate: 'imported-future-date',
+    credits: 9999
+  };
+  const local = {
+    ownedPerks: ['no-forced-ads', 'unknown'],
+    dailyAdFreeClaims: 4,
+    dailyRewardedAdsShown: 2,
+    lastRewardedAdAt: 456789,
+    dailyPullResetDate: 'local-day'
+  };
+  const sameDay = monetizationModule.mergeTrustedMonetizationState(imported, local, 'local-day');
+  assert.deepEqual(sameDay.ownedPerks, ['no-forced-ads']);
+  assert.equal(sameDay.dailyAdFreeClaims, 4);
+  assert.equal(sameDay.dailyRewardedAdsShown, 2);
+  assert.equal(sameDay.lastRewardedAdAt, 456789);
+  assert.equal(sameDay.dailyPullResetDate, 'local-day');
+  assert.equal(sameDay.credits, 9999);
+
+  const nextDay = monetizationModule.mergeTrustedMonetizationState(imported, local, 'next-day');
+  assert.equal(nextDay.dailyAdFreeClaims, 0);
+  assert.equal(nextDay.dailyRewardedAdsShown, 0);
+  assert.equal(nextDay.lastRewardedAdAt, 456789);
+  assert.equal(nextDay.dailyPullResetDate, 'next-day');
 });
 
 test('gameplay reset preserves only recognized verified lifetime purchase entitlements', () => {
