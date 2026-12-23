@@ -172,7 +172,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
     patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
     countryCampaigns: { 'south-korea': legacyKorea }
   });
-  assert.equal(migrated.saveVersion, 11);
+  assert.equal(migrated.saveVersion, 12);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.activeCountryId, 'philippines');
   assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
@@ -578,8 +578,31 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
   assert.equal(result.game.credits, 600);
 });
 
+test('fresh installs start with the first-run tutorial available', () => {
+  const fresh = migrationModule.migrateSave(null);
+  assert.equal(fresh.saveVersion, 12);
+  assert.equal(fresh.tutorialCompleted, false);
+});
+test('existing schema-v11 saves do not receive a forced first-run tutorial', () => {
+  const existing = migrationModule.migrateSave({ saveVersion: 11, credits: 900 });
+  assert.equal(existing.saveVersion, 12);
+  assert.equal(existing.tutorialCompleted, true);
+  assert.equal(existing.credits, 900);
+});
+test('tutorial completion preference survives schema-v12 save reloads', () => {
+  const fresh = migrationModule.migrateSave(null);
+  const completed = migrationModule.migrateSave({ ...fresh, tutorialCompleted: true });
+  const available = migrationModule.migrateSave({ ...fresh, tutorialCompleted: false });
+  assert.equal(completed.tutorialCompleted, true);
+  assert.equal(available.tutorialCompleted, false);
+});
+test('legacy unversioned saves are treated as established progress', () => {
+  const existing = migrationModule.migrateSave({ credits: 1200, totalDispatches: 20 });
+  assert.equal(existing.tutorialCompleted, true);
+  assert.equal(existing.credits, 1200);
+});
 test('future save versions fail closed instead of being overwritten', () => {
-  assert.throws(() => migrationModule.migrateSave({ saveVersion: 12 }), /newer game version/);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 13 }), /newer game version/);
 });
 test('schema v10 migration clears all unverified local mock purchases and rewarded claims', () => {
   const migrated = migrationModule.migrateSave({
@@ -588,7 +611,7 @@ test('schema v10 migration clears all unverified local mock purchases and reward
     dailyAdFreeClaims: 3, dailyRewardedAdsShown: 2, lastRewardedAdAt: 123456789,
     dailyGemClaims: 2, dailyEngineerPulls: 1, dailyEquipmentPulls: 1
   });
-  assert.equal(migrated.saveVersion, 11);
+  assert.equal(migrated.saveVersion, 12);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.gems, 11);
   assert.deepEqual(migrated.ownedPerks, []);
