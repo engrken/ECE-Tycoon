@@ -12,7 +12,7 @@ const defaults: GameState = {
   lastSavedAt: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
-  totalPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
+  totalPlaySeconds: 0, campaignPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
   dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0,
   dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0,
   dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
@@ -33,7 +33,7 @@ const asNonNegativeIntRecord = (value: unknown, maximum = Number.MAX_SAFE_INTEGE
 };
 function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | null {
   const record = asRecord(value);
-  const numeric = ['credits', 'patentCredits', 'runLifetimeCredits', 'boostEndsAt', 'speedBoostEndsAt', 'batchProgress'];
+  const numeric = ['credits', 'patentCredits', 'runLifetimeCredits', 'boostEndsAt', 'speedBoostEndsAt', 'batchProgress', 'campaignPlaySeconds'];
   if (numeric.some(key => typeof record[key] !== 'number' || !Number.isFinite(record[key]) || (record[key] as number) < 0)) return null;
   if (typeof record.prestigeCount !== 'number' || !Number.isSafeInteger(record.prestigeCount) || record.prestigeCount < 0) return null;
   if (typeof record.activeFacilityId !== 'string' || !Array.isArray(record.unlockedFacilityIds)) return null;
@@ -56,6 +56,7 @@ function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | nul
     boostEndsAt: record.boostEndsAt as number,
     speedBoostEndsAt: record.speedBoostEndsAt as number,
     batchProgress: record.batchProgress as number,
+    campaignPlaySeconds: record.campaignPlaySeconds as number,
     patentNodes: Array.isArray(record.patentNodes)
       ? [...new Set(record.patentNodes.filter((node): node is string => typeof node === 'string'))]
       : []
@@ -122,6 +123,24 @@ function migrateV6ToV7(source: Record<string, unknown>): Record<string, unknown>
   }
   return { ...source, activeCountryId, countryCampaigns: campaigns, patentNodes: legacyPatentNodes, saveVersion: 7 };
 }
+
+function migrateV7ToV8(source: Record<string, unknown>): Record<string, unknown> {
+  const seconds = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+  const campaigns: Record<string, unknown> = {};
+  for (const [countryId, value] of Object.entries(asRecord(source.countryCampaigns))) {
+    if (!/^[a-z0-9-]{2,64}$/.test(countryId)) continue;
+    const record = asRecord(value);
+    // Schema v7 stored only player-wide playtime; do not copy it into any country's timer.
+    campaigns[countryId] = { ...record, campaignPlaySeconds: seconds(record.campaignPlaySeconds) };
+  }
+  return {
+    ...source,
+    campaignPlaySeconds: seconds(source.campaignPlaySeconds),
+    countryCampaigns: campaigns,
+    saveVersion: 8
+  };
+}
 export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
@@ -139,6 +158,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 4) migrated = migrateV4ToV5(migrated);
     else if (version === 5) migrated = migrateV5ToV6(migrated);
     else if (version === 6) migrated = migrateV6ToV7(migrated);
+    else if (version === 7) migrated = migrateV7ToV8(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -177,6 +197,7 @@ export function migrateSave(raw: unknown): GameState {
     boostEndsAt: current.boostEndsAt,
     speedBoostEndsAt: current.speedBoostEndsAt,
     batchProgress: current.batchProgress,
+    campaignPlaySeconds: current.campaignPlaySeconds,
     patentNodes: [...current.patentNodes]
   };
   current.countryCampaigns = preservedCampaigns;
