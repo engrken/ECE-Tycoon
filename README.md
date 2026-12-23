@@ -53,7 +53,7 @@ The current repository does **not** include genuine screenshots captured from a 
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
 - Basic and Premium engineer/equipment recruitment with visible weighted rarity rates, locally bundled briefcase/crate artwork, and illustrated owned-card detail sheets.
 - Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster and a 24-tool collection; planned store offers remain disabled.
-- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 11), Zod import validation, JSON export/import, and reset confirmation.
+- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 12), Zod import validation, JSON export/import, reset confirmation, and a repeatable five-step first-run / How to Play guide.
 - Guest Cloud Save is disabled in the first tester build. The cloud-save implementation remains in source for a later release after database hardening; local saves remain authoritative.
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
 - Google Play Billing has a native client and source-only ProductPurchaseV2 verifier. Checkout remains gated until real Play SKUs, service-account credentials, the reviewed token table, operator flags, and backend deployment are ready. Rewarded ads remain disabled until AdMob, consent, and server-side reward verification are configured. A verified No Ads lifetime owner receives five shared local instant reward claims per day while the ad provider is unavailable; server-authoritative daily accounting is still a release blocker.
@@ -137,7 +137,7 @@ The APK is a test build signed with the Android debug/test signing configuration
 
 ## Offline and monetization boundaries
 
-Core gameplay is offline-first and progress is stored locally. Previously verified Google Play perks are cached locally; external save imports cannot create, remove, or reset this device's trusted monetization state. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v11.
+Core gameplay is offline-first and progress is stored locally. Previously verified Google Play perks are cached locally; external save imports cannot create, remove, or reset this device's trusted monetization state. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v12.
 
 There are no simulated ads, mock purchase grants, or user-editable paid entitlements. Previously verified Google Play ownership is cached locally for offline play; imported JSON/cloud payloads have paid flags stripped and ownership is rechecked with Play. Google Play checkout remains gated until products, credentials, reviewed ledger SQL, operator flags, deployment, and physical-device acceptance are complete. Rewarded ads remain unavailable pending AdMob IDs, consent, SDK setup, and server-side reward verification.
 
@@ -151,7 +151,7 @@ Expo SecureStore is retained as a native dependency for the later cloud-save mil
 
 ## Save behavior
 
-Save schema version and content version are separate. `migrateSave(raw)` normalizes legacy data and keeps unknown saved fields, while `SaveSchema` validates imported JSON after migration. Storage writes are local to the Android app sandbox. Export uses the Android share sheet; import uses the system document picker.
+Save schema version and content version are separate. Fresh installs are offered a five-step quick-start guide after the What's New screen; existing saves migrate as tutorial-complete so updates do not interrupt established play. The guide can be reopened from Settings → How to Play. `migrateSave(raw)` normalizes legacy data and keeps unknown saved fields, while `SaveSchema` validates imported JSON after migration. Storage writes are local to the Android app sandbox. Export uses the Android share sheet; import uses the system document picker.
 
 
 ## Ads and No Ads
