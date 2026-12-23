@@ -1,7 +1,7 @@
 export const APP_NAME = 'Bench to Fab: ECE Tycoon';
 export const PACKAGE_ID = 'com.benchtofab.ecetycoon';
 export const SAVE_SCHEMA_VERSION = 4;
-export const CONTENT_VERSION = '1.0.4';
+export const CONTENT_VERSION = '1.0.5';
 export const ENABLE_LEADERBOARD = false;
 export const MOCK_MONETIZATION = true;
 export const BASE_OFFLINE_CAP_MS = 8 * 60 * 60 * 1000;

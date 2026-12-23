@@ -136,3 +136,12 @@
 - Bonus Drop Rates adds +1.5 percentage points to Epic and +0.5 to Legendary odds (funded by -2 Common); the odds panel displays the exact adjusted weighted rates.
 - Auto-Unlock Upgrades purchases the cheapest affordable Floor or unlocked R&D level every 15 seconds and awards the associated XP and lifetime/daily counters.
 - Offline Cap Extension continues to extend earnings from 8 hours to 24 hours.
+
+
+## 2026-12-23 — Patent Tree integration and ECE career rank terminology
+
+- Implemented gameplay effects for every Patent Tree node, including faster Tape-Out starts, 25% higher base yield, +25% lot capacity/output, +2 points of Epic/Legendary drop odds, 15-second automatic purchasing, and 24-hour offline earnings.
+- Odds screens display the patent-adjusted table, exactly matching the weighted roll calculation.
+- Patent Tree purchases now pass through a validated store action and display the +10% unspent Patent Credit passive-income trade-off.
+- Updated the rank ladder terminology to Junior ECE (Lv. 10–19) and Licensed ECE (Lv. 20–29).
+- Synchronized Expo app, package, and content versions at 1.0.5.

@@ -2,8 +2,8 @@ export const xpForNextLevel = (level: number) => Math.floor(150 * Math.pow(Math.
 export function rankForLevel(level: number): string {
   if (level < 5) return 'Apprentice';
   if (level < 10) return 'Bench Technician';
-  if (level < 20) return 'Junior Engineer';
-  if (level < 30) return 'Electronics Engineer';
+  if (level < 20) return 'Junior ECE';
+  if (level < 30) return 'Licensed ECE';
   if (level < 40) return 'Senior Design Engineer';
   if (level < 50) return 'Principal Architect';
   if (level < 60) return 'Fab Director';
