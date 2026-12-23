@@ -168,3 +168,8 @@
 
 - Connected the Unit Paths setting to the live Floor canvas. Turning it off hides the guide conveyor track and moving path dot without changing the simulation or income.
 - Speed ×2 and Income ×2 buttons now display live mm:ss countdowns while active; additional rewarded claims continue to stack the two-minute duration.
+
+
+## 2026-12-23 — Daily task cap preview accuracy
+
+- Daily task reward badges now show the actual remaining gem amount under the 10-gem cap (including 0 after the cap is reached), while preserving the +25 XP claim value.
