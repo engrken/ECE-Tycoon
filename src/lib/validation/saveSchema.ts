@@ -12,7 +12,8 @@ const countryCampaignProgress = z.object({
   rdLevels: z.record(z.string(), counter),
   boostEndsAt: finite,
   speedBoostEndsAt: finite,
-  batchProgress: finite
+  batchProgress: finite,
+  patentNodes: z.array(z.string())
 });
 
 export const SaveSchema = z.object({
