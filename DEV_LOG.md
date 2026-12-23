@@ -625,3 +625,12 @@
 - Updated regression checks to recognize a No Ads entitlement only after it is present in a trusted local save; external user/cloud imports strip all purchase flags before Play restore.
 - Cleaned stale backend security/release documentation so it states that the Android app acknowledges a non-consumable only after persisting the server-verified entitlement.
 - The systems regression harness currently contains 50 authored scenarios; the suite remains unexecuted.
+
+
+## 2026-12-23 — Preserve verified lifetime ownership through gameplay reset
+
+- Fixed a purchase-ownership regression: **Reset Progress** previously created a completely fresh save and discarded previously verified lifetime Google Play perks.
+- The reset now preserves only the three explicitly recognized server-verified non-consumable entitlements (`no-forced-ads`, `double-income`, and `master-engineers`) while resetting gameplay progress and all other state.
+- Reused the same entitlement allow-list when applying backend-verified ownership, deduplicating entries and rejecting unknown entitlement names.
+- Added a deterministic regression scenario for all supported entitlements, duplicate entries, and unknown entitlement values. The local systems suite gains one additional scenario; it has not been run.
+- No purchase, Play Console configuration, backend deployment, Neon change, GitHub Actions workflow, Android build, EAS operation, merge, or paid service was initiated.

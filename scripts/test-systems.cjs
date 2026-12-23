@@ -614,6 +614,17 @@ test('normal schema-v11 local save loading preserves previously verified purchas
   assert.deepEqual(loaded.ownedPerks, ['no-forced-ads', 'double-income']);
 });
 
+test('gameplay reset preserves only recognized verified lifetime purchase entitlements', () => {
+  assert.deepEqual(
+    monetizationModule.sanitizeVerifiedEntitlements([
+      'no-forced-ads', 'double-income', 'no-forced-ads',
+      'master-engineers', 'unknown', 'fake-premium'
+    ]),
+    ['no-forced-ads', 'double-income', 'master-engineers']
+  );
+  assert.deepEqual(monetizationModule.sanitizeVerifiedEntitlements([]), []);
+});
+
 test('No Ads remains a planned Play product and local save flags never grant ownership', () => {
   const offer = shopOffers.find(item => item.id === 'no-forced-ads');
   assert.ok(offer);

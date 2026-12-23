@@ -8,6 +8,17 @@ export const AD_FREE_DAILY_REWARD_LIMIT = 5;
 export const FREE_REWARDED_AD_DAILY_LIMIT = 3;
 export const REWARDED_AD_COOLDOWN_MS = 10 * 60 * 1000;
 
+// Only these server-verified lifetime Play products survive a gameplay reset.
+const VERIFIED_PURCHASE_ENTITLEMENTS = new Set([
+  'no-forced-ads',
+  'double-income',
+  'master-engineers',
+]);
+
+export function sanitizeVerifiedEntitlements(perks: readonly string[]): string[] {
+  return [...new Set(perks.filter(perk => VERIFIED_PURCHASE_ENTITLEMENTS.has(perk)))];
+}
+
 export function canStartRewardedAd(dailyCount: number, lastShownAt: number, now: number): boolean {
   if (!Number.isSafeInteger(dailyCount) || dailyCount < 0 || dailyCount >= FREE_REWARDED_AD_DAILY_LIMIT) return false;
   if (!Number.isFinite(lastShownAt) || lastShownAt < 0 || !Number.isFinite(now) || now < 0) return false;

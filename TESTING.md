@@ -204,3 +204,9 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Cloud restore also strips purchase flags from the remote payload before Play ownership is rechecked.
 - [ ] Billing readiness does not query Neon; the route remains unavailable while either server operator flag is false.
 - [ ] No client price or edited save flag is accepted as proof of purchase.
+
+## Reset and paid ownership integrity
+
+- [ ] Resetting factory progress preserves only the three known server-verified lifetime Google Play entitlements already held by the local game state.
+- [ ] Resetting progress clears country campaigns, currencies, upgrades, R&D, career progress, team progression, and gameplay counters as before.
+- [ ] Duplicate or unknown entitlement strings are not carried through the gameplay reset.

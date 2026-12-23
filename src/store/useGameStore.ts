@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { FREE_REWARDED_AD_DAILY_LIMIT, monotonicRewardedAdTimestamp } from '../engine/monetization';
+import { FREE_REWARDED_AD_DAILY_LIMIT, monotonicRewardedAdTimestamp, sanitizeVerifiedEntitlements } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -201,11 +201,9 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   selectFacility: (id) => set(({ game }) => game.unlockedFacilityIds.includes(id) ? ({ game: { ...game, activeFacilityId: id } }) : ({})),
   applyVerifiedEntitlements: async (perks) => {
-    const allowed = new Set(['no-forced-ads', 'double-income', 'master-engineers']);
-    const verified = perks.filter((perk) => allowed.has(perk));
-    if (verified.length === 0) return;
     const current = get().game;
-    const ownedPerks = [...new Set([...current.ownedPerks, ...verified])];
+    const ownedPerks = sanitizeVerifiedEntitlements([...current.ownedPerks, ...perks]);
+    if (ownedPerks.length === 0) return;
     const next = { ...current, ownedPerks };
     set({ game: next });
     await persistSave(next);
@@ -316,9 +314,11 @@ export const useGameStore = create<Store>((set, get) => ({
     return result.patents;
   },
   reset: async () => {
+    // Reset gameplay progression without revoking lifetime products verified by Google Play.
+    const ownedPerks = sanitizeVerifiedEntitlements(get().game.ownedPerks);
     // Switch memory first so checkpoints queued while storage is clearing can
     // only capture the fresh game, never the progress the player reset.
-    const fresh = { ...migrateSave(null), dailyPullResetDate: today(), lastSavedAt: Date.now() };
+    const fresh = { ...migrateSave(null), ownedPerks, dailyPullResetDate: today(), lastSavedAt: Date.now() };
     set({ game: fresh, offlineCredits: 0, offlineElapsedMs: 0, hydrated: true, loadError: null });
     await clearSave();
     await persistSave(get().game);
