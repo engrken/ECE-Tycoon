@@ -123,3 +123,6 @@ The same local `npm run test:systems` command also validates deterministic econo
 - Tape-Out below the campaign's current threshold must be rejected; the threshold scales by 2.5 for each completed Tape-Out.
 - A successful Tape-Out must award the calculated Patent Credits, reset the national facilities/upgrades/R&D/batch progress to Garage Bench, preserve the national Patent Tree and automation clock, and keep player-wide career/collection/settings intact.
 - Faster Start adds 2,000 Credits to the post-Tape-Out opening balance; larger lifetime-earnings ratios can award multiple Patent Credits.
+
+
+- Verify that every displayed engineer/equipment rarity has a non-empty matching item pool; a missing pool must fail safely rather than returning an item of another rarity. Verify the deterministic random source remains within [0, 1).
