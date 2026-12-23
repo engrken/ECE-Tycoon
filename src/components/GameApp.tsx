@@ -267,10 +267,23 @@ export function GameApp(){
 function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,adSeconds,cancelAd,rewardOffline}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;offlineElapsedMs:number;reveal:string;notify:(v:string)=>void;adSeconds:number;cancelAd:()=>void;rewardOffline:()=>void}){
   const [subtab,setSubtab]=useState('TASKS');
   const [cloudSession,setCloudSession]=useState<CloudSessionInfo|null>(null);
+  const [cloudSessionLoadState,setCloudSessionLoadState]=useState<'checking'|'ready'|'error'>('checking');
   const [cloudBusy,setCloudBusy]=useState(false);
   const [cloudNote,setCloudNote]=useState('');
   const close=()=>setModal(null),store=useGameStore.getState();
-  useEffect(()=>{void getStoredCloudSession().then(setCloudSession).catch(()=>setCloudSession(null));},[]);
+  useEffect(()=>{
+    let active=true;
+    void getStoredCloudSession().then(session=>{
+      if(!active)return;
+      setCloudSession(session);
+      setCloudSessionLoadState('ready');
+    }).catch(()=>{
+      if(!active)return;
+      setCloudSessionLoadState('error');
+      setCloudNote('Secure device storage could not be read. Cloud Save is locked to protect any existing guest save. Close and reopen Settings to retry.');
+    });
+    return()=>{active=false;};
+  },[]);
 
   const claim=!!game.lastDailyClaimAt&&new Date(game.lastDailyClaimAt).toDateString()===new Date().toDateString();
   const expectedStreak=claim?game.dailyRewardStreak:(game.lastDailyClaimAt&&new Date(game.lastDailyClaimAt).toDateString()===new Date(Date.now()-86400000).toDateString()?game.dailyRewardStreak+1:1);
@@ -288,6 +301,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
     return error instanceof CloudSaveApiError?error.message:'A cloud-save operation failed. Your local progress has not been changed.';
   };
   const createCloudAccount=async()=>{
+    if(cloudSessionLoadState!=='ready'||cloudSession||cloudBusy)return;
     setCloudBusy(true);
     try{
       const session=await createGuestCloudSession();
@@ -298,11 +312,14 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
       Alert.alert('Cloud Save unavailable',cloudErrorText(error));
     }finally{setCloudBusy(false);}
   };
-  const confirmCloudAccount=()=>Alert.alert(
+  const confirmCloudAccount=()=>{
+    if(cloudSessionLoadState!=='ready'||cloudSession||cloudBusy)return;
+    Alert.alert(
     'Enable Guest Cloud Save?',
     'This creates an anonymous guest account with no email or phone number. Its session is stored securely on this device. Guest accounts cannot yet be recovered on another device; clearing app data or allowing the session to expire after 365 days of inactivity can permanently remove access to the cloud copy. Expired data remains stored for at least 30 days, then is eligible for opportunistic cleanup when later guest sessions are created.',
     [{text:'Cancel',style:'cancel'},{text:'Enable',onPress:()=>void createCloudAccount()}]
-  );
+    );
+  };
   const uploadCloudRevision=async(expectedRevision:number)=>{
     setCloudBusy(true);
     try{
@@ -425,7 +442,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
 </>}</>;
     if(modal==='settings')return <><Text style={S.title}>Settings</Text>{(['music','sounds'] as const).map(key=><Card key={key} style={game.settings.mute?{opacity:.42}:undefined}><View style={S.row}><Text style={S.label}>{key.toUpperCase()}</Text><Text style={game.settings.mute?S.sub:S.good}>{game.settings[key]}%</Text></View><View style={S.row}>{[0,25,50,75,100].map(n=><Pressable key={n} disabled={game.settings.mute} onPress={()=>store.updateSettings({[key]:n})} style={{flex:1,height:7,backgroundColor:game.settings[key]>=n&&!game.settings.mute?C.blue:'#DCE5EE',borderRadius:8}}/>)}</View></Card>)}<Btn title="TEST SOUND" kind="soft" onPress={()=>{gameAudio.play('task_claim');notify('Audio preview played');}}/><Btn title="SUPPORT / FEEDBACK" kind="soft" onPress={()=>Alert.alert('Support & feedback','For bug reports, suggestions, and help, use the ECE Tycoon repository Issues page: github.com/engrken/ECE-Tycoon/issues.')} />{(['mute','haptics','unitPaths'] as const).map(key=><Pressable key={key} onPress={()=>store.updateSettings({[key]:!game.settings[key]})} style={[S.card,S.row]}><Text style={S.label}>{key==='unitPaths'?'UNIT PATHS':key.toUpperCase()}</Text><Text style={S.good}>{game.settings[key]?'ON':'OFF'}</Text></Pressable>)}<Text style={S.eyebrow}>CLOUD SAVE</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}>
 <Text style={S.eyebrow}>OPTIONAL · MANUAL SYNC</Text>
-{cloudSession?<><Text style={S.good}>GUEST SESSION ACTIVE</Text><Text style={S.sub}>Guest ID · {cloudSession.guestId.slice(0,8).toUpperCase()} · Device session renews when you use Cloud Save and expires after 365 days of inactivity.</Text>
+{cloudSessionLoadState==='checking'?<Text style={S.sub}>Checking this device for an existing guest session…</Text>:cloudSessionLoadState==='error'?<Text style={S.sub}>Secure storage could not be read. Guest account creation is disabled so an existing cloud save is not accidentally orphaned. Close and reopen Settings to retry.</Text>:cloudSession?<><Text style={S.good}>GUEST SESSION ACTIVE</Text><Text style={S.sub}>Guest ID · {cloudSession.guestId.slice(0,8).toUpperCase()} · Device session renews when you use Cloud Save and expires after 365 days of inactivity.</Text>
 <Btn title={cloudBusy?'PLEASE WAIT...':'UPLOAD THIS DEVICE'} kind="green" disabled={cloudBusy} onPress={()=>void uploadLocalToCloud()}/>
 <Btn title="RESTORE FROM CLOUD" kind="soft" disabled={cloudBusy} onPress={()=>void restoreCloudToDevice()}/>
 <Btn title="DELETE GUEST CLOUD DATA" kind="soft" disabled={cloudBusy} onPress={confirmDeleteCloudGuest}/></>:<><Text style={S.sub}>Create a device-bound guest session to use cloud saves. No email or phone number is required.</Text><Btn title={cloudBusy?'CREATING GUEST...':'ENABLE GUEST CLOUD SAVE'} kind="green" disabled={cloudBusy} onPress={confirmCloudAccount}/></>}
