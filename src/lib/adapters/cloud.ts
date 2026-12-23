@@ -161,7 +161,7 @@ export async function createGuestCloudSession(): Promise<CloudSessionInfo> {
     }).catch(() => undefined);
     await SecureStore.deleteItemAsync(SECURE_STORE_KEY).catch(() => undefined);
     throw new CloudSaveApiError(
-      'The guest account was created but this device could not store its token securely. A cleanup request was attempted but its completion could not be confirmed; retry only after checking the connection. Any unused account will also qualify for the server's later expiry cleanup.',
+      "The guest account was created but this device could not store its token securely. A cleanup request was attempted but its completion could not be confirmed; retry only after checking the connection. Any unused account will also qualify for the server's later expiry cleanup.",
       503,
       'secure_store_write_failed',
     );

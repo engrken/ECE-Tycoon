@@ -264,3 +264,9 @@
 - Consolidated the CircleCI validation config onto the cloud-save development branch: app typecheck, Expo Doctor, Android JavaScript bundle export, and Node 26 backend typecheck. Install steps explicitly use npm without generating lockfiles; the workflow does not build or deploy.
 - Focused strict TypeScript smoke check passed for the PNG declaration, Expo StatusBar prop shape, and numeric migration helper. Full dependency-backed app/backend checks remain for the single CircleCI run.
 - No additional dependencies, lockfiles, native modules, EAS build, GitHub Actions run, Vercel deployment, PR merge, or production release were initiated.
+
+## 2026-12-23 — CircleCI TypeScript syntax correction
+
+- Fixed the app TypeScript check failure in `src/lib/adapters/cloud.ts`: the guest-session SecureStore cleanup error message contained an apostrophe inside a single-quoted string, causing TypeScript parser errors. Changed only the string delimiters to double quotes; message text and error behavior are unchanged.
+- The next validation is the single CircleCI run triggered by this development-branch push. Dependency-backed typecheck, Expo Doctor, Android JavaScript export, and backend typecheck results remain pending.
+- No EAS build, GitHub Actions run, Vercel deployment, PR merge, or production release was initiated.
