@@ -14,7 +14,7 @@ A standalone, offline-first Android idle tycoon built with React Native, Expo SD
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
 - Portrait lock, safe-area layout, Android hardware Back handling, and haptics adapter.
 
-This is the first playable implementation slice, not yet the full feature-complete 1.0 specification. Full gacha odds/duplicate-shard presentation, complete Patent Tree balancing, distinct per-sector floor art, bundled SFX, and physical-device QA remain follow-on work.
+The first source milestone also includes periodic foreground checkpoints and a last-known-good local backup. If both local save copies fail validation, the simulation pauses and does not overwrite the original data. Save schema v2 migrates legacy v0/v1 saves sequentially, rejects future-version saves, and adds lifetime purchase/unlock statistics. Sector-specific visuals, bundled sound effects, and physical-device QA remain follow-on work. Full gacha odds/duplicate-shard presentation, complete Patent Tree balancing, distinct per-sector floor art, bundled SFX, and physical-device QA remain follow-on work.
 
 ## Requirements
 

@@ -12,7 +12,7 @@ import { PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
 import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
 
 type Store = {
-  game: GameState; hydrated: boolean; offlineCredits: number;
+  game: GameState; hydrated: boolean; offlineCredits: number; loadError: string | null;
   init: () => Promise<void>; tick: (seconds: number) => void; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
@@ -38,17 +38,30 @@ function addXp(g: GameState, amount: number): GameState {
 const save = (g: GameState) => { void persistSave(g).catch(() => undefined); };
 
 export const useGameStore = create<Store>((set, get) => ({
-  game: initial, hydrated: false, offlineCredits: 0,
+  game: initial, hydrated: false, offlineCredits: 0, loadError: null,
   init: async () => {
-    const loaded = await loadSave(), now = Date.now();
-    if (!loaded) { const fresh = { ...initial, lastSavedAt: now, dailyPullResetDate: today(), contentVersion: CONTENT_VERSION }; set({ game: fresh, hydrated: true }); return; }
+    let loaded: GameState | null;
+    try { loaded = await loadSave(); }
+    catch (error) {
+      set({ hydrated: true, loadError: error instanceof Error ? error.message : 'The local save could not be recovered.' });
+      return;
+    }
+    const now = Date.now();
+    if (!loaded) {
+      const fresh = { ...initial, lastSavedAt: now, dailyPullResetDate: today(), contentVersion: CONTENT_VERSION };
+      set({ game: fresh, hydrated: true, loadError: null });
+      void persistSave(fresh).catch(() => undefined);
+      return;
+    }
     const g = resetDaily(loaded);
     const cap = g.patentNodes.includes('offline-cap') ? 24 * 3600000 : BASE_OFFLINE_CAP_MS;
     const elapsed = Math.min(cap, Math.max(0, now - g.lastSavedAt));
     const earned = elapsed >= 60000 ? Math.floor(incomePerMinute(g, now) * elapsed / 60000) : 0;
-    set({ game: { ...g, lastSavedAt: now }, offlineCredits: earned, hydrated: true });
+    const resumed = { ...g, lastSavedAt: now };
+    set({ game: resumed, offlineCredits: earned, hydrated: true, loadError: null });
+    void persistSave(resumed).catch(() => undefined);
   },
-  tick: (seconds) => set(({ game }) => {
+  tick: (seconds) => { if (get().loadError) return; set(({ game }) => {
     const g = resetDaily(game), now = Date.now();
     const earned = incomePerMinute(g, now) * seconds / 60;
     let next: GameState = {
@@ -66,9 +79,10 @@ export const useGameStore = create<Store>((set, get) => ({
       next = addXp(next, batches * 18);
     }
     return { game: next };
-  }),
-  checkpoint: async () => { const g = { ...get().game, lastSavedAt: Date.now() }; set({ game: g }); await persistSave(g); },
+  }); },
+  checkpoint: async () => { if (get().loadError) return; const g = { ...get().game, lastSavedAt: Date.now() }; set({ game: g }); await persistSave(g); },
   resumeFromBackground: () => {
+    if (get().loadError) return;
     const { game, offlineCredits } = get(), now = Date.now();
     const cap = game.patentNodes.includes('offline-cap') ? 24 * 3600000 : BASE_OFFLINE_CAP_MS;
     const elapsed = Math.min(cap, Math.max(0, now - game.lastSavedAt));
@@ -80,6 +94,7 @@ export const useGameStore = create<Store>((set, get) => ({
     if (!config || (level >= 60 && g.prestigeCount < 1)) return false;
     const cost = upgradeCost(config.baseCost, config.growth, level); if (g.credits < cost) return false;
     set({ game: addXp({ ...g, credits: g.credits - cost, dailyUpgradeCount: g.dailyUpgradeCount + 1,
+      totalUpgradesPurchased: g.totalUpgradesPurchased + 1,
       upgradeLevels: { ...g.upgradeLevels, [id]: level + 1 } }, 12) }); return true;
   },
   buyRd: (id) => {
@@ -87,12 +102,13 @@ export const useGameStore = create<Store>((set, get) => ({
     if (!config || !g.unlockedFacilityIds.includes(config.unlock) || (level >= 60 && g.prestigeCount < 1)) return false;
     const cost = upgradeCost(config.baseCost, config.growth, level); if (g.credits < cost) return false;
     set({ game: addXp({ ...g, credits: g.credits - cost, dailyResearchCount: g.dailyResearchCount + 1,
+      totalResearchPurchased: g.totalResearchPurchased + 1,
       rdLevels: { ...g.rdLevels, [id]: level + 1 } }, 25) }); return true;
   },
   unlockFacility: (id) => {
     const g = get().game, facility = FACILITIES.find(f => f.id === id);
     if (!facility || g.unlockedFacilityIds.includes(id) || g.credits < facility.unlockCost) return false;
-    set({ game: addXp({ ...g, credits: g.credits - facility.unlockCost, unlockedFacilityIds: [...g.unlockedFacilityIds, id] }, 65) }); return true;
+    set({ game: addXp({ ...g, credits: g.credits - facility.unlockCost, totalFacilityUnlocks: g.totalFacilityUnlocks + 1, unlockedFacilityIds: [...g.unlockedFacilityIds, id] }, 65) }); return true;
   },
   selectFacility: (id) => set(({ game }) => ({ game: { ...game, activeFacilityId: id } })),
   claimGems: (amount) => set(({ game }) => ({ game: { ...game, gems: game.gems + Math.max(0, amount) } })),
@@ -138,8 +154,12 @@ export const useGameStore = create<Store>((set, get) => ({
   addXp: (amount) => set(({ game }) => ({ game: addXp(game, amount) })),
   claimDaily: () => set(({ game }) => {
     const now = Date.now(); if (game.lastDailyClaimAt && new Date(game.lastDailyClaimAt).toDateString() === new Date(now).toDateString()) return { game };
-    const streak = game.dailyRewardStreak + 1, reward = streak === 7 ? 5 : streak === 15 ? 10 : streak === 30 ? 30 : [1,1,2,2,3,3][(streak - 1) % 6];
-    return { game: { ...game, gems: game.gems + reward, dailyRewardStreak: Math.min(30, streak), dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
+    const todayStart = new Date(now); todayStart.setHours(0, 0, 0, 0);
+    const yesterday = new Date(todayStart.getTime() - 24 * 60 * 60 * 1000).toDateString();
+    const previousDay = game.lastDailyClaimAt ? new Date(game.lastDailyClaimAt).toDateString() : '';
+    const streak = previousDay === yesterday ? game.dailyRewardStreak + 1 : 1;
+    const reward = streak === 7 ? 5 : streak === 15 ? 10 : streak === 30 ? 30 : [1, 1, 2, 2, 3, 3][(streak - 1) % 6];
+    return { game: { ...game, gems: game.gems + reward, dailyRewardStreak: streak, dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
   }),
   updateSettings: (patch) => set(({ game }) => ({ game: { ...game, settings: { ...game.settings, ...patch } } })),
   setOfflineClaimed: () => set(({ game, offlineCredits }) => ({ game: {
@@ -154,6 +174,6 @@ export const useGameStore = create<Store>((set, get) => ({
       upgradeLevels: {}, rdLevels: {}, batchProgress: 0, lastSavedAt: Date.now() };
     set({ game: next }); save(next); return patents;
   },
-  reset: async () => { await clearSave(); set({ game: { ...migrateSave(null), dailyPullResetDate: today(), lastSavedAt: Date.now() }, offlineCredits: 0, hydrated: true }); },
-  replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, offlineCredits: 0 })
+  reset: async () => { await clearSave(); set({ game: { ...migrateSave(null), dailyPullResetDate: today(), lastSavedAt: Date.now() }, offlineCredits: 0, hydrated: true, loadError: null }); },
+  replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, offlineCredits: 0, loadError: null })
 }));

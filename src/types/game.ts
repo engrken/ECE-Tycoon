@@ -14,5 +14,6 @@ export type GameState = {
   totalDispatches: number; boardsInspected: number; totalPlaySeconds: number; tasksClaimed: string[];
   dailyDispatches: number; dailyBoardsInspected: number; dailyPlaySeconds: number; dailyUpgradeCount: number; dailyResearchCount: number; dailyCollectionCount: number; dailyGemClaims: number;
   dailyRewardClaimed: number; dailyRewardStreak: number; lastDailyClaimAt: number; dailyEngineerPulls: number; dailyEquipmentPulls: number; dailyPullResetDate: string;
+  totalUpgradesPurchased: number; totalResearchPurchased: number; totalFacilityUnlocks: number;
   patentNodes: string[]; settings: GameSettings; lastSeenContentVersion: string;
 };

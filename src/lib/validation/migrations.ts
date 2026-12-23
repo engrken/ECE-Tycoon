@@ -1,29 +1,59 @@
 import { SAVE_SCHEMA_VERSION, CONTENT_VERSION } from '../config';
-import { FACILITIES } from '../../data/facilities';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../../data/upgrades';
-import { EQUIPMENT } from '../../data/equipment';
 import { ENGINEERS } from '../../data/engineers';
 import type { GameState } from '../../types/game';
-const aliases: Record<string,string> = { 'garage':'garage-bench', 'base-bench':'garage-bench' };
+
+const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 'garage-bench' };
 const defaults: GameState = {
   saveVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, credits: 420, gems: 3, patentCredits: 0,
   careerXp: 0, careerLevel: 1, totalCareerXpEarned: 0, prestigeCount: 0, wildcardShards: 0, runLifetimeCredits: 420,
   lastSavedAt: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
-  totalPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0, dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyGemClaims: 0, dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0, dailyEquipmentPulls: 0, dailyPullResetDate: '',
-  patentNodes: [], settings: { music: 55, sounds: 75, mute: false, haptics: true, unitPaths: true }, lastSeenContentVersion: ''
+  totalPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
+  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyGemClaims: 0,
+  dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0,
+  dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
+  totalResearchPurchased: 0, totalFacilityUnlocks: 0,
+  patentNodes: [], settings: { music: 55, sounds: 75, mute: false, haptics: true, unitPaths: true },
+  lastSeenContentVersion: ''
 };
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const sumLevels = (value: unknown) => Object.values(asRecord(value)).reduce<number>(
+  (total, level) => total + (typeof level === 'number' && Number.isFinite(level) && level > 0 ? Math.floor(level) : 0), 0
+);
+function migrateV0ToV1(source: Record<string, unknown>): Record<string, unknown> {
+  const migrated = { ...defaults, ...source, saveVersion: 1 };
+  const oldFacility = String(migrated.activeFacilityId || 'garage-bench');
+  migrated.activeFacilityId = aliases[oldFacility] || oldFacility;
+  if (Array.isArray(migrated.unlockedFacilityIds)) {
+    migrated.unlockedFacilityIds = [...new Set(migrated.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
+  }
+  return migrated;
+}
+function migrateV1ToV2(source: Record<string, unknown>): Record<string, unknown> {
+  const unlocked = Array.isArray(source.unlockedFacilityIds) ? source.unlockedFacilityIds : ['garage-bench'];
+  return {
+    ...source,
+    totalUpgradesPurchased: Math.max(typeof source.totalUpgradesPurchased === 'number' ? source.totalUpgradesPurchased : 0, sumLevels(source.upgradeLevels)),
+    totalResearchPurchased: Math.max(typeof source.totalResearchPurchased === 'number' ? source.totalResearchPurchased : 0, sumLevels(source.rdLevels)),
+    totalFacilityUnlocks: Math.max(typeof source.totalFacilityUnlocks === 'number' ? source.totalFacilityUnlocks : 0, Math.max(0, unlocked.length - 1)),
+    saveVersion: 2
+  };
+}
 export function migrateSave(raw: unknown): GameState {
-  const old = raw && typeof raw === 'object' ? raw as Partial<GameState> & Record<string, unknown> : {};
-  if (old.saveVersion !== undefined && (typeof old.saveVersion !== 'number' || !Number.isInteger(old.saveVersion) || old.saveVersion < 0)) throw new Error('Invalid save schema version');
+  const old = raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? raw as Partial<GameState> & Record<string, unknown> : {};
+  if (old.saveVersion !== undefined && (typeof old.saveVersion !== 'number' || !Number.isInteger(old.saveVersion) || old.saveVersion < 0)) {
+    throw new Error('Invalid save schema version');
+  }
   const sourceVersion = typeof old.saveVersion === 'number' ? old.saveVersion : 0;
-  let migrated = { ...old } as Record<string, unknown>;
-  if (sourceVersion < 1) {
-    migrated = { ...defaults, ...migrated, saveVersion: 1 };
-    const oldFacility = String(migrated.activeFacilityId || 'garage-bench');
-    migrated.activeFacilityId = aliases[oldFacility] || oldFacility;
-    if (Array.isArray(migrated.unlockedFacilityIds)) migrated.unlockedFacilityIds = [...new Set(migrated.unlockedFacilityIds.map((id: unknown) => aliases[String(id)] || String(id)))];
+  if (sourceVersion > SAVE_SCHEMA_VERSION) throw new Error('This save was created by a newer game version. Update the game before loading it.');
+  let migrated: Record<string, unknown> = { ...old };
+  for (let version = sourceVersion; version < SAVE_SCHEMA_VERSION; version += 1) {
+    if (version === 0) migrated = migrateV0ToV1(migrated);
+    else if (version === 1) migrated = migrateV1ToV2(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -37,7 +67,7 @@ export function migrateSave(raw: unknown): GameState {
   if (!Array.isArray(current.unlockedFacilityIds)) throw new Error('Invalid unlocked facility list');
   current.unlockedFacilityIds = [...new Set(current.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
   if (!current.unlockedFacilityIds.includes('garage-bench')) current.unlockedFacilityIds.unshift('garage-bench');
-  if (typeof current.activeFacilityId === 'string' && !current.unlockedFacilityIds.includes(current.activeFacilityId)) current.activeFacilityId = current.unlockedFacilityIds[0] || 'garage-bench';
+  if (!current.unlockedFacilityIds.includes(current.activeFacilityId)) current.activeFacilityId = current.unlockedFacilityIds[0] || 'garage-bench';
   current.settings = { ...defaults.settings, ...(current.settings || {}) };
   return current;
 }

@@ -1,0 +1,19 @@
+# Keep EAS uploads lean. Retain runtime source and required app assets.
+node_modules/
+.git/
+.expo/
+dist/
+web-build/
+coverage/
+android/
+ios/
+docs/
+screenshots/
+test-results/
+test-fixtures/
+tmp/
+*.log
+*.apk
+*.aab
+*.ipa
+*.zip

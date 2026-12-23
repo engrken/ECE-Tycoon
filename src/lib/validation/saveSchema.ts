@@ -1,17 +1,24 @@
 import { z } from 'zod';
 const finite = z.number().finite().nonnegative();
+const counter = z.number().int().nonnegative();
 export const SaveSchema = z.object({
-  saveVersion: z.number().int().nonnegative(), contentVersion: z.string(), credits: finite, gems: finite,
-  patentCredits: finite, careerXp: finite, careerLevel: z.number().int().min(1), totalCareerXpEarned: finite,
-  prestigeCount: z.number().int().nonnegative(), wildcardShards: finite, runLifetimeCredits: finite, lastSavedAt: finite,
-  unlockedFacilityIds: z.array(z.string()), activeFacilityId: z.string(), upgradeLevels: z.record(z.string(), z.number().int().nonnegative()),
-  rdLevels: z.record(z.string(), z.number().int().nonnegative()), engineerIds: z.array(z.string()),
-  engineerStars: z.record(z.string(), z.number().int().min(0).max(5)), activeTeam: z.record(z.string(), z.string()),
-  equipmentIds: z.array(z.string()), ownedPerks: z.array(z.string()), boostEndsAt: finite, speedBoostEndsAt: finite,
-  batchProgress: finite, totalDispatches: finite, boardsInspected: finite, totalPlaySeconds: finite,
-  tasksClaimed: z.array(z.string()), dailyDispatches: finite, dailyBoardsInspected: finite, dailyPlaySeconds: finite, dailyUpgradeCount: finite, dailyResearchCount: finite, dailyCollectionCount: finite, dailyGemClaims: z.number().int().min(0).max(3),
-  dailyRewardClaimed: z.number().int().nonnegative(), dailyRewardStreak: z.number().int().nonnegative(), lastDailyClaimAt: finite, dailyEngineerPulls: z.number().int().nonnegative(), dailyEquipmentPulls: z.number().int().nonnegative(), dailyPullResetDate: z.string(),
-  patentNodes: z.array(z.string()), settings: z.object({ music: z.number().min(0).max(100), sounds: z.number().min(0).max(100), mute: z.boolean(), haptics: z.boolean(), unitPaths: z.boolean() }),
+  saveVersion: counter, contentVersion: z.string(), credits: finite, gems: finite, patentCredits: finite,
+  careerXp: finite, careerLevel: z.number().int().min(1), totalCareerXpEarned: finite,
+  prestigeCount: counter, wildcardShards: finite, runLifetimeCredits: finite, lastSavedAt: finite,
+  unlockedFacilityIds: z.array(z.string()), activeFacilityId: z.string(),
+  upgradeLevels: z.record(z.string(), counter), rdLevels: z.record(z.string(), counter),
+  engineerIds: z.array(z.string()), engineerStars: z.record(z.string(), z.number().int().min(0).max(5)),
+  activeTeam: z.record(z.string(), z.string()), equipmentIds: z.array(z.string()), ownedPerks: z.array(z.string()),
+  boostEndsAt: finite, speedBoostEndsAt: finite, batchProgress: finite, totalDispatches: finite,
+  boardsInspected: finite, totalPlaySeconds: finite, tasksClaimed: z.array(z.string()),
+  dailyDispatches: finite, dailyBoardsInspected: finite, dailyPlaySeconds: finite, dailyUpgradeCount: finite,
+  dailyResearchCount: finite, dailyCollectionCount: finite, dailyGemClaims: z.number().int().min(0).max(3),
+  dailyRewardClaimed: counter, dailyRewardStreak: counter, lastDailyClaimAt: finite,
+  dailyEngineerPulls: counter, dailyEquipmentPulls: counter, dailyPullResetDate: z.string(),
+  totalUpgradesPurchased: counter, totalResearchPurchased: counter, totalFacilityUnlocks: counter,
+  patentNodes: z.array(z.string()),
+  settings: z.object({ music: z.number().finite().min(0).max(100), sounds: z.number().finite().min(0).max(100),
+    mute: z.boolean(), haptics: z.boolean(), unitPaths: z.boolean() }),
   lastSeenContentVersion: z.string()
 }).passthrough();
 export function validateSave(input: unknown) { return SaveSchema.parse(input); }
