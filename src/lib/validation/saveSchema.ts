@@ -13,6 +13,7 @@ const countryCampaignProgress = z.object({
   boostEndsAt: finite,
   speedBoostEndsAt: finite,
   batchProgress: finite,
+  campaignPlaySeconds: finite,
   patentNodes: z.array(z.string())
 });
 
@@ -26,7 +27,7 @@ export const SaveSchema = z.object({
   engineerMastery: z.record(z.string(), counter),
   activeTeam: z.record(z.string(), z.string()), equipmentIds: z.array(z.string()), ownedPerks: z.array(z.string()),
   boostEndsAt: finite, speedBoostEndsAt: finite, batchProgress: finite, totalDispatches: finite,
-  boardsInspected: finite, totalPlaySeconds: finite, tasksClaimed: z.array(z.string()),
+  boardsInspected: finite, totalPlaySeconds: finite, campaignPlaySeconds: finite, tasksClaimed: z.array(z.string()),
   dailyDispatches: finite, dailyBoardsInspected: finite, dailyPlaySeconds: finite, dailyUpgradeCount: finite,
   dailyResearchCount: finite, dailyCollectionCount: finite, dailyTaskGemsClaimed: z.number().int().min(0).max(10),
   dailyTaskGemRewards: z.record(z.string(), counter), dailyGemClaims: z.number().int().min(0).max(3),
