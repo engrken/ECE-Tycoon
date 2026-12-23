@@ -15,6 +15,7 @@ export type CountryCampaignProgress = {
   boostEndsAt: number;
   speedBoostEndsAt: number;
   batchProgress: number;
+  campaignPlaySeconds: number;
   patentNodes: string[];
 };
 export type GameSettings = { music: number; sounds: number; mute: boolean; haptics: boolean; unitPaths: boolean };
@@ -25,7 +26,7 @@ export type GameState = {
   upgradeLevels: Record<string, number>; rdLevels: Record<string, number>; engineerIds: string[];
   engineerStars: Record<string, number>; engineerMastery: Record<string, number>; activeTeam: Record<string, string>; equipmentIds: string[];
   ownedPerks: string[]; boostEndsAt: number; speedBoostEndsAt: number; batchProgress: number;
-  totalDispatches: number; boardsInspected: number; totalPlaySeconds: number; tasksClaimed: string[];
+  totalDispatches: number; boardsInspected: number; totalPlaySeconds: number; campaignPlaySeconds: number; tasksClaimed: string[];
   dailyDispatches: number; dailyBoardsInspected: number; dailyPlaySeconds: number; dailyUpgradeCount: number; dailyResearchCount: number; dailyCollectionCount: number; dailyTaskGemsClaimed: number; dailyTaskGemRewards: Record<string, number>; dailyGemClaims: number;
   dailyRewardClaimed: number; dailyRewardStreak: number; lastDailyClaimAt: number; dailyEngineerPulls: number; dailyEquipmentPulls: number; dailyPullResetDate: string;
   totalUpgradesPurchased: number; totalResearchPurchased: number; totalFacilityUnlocks: number;
