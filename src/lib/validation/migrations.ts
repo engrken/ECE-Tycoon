@@ -55,7 +55,10 @@ function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | nul
     rdLevels: asNonNegativeIntRecord(record.rdLevels),
     boostEndsAt: record.boostEndsAt as number,
     speedBoostEndsAt: record.speedBoostEndsAt as number,
-    batchProgress: record.batchProgress as number
+    batchProgress: record.batchProgress as number,
+    patentNodes: Array.isArray(record.patentNodes)
+      ? [...new Set(record.patentNodes.filter((node): node is string => typeof node === 'string'))]
+      : []
   };
 }
 const sumLevels = (value: unknown) => Object.values(asRecord(value)).reduce<number>(
@@ -102,6 +105,23 @@ function migrateV4ToV5(source: Record<string, unknown>): Record<string, unknown>
 function migrateV5ToV6(source: Record<string, unknown>): Record<string, unknown> {
   return { ...source, countryCampaigns: asRecord(source.countryCampaigns), saveVersion: 6 };
 }
+function migrateV6ToV7(source: Record<string, unknown>): Record<string, unknown> {
+  const requestedCountry = typeof source.activeCountryId === 'string' ? source.activeCountryId : INITIAL_COUNTRY_ID;
+  const activeCountryId = COUNTRY_CAMPAIGNS.some(country => country.id === requestedCountry && country.status === 'active')
+    ? requestedCountry : INITIAL_COUNTRY_ID;
+  const legacyPatentNodes = Array.isArray(source.patentNodes)
+    ? [...new Set(source.patentNodes.filter((node): node is string => typeof node === 'string'))]
+    : [];
+  const campaigns: Record<string, unknown> = {};
+  for (const [countryId, value] of Object.entries(asRecord(source.countryCampaigns))) {
+    if (!/^[a-z0-9-]{2,64}$/.test(countryId)) continue;
+    campaigns[countryId] = {
+      ...asRecord(value),
+      patentNodes: countryId === activeCountryId ? legacyPatentNodes : []
+    };
+  }
+  return { ...source, activeCountryId, countryCampaigns: campaigns, patentNodes: legacyPatentNodes, saveVersion: 7 };
+}
 export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
@@ -118,6 +138,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 3) migrated = migrateV3ToV4(migrated);
     else if (version === 4) migrated = migrateV4ToV5(migrated);
     else if (version === 5) migrated = migrateV5ToV6(migrated);
+    else if (version === 6) migrated = migrateV6ToV7(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -131,6 +152,9 @@ export function migrateSave(raw: unknown): GameState {
   current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerStars, 5) };
   current.engineerMastery = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerMastery) };
   current.dailyTaskGemRewards = asNonNegativeIntRecord(current.dailyTaskGemRewards);
+  current.patentNodes = Array.isArray(current.patentNodes)
+    ? [...new Set(current.patentNodes.filter((node): node is string => typeof node === 'string'))]
+    : [];
   if (!Array.isArray(current.unlockedFacilityIds)) throw new Error('Invalid unlocked facility list');
   current.unlockedFacilityIds = [...new Set(current.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
   if (!current.unlockedFacilityIds.includes('garage-bench')) current.unlockedFacilityIds.unshift('garage-bench');
@@ -152,7 +176,8 @@ export function migrateSave(raw: unknown): GameState {
     rdLevels: { ...current.rdLevels },
     boostEndsAt: current.boostEndsAt,
     speedBoostEndsAt: current.speedBoostEndsAt,
-    batchProgress: current.batchProgress
+    batchProgress: current.batchProgress,
+    patentNodes: [...current.patentNodes]
   };
   current.countryCampaigns = preservedCampaigns;
   current.settings = { ...defaults.settings, ...(current.settings || {}) };
