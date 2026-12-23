@@ -13,7 +13,8 @@ function campaignSnapshot(game: GameState): CountryCampaignProgress {
     rdLevels: { ...game.rdLevels },
     boostEndsAt: game.boostEndsAt,
     speedBoostEndsAt: game.speedBoostEndsAt,
-    batchProgress: game.batchProgress
+    batchProgress: game.batchProgress,
+    patentNodes: [...game.patentNodes]
   };
 }
 
@@ -31,7 +32,8 @@ function freshCountryCampaign(countryId: string): CountryCampaignProgress {
     rdLevels: {},
     boostEndsAt: 0,
     speedBoostEndsAt: 0,
-    batchProgress: 0
+    batchProgress: 0,
+    patentNodes: []
   };
 }
 
