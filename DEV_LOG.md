@@ -196,9 +196,24 @@
 
 - Added a standalone Vercel Functions backend under `backend/`, configured as the Vercel project root, with one shared Node.js handler for health, guest session, and cloud-save routes.
 - Added a module-scoped, two-connection PostgreSQL pool using Vercel's `attachDatabasePool` and the Production-only `GAME_API_DATABASE_URL` secret. The secret uses the least-privilege `ece_tycoon_api` role and is never shipped to the Android app.
-- Added anonymous device-bound guest sessions with 256-bit opaque tokens, SHA-256 token hashes at rest, 180-day expiry, and a five-per-hour guest-creation limit using a keyed HMAC-SHA-256 fingerprint of the client network address.
+- Added anonymous device-bound guest sessions with 256-bit opaque tokens, SHA-256 token hashes at rest, 365-day inactivity expiry, and a 50-per-hour guest-creation limit using a keyed HMAC-SHA-256 fingerprint of the client network address.
 - Added version-4 JSONB cloud saves with a 256 KiB limit, save-shape validation, revision-based optimistic concurrency, and HTTP 409 conflict responses.
 - Added optional Settings controls for creating a guest session, manually uploading local progress, and restoring a cloud copy. Replacing an existing cloud copy or local save requires explicit confirmation; restore retains the current local save as the last-known-good backup.
 - Added Expo SecureStore `~58.0.4`; this native dependency requires a fresh Android binary. Local AsyncStorage remains the offline source of truth and cloud sync is never automatic.
 - Updated Expo/package/content version to 1.0.7 and Android versionCode to 3. Excluded the backend source from EAS uploads.
 - No GitHub Actions, Expo builds, Vercel Preview deployment, or Production deployment were run. TypeScript, API runtime, Android binary, and device QA remain pending.
+
+
+## 2026-12-23 — Cloud-save audit corrections
+
+- Replaced the first draft's incomplete server-side save checks with a server-side Zod schema matching every required field and constraint in the app's `SaveSchema` (v4).
+- Corrected optimistic concurrency: revision 0 now uses insert-if-absent, while positive revisions use update-only-if-current-revision-matches. Stale creation and stale updates now return HTTP 409.
+- Added a streaming request-body limit so chunked requests cannot bypass the 264 KiB request cap by omitting `Content-Length`.
+- Reduced the Vercel Postgres pool to one connection per function instance and added safe idle-client error logging.
+- Active guest API requests now refresh the 180-day expiry and `last_used_at`; expired sessions are cleared from SecureStore and the Settings panel returns to the enable-session state.
+- Added explicit `@types/node` and backend Zod dependencies to make the backend TypeScript environment self-contained.
+- Regenerated the Production rate-limit HMAC pepper using a cryptographically secure random source. No secret value is written to the repository or app bundle.
+- TypeScript/package-install/runtime/device validation remains pending because this environment cannot reach GitHub/npm from the container. No GitHub Actions, Android build, or Vercel deployment was initiated.
+
+
+- Added an explicit destructive cloud-data deletion control. It removes the guest account and cascaded sessions/save, while retaining local AsyncStorage progress. Reset Progress now clarifies that the cloud copy remains unaffected.

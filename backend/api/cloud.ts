@@ -1,13 +1,14 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { attachDatabasePool } from '@vercel/functions';
 import { Pool } from 'pg';
+import { z } from 'zod';
 
 const DATABASE_URL = process.env.GAME_API_DATABASE_URL;
 const RATE_LIMIT_PEPPER = process.env.GAME_API_RATE_LIMIT_PEPPER;
 const pool = DATABASE_URL
   ? new Pool({
       connectionString: DATABASE_URL,
-      max: 2,
+      max: 1,
       idleTimeoutMillis: 5_000,
       connectionTimeoutMillis: 10_000,
       keepAlive: true,
@@ -15,13 +16,110 @@ const pool = DATABASE_URL
     })
   : null;
 
-if (pool) attachDatabasePool(pool);
+if (pool) {
+  attachDatabasePool(pool);
+  pool.on('error', (error: Error) => {
+    console.error('[ece-tycoon-cloud-api] idle database client error', error.name);
+  });
+}
 
 const SAVE_SCHEMA_VERSION = 4;
 const MAX_SAVE_BYTES = 256 * 1024;
 const MAX_REQUEST_BYTES = MAX_SAVE_BYTES + 8 * 1024;
-const SESSION_TTL_DAYS = 180;
+const SESSION_TTL_DAYS = 365;
+const MAX_GUEST_CREATIONS_PER_HOUR = 50;
 const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{40,64}$/;
+
+const finite = z.number().finite().nonnegative();
+const counter = z.number().int().nonnegative();
+const GameSaveSchema = z.object({
+  saveVersion: z.literal(SAVE_SCHEMA_VERSION),
+  contentVersion: z.string(),
+  credits: finite,
+  gems: finite,
+  patentCredits: finite,
+  careerXp: finite,
+  careerLevel: z.number().int().min(1),
+  totalCareerXpEarned: finite,
+  prestigeCount: counter,
+  wildcardShards: finite,
+  runLifetimeCredits: finite,
+  lastSavedAt: finite,
+  unlockedFacilityIds: z.array(z.string()),
+  activeFacilityId: z.string(),
+  upgradeLevels: z.record(z.string(), counter),
+  rdLevels: z.record(z.string(), counter),
+  engineerIds: z.array(z.string()),
+  engineerStars: z.record(z.string(), z.number().int().min(0).max(5)),
+  engineerMastery: z.record(z.string(), counter),
+  activeTeam: z.record(z.string(), z.string()),
+  equipmentIds: z.array(z.string()),
+  ownedPerks: z.array(z.string()),
+  boostEndsAt: finite,
+  speedBoostEndsAt: finite,
+  batchProgress: finite,
+  totalDispatches: finite,
+  boardsInspected: finite,
+  totalPlaySeconds: finite,
+  tasksClaimed: z.array(z.string()),
+  dailyDispatches: finite,
+  dailyBoardsInspected: finite,
+  dailyPlaySeconds: finite,
+  dailyUpgradeCount: finite,
+  dailyResearchCount: finite,
+  dailyCollectionCount: finite,
+  dailyTaskGemsClaimed: z.number().int().min(0).max(10),
+  dailyTaskGemRewards: z.record(z.string(), counter),
+  dailyGemClaims: z.number().int().min(0).max(3),
+  dailyRewardClaimed: counter,
+  dailyRewardStreak: counter,
+  lastDailyClaimAt: finite,
+  dailyEngineerPulls: counter,
+  dailyEquipmentPulls: counter,
+  dailyPullResetDate: z.string(),
+  totalUpgradesPurchased: counter,
+  totalResearchPurchased: counter,
+  totalFacilityUnlocks: counter,
+  patentNodes: z.array(z.string()),
+  settings: z.object({
+    music: z.number().finite().min(0).max(100),
+    sounds: z.number().finite().min(0).max(100),
+    mute: z.boolean(),
+    haptics: z.boolean(),
+    unitPaths: z.boolean(),
+  }),
+  lastSeenContentVersion: z.string(),
+}).passthrough();
+
+async function readBoundedBody(request: Request, maxBytes: number): Promise<string | null> {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder('utf-8', { fatal: true }).decode(body);
+}
 
 type JsonRecord = Record<string, unknown>;
 type SessionRow = { guestId: string; expiresAt: Date | string };
@@ -85,30 +183,37 @@ function asIso(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-async function findGuestId(db: Pool, request: Request): Promise<string | null> {
-  const token = bearerToken(request);
-  if (!token) return null;
-
-  const result = await db.query<{ guestId: string }>(
-    `SELECT guest_id::text AS "guestId"
-       FROM game_cloud.guest_sessions
+async function findGuestSession(db: Pool, token: string): Promise<SessionRow | null> {
+  const result = await db.query<SessionRow>(
+    `UPDATE game_cloud.guest_sessions
+        SET last_used_at = now(),
+            expires_at = now() + ($2::int * interval '1 day')
       WHERE token_hash = $1
         AND revoked_at IS NULL
         AND expires_at > now()
-      LIMIT 1`,
-    [sha256(token)],
+      RETURNING guest_id::text AS "guestId", expires_at AS "expiresAt"`,
+    [sha256(token), SESSION_TTL_DAYS],
   );
 
-  return result.rows[0]?.guestId ?? null;
+  return result.rows[0] ?? null;
+}
+
+async function findGuestId(db: Pool, request: Request): Promise<string | null> {
+  const token = bearerToken(request);
+  if (!token) return null;
+  const session = await findGuestSession(db, token);
+  return session?.guestId ?? null;
 }
 
 async function createGuestSession(db: Pool, request: Request): Promise<Response> {
   const clientAddress =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip')?.trim() ||
-    'unknown';
+    request.headers.get('x-forwarded-for')?.trim() ||
+    request.headers.get('x-real-ip')?.trim();
+  if (!clientAddress) {
+    return json(503, { error: 'client_address_unavailable', message: 'The service could not identify the network for guest-session rate limiting.' });
+  }
   if (!RATE_LIMIT_PEPPER) return json(503, { error: 'cloud_api_not_configured' });
-  const clientHash = addressFingerprint(clientAddress);
+  const clientHash = addressFingerprint(clientAddress.split(',')[0].trim());
   const rate = await db.query<{ attempts: number }>(
     `INSERT INTO game_cloud.guest_session_limits AS rate_limit
        (client_hash, window_started_at, attempts)
@@ -125,9 +230,9 @@ async function createGuestSession(db: Pool, request: Request): Promise<Response>
              ELSE rate_limit.attempts + 1
            END
        WHERE rate_limit.window_started_at <= now() - interval '1 hour'
-          OR rate_limit.attempts < 5
+          OR rate_limit.attempts < $2
      RETURNING attempts`,
-    [clientHash],
+    [clientHash, MAX_GUEST_CREATIONS_PER_HOUR],
   );
 
   if (rate.rows.length === 0) {
@@ -180,26 +285,19 @@ async function sessionRoute(db: Pool, request: Request): Promise<Response> {
 
   if (request.method === 'DELETE') {
     await db.query(
-      `UPDATE game_cloud.guest_sessions
-          SET revoked_at = now()
-        WHERE token_hash = $1
-          AND revoked_at IS NULL`,
+      `DELETE FROM game_cloud.guest_accounts
+        WHERE id = (
+          SELECT guest_id
+            FROM game_cloud.guest_sessions
+           WHERE token_hash = $1
+           LIMIT 1
+        )`,
       [tokenHash],
     );
     return empty(204);
   }
 
-  const result = await db.query<SessionRow>(
-    `SELECT guest_id::text AS "guestId", expires_at AS "expiresAt"
-       FROM game_cloud.guest_sessions
-      WHERE token_hash = $1
-        AND revoked_at IS NULL
-        AND expires_at > now()
-      LIMIT 1`,
-    [tokenHash],
-  );
-
-  const session = result.rows[0];
+  const session = await findGuestSession(db, token);
   if (!session) return json(401, { error: 'session_expired_or_revoked' });
 
   return json(200, {
@@ -208,38 +306,6 @@ async function sessionRoute(db: Pool, request: Request): Promise<Response> {
   });
 }
 
-function validGameSave(save: unknown): save is JsonRecord {
-  if (!isRecord(save)) return false;
-  if (save.saveVersion !== SAVE_SCHEMA_VERSION) return false;
-  if (typeof save.contentVersion !== 'string' || save.contentVersion.length > 32) return false;
-  if (typeof save.lastSeenContentVersion !== 'string' || save.lastSeenContentVersion.length > 32) return false;
-
-  const numericFields = ['credits', 'gems', 'careerXp', 'careerLevel', 'lastSavedAt'];
-  for (const field of numericFields) {
-    const value = save[field];
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return false;
-  }
-  if (!Number.isInteger(save.careerLevel) || (save.careerLevel as number) < 1) return false;
-  if (!Array.isArray(save.unlockedFacilityIds) || !save.unlockedFacilityIds.every((id) => typeof id === 'string')) return false;
-  if (typeof save.activeFacilityId !== 'string') return false;
-
-  const recordFields = ['upgradeLevels', 'rdLevels', 'engineerStars', 'engineerMastery', 'activeTeam', 'dailyTaskGemRewards'];
-  for (const field of recordFields) {
-    if (!isRecord(save[field])) return false;
-  }
-  const arrayFields = ['engineerIds', 'equipmentIds', 'ownedPerks', 'tasksClaimed', 'patentNodes'];
-  for (const field of arrayFields) {
-    if (!Array.isArray(save[field]) || !(save[field] as unknown[]).every((item) => typeof item === 'string')) return false;
-  }
-
-  if (!isRecord(save.settings)) return false;
-  const settings = save.settings;
-  if (typeof settings.music !== 'number' || settings.music < 0 || settings.music > 100) return false;
-  if (typeof settings.sounds !== 'number' || settings.sounds < 0 || settings.sounds > 100) return false;
-  if (typeof settings.mute !== 'boolean' || typeof settings.haptics !== 'boolean' || typeof settings.unitPaths !== 'boolean') return false;
-
-  return true;
-}
 
 async function saveRoute(db: Pool, request: Request): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'PUT') {
@@ -276,14 +342,19 @@ async function saveRoute(db: Pool, request: Request): Promise<Response> {
     });
   }
 
-  const contentLength = Number(request.headers.get('content-length') || 0);
-  if (contentLength > MAX_REQUEST_BYTES) {
+  const contentLengthHeader = request.headers.get('content-length');
+  const declaredLength = contentLengthHeader === null ? null : Number(contentLengthHeader);
+  if (declaredLength !== null && Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
     return json(413, { error: 'save_too_large', maxBytes: MAX_SAVE_BYTES });
   }
 
-  const rawBody = await request.text();
-  if (Buffer.byteLength(rawBody, 'utf8') > MAX_REQUEST_BYTES) {
-    return json(413, { error: 'save_too_large', maxBytes: MAX_SAVE_BYTES });
+  let rawBody: string;
+  try {
+    const boundedBody = await readBoundedBody(request, MAX_REQUEST_BYTES);
+    if (boundedBody === null) return json(413, { error: 'save_too_large', maxBytes: MAX_SAVE_BYTES });
+    rawBody = boundedBody;
+  } catch {
+    return json(400, { error: 'invalid_request_body' });
   }
 
   let payload: unknown;
@@ -293,9 +364,14 @@ async function saveRoute(db: Pool, request: Request): Promise<Response> {
     return json(400, { error: 'invalid_json' });
   }
 
-  if (!isRecord(payload) || !validGameSave(payload.save)) {
+  if (!isRecord(payload)) {
     return json(400, { error: 'invalid_save', message: 'The uploaded save does not match the current game save format.' });
   }
+  const parsedSave = GameSaveSchema.safeParse(payload.save);
+  if (!parsedSave.success) {
+    return json(400, { error: 'invalid_save', message: 'The uploaded save does not match the current game save format.' });
+  }
+  const save = parsedSave.data;
 
   const expectedRevision = payload.expectedRevision;
   if (
@@ -306,26 +382,32 @@ async function saveRoute(db: Pool, request: Request): Promise<Response> {
     return json(400, { error: 'invalid_revision' });
   }
 
-  const serializedSave = JSON.stringify(payload.save);
+  const serializedSave = JSON.stringify(save);
   if (Buffer.byteLength(serializedSave, 'utf8') > MAX_SAVE_BYTES) {
     return json(413, { error: 'save_too_large', maxBytes: MAX_SAVE_BYTES });
   }
 
-  const saved = await db.query<{ revision: string; updatedAt: Date | string }>(
-    `INSERT INTO game_cloud.game_saves AS current_save
-       (guest_id, save_schema_version, content_version, save_data, revision)
-     SELECT $1::uuid, $2, $3, $4::jsonb, 1
-      WHERE $5 = 0
-     ON CONFLICT (guest_id) DO UPDATE
-       SET save_schema_version = EXCLUDED.save_schema_version,
-           content_version = EXCLUDED.content_version,
-           save_data = EXCLUDED.save_data,
-           revision = current_save.revision + 1,
-           updated_at = now()
-       WHERE current_save.revision = $5
-     RETURNING revision::text AS revision, updated_at AS "updatedAt"`,
-    [guestId, payload.save.saveVersion, payload.save.contentVersion, serializedSave, expectedRevision],
-  );
+  const saved = expectedRevision === 0
+    ? await db.query<{ revision: string; updatedAt: Date | string }>(
+        `INSERT INTO game_cloud.game_saves
+           (guest_id, save_schema_version, content_version, save_data, revision)
+         VALUES ($1::uuid, $2, $3, $4::jsonb, 1)
+         ON CONFLICT (guest_id) DO NOTHING
+         RETURNING revision::text AS revision, updated_at AS "updatedAt"`,
+        [guestId, save.saveVersion, save.contentVersion, serializedSave],
+      )
+    : await db.query<{ revision: string; updatedAt: Date | string }>(
+        `UPDATE game_cloud.game_saves
+            SET save_schema_version = $2,
+                content_version = $3,
+                save_data = $4::jsonb,
+                revision = revision + 1,
+                updated_at = now()
+          WHERE guest_id = $1::uuid
+            AND revision = $5
+          RETURNING revision::text AS revision, updated_at AS "updatedAt"`,
+        [guestId, save.saveVersion, save.contentVersion, serializedSave, expectedRevision],
+      );
 
   if (saved.rows.length === 0) {
     const current = await db.query<{ revision: string; updatedAt: Date | string }>(

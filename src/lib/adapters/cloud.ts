@@ -88,6 +88,9 @@ async function authorizedRequest<T>(
 
   if (!response.ok) {
     const error = (payload && typeof payload === 'object' ? payload : {}) as ApiErrorPayload;
+    if (response.status === 401 && error.error === 'session_expired_or_revoked') {
+      await SecureStore.deleteItemAsync(SECURE_STORE_KEY);
+    }
     const message =
       typeof error.message === 'string'
         ? error.message
@@ -154,7 +157,7 @@ export function uploadGuestCloudSave(
   return authorizedRequest<CloudSaveWriteResult>('save', 'PUT', { save, expectedRevision });
 }
 
-export async function revokeGuestCloudSession(): Promise<void> {
+export async function deleteGuestCloudAccount(): Promise<void> {
   await authorizedRequest<void>('session', 'DELETE');
   await SecureStore.deleteItemAsync(SECURE_STORE_KEY);
 }

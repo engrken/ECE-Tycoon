@@ -7,7 +7,7 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 - Vercel Functions on Node.js 26, with Fluid Compute in Singapore (`sin1`).
 - Neon PostgreSQL in Singapore.
 - One Vercel Function handles guest sessions, cloud saves, and health checks.
-- A module-scoped PostgreSQL pool is registered with Vercel's `attachDatabasePool`.
+- A module-scoped, single-connection PostgreSQL pool is registered with Vercel's `attachDatabasePool` to minimize per-instance connection use.
 - The Production-only Vercel Secret `GAME_API_DATABASE_URL` uses the restricted `ece_tycoon_api` database role. Never copy it into the Android app or an `EXPO_PUBLIC_*` variable.
 
 ## Routes
@@ -23,11 +23,11 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 
 - Guest accounts do not require an email address, phone number, or profile.
 - Only SHA-256 token hashes are stored in Neon. The raw token is returned once and kept in Expo SecureStore on the device.
-- Guest tokens expire after 180 days.
-- Guest creation is limited to five attempts per hour per network address. The rate-limit table stores only a keyed HMAC-SHA-256 fingerprint of the client address, not the address itself. The HMAC pepper is the Production-only Vercel Secret `GAME_API_RATE_LIMIT_PEPPER`.
+- Guest tokens expire after 365 days of inactivity and are renewed whenever a valid cloud-save API operation is used.
+- Guest creation is limited to 50 attempts per hour per network address to accommodate shared school and campus networks. The rate-limit table stores only a keyed HMAC-SHA-256 fingerprint of the client address, not the address itself. The HMAC pepper is the Production-only Vercel Secret `GAME_API_RATE_LIMIT_PEPPER`.
 - Save upload is limited to 256 KiB and accepts the current game save schema version 4.
 - Database access remains server-side. The app never connects directly to Postgres.
-- Cloud save is manual and optional. It never runs in the background and never replaces the local save automatically.
+- Cloud save is manual and optional. It never runs in the background and never replaces the local save automatically. Players can permanently delete their guest account and remote save from Settings; this does not affect the local save.
 - Restoring a cloud save is confirmed by the player; the existing local save is retained as the local last-known-good recovery copy.
 
 ## Local type check

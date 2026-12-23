@@ -29,7 +29,7 @@ import { dailyLoginReward } from '../engine/rewards';
 import { batchCapacity } from '../engine/prestige';
 import { gameAudio } from '../lib/adapters/audio';
 import {
-  createGuestCloudSession, fetchGuestCloudSave, getStoredCloudSession, uploadGuestCloudSave,
+  createGuestCloudSession, deleteGuestCloudAccount, fetchGuestCloudSave, getStoredCloudSession, uploadGuestCloudSave,
   type CloudSaveSnapshot, type CloudSessionInfo, CloudSaveApiError
 } from '../lib/adapters/cloud';
 import { migrateSave } from '../lib/validation/migrations';
@@ -279,7 +279,14 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
   const resetSeconds=Math.max(0,Math.floor((resetAt.getTime()-Date.now())/1000));
   const resetClock=[Math.floor(resetSeconds/3600),Math.floor((resetSeconds%3600)/60),resetSeconds%60].map(v=>String(v).padStart(2,'0')).join(':');
   const progress=(id:string)=>id==='dispatch'?game.dailyDispatches:id==='inspect'?game.dailyBoardsInspected:id==='play'?Math.floor(game.dailyPlaySeconds/60):id==='upgrade'?game.dailyUpgradeCount:id==='research'?game.dailyResearchCount:game.dailyCollectionCount;
-  const cloudErrorText=(error:unknown)=>error instanceof CloudSaveApiError?error.message:'A cloud-save operation failed. Your local progress has not been changed.';
+  const cloudErrorText=(error:unknown)=>{
+    if(error instanceof CloudSaveApiError&&error.code==='session_expired_or_revoked'){
+      setCloudSession(null);
+      setCloudNote('The previous guest session expired or was revoked.');
+      return 'This guest session expired or was revoked. You can create a new guest session, but the previous guest save cannot be recovered without the old device token.';
+    }
+    return error instanceof CloudSaveApiError?error.message:'A cloud-save operation failed. Your local progress has not been changed.';
+  };
   const createCloudAccount=async()=>{
     setCloudBusy(true);
     try{
@@ -345,6 +352,23 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
       Alert.alert('Restore rejected',error instanceof Error?error.message:'The cloud save could not be validated. Your local progress was preserved.');
     }finally{setCloudBusy(false);}
   };
+  const deleteCloudGuest=async()=>{
+    if(!cloudSession||cloudBusy)return;
+    setCloudBusy(true);
+    try{
+      await deleteGuestCloudAccount();
+      setCloudSession(null);
+      setCloudNote('Guest account and cloud save permanently deleted.');
+      notify('Guest cloud data deleted');
+    }catch(error){
+      Alert.alert('Deletion failed',cloudErrorText(error));
+    }finally{setCloudBusy(false);}
+  };
+  const confirmDeleteCloudGuest=()=>Alert.alert(
+    'Delete Guest Cloud Data?',
+    'This permanently deletes the guest account, every session for it, and its cloud save. It does not delete this device’s local game progress. This action cannot be undone.',
+    [{text:'Cancel',style:'cancel'},{text:'Delete cloud data',style:'destructive',onPress:()=>void deleteCloudGuest()}]
+  );
   const restoreCloudToDevice=async()=>{
     if(!cloudSession||cloudBusy)return;
     setCloudBusy(true);
@@ -401,13 +425,14 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
 </>}</>;
     if(modal==='settings')return <><Text style={S.title}>Settings</Text>{(['music','sounds'] as const).map(key=><Card key={key} style={game.settings.mute?{opacity:.42}:undefined}><View style={S.row}><Text style={S.label}>{key.toUpperCase()}</Text><Text style={game.settings.mute?S.sub:S.good}>{game.settings[key]}%</Text></View><View style={S.row}>{[0,25,50,75,100].map(n=><Pressable key={n} disabled={game.settings.mute} onPress={()=>store.updateSettings({[key]:n})} style={{flex:1,height:7,backgroundColor:game.settings[key]>=n&&!game.settings.mute?C.blue:'#DCE5EE',borderRadius:8}}/>)}</View></Card>)}<Btn title="TEST SOUND" kind="soft" onPress={()=>{gameAudio.play('task_claim');notify('Audio preview played');}}/><Btn title="SUPPORT / FEEDBACK" kind="soft" onPress={()=>Alert.alert('Support & feedback','For bug reports, suggestions, and help, use the ECE Tycoon repository Issues page: github.com/engrken/ECE-Tycoon/issues.')} />{(['mute','haptics','unitPaths'] as const).map(key=><Pressable key={key} onPress={()=>store.updateSettings({[key]:!game.settings[key]})} style={[S.card,S.row]}><Text style={S.label}>{key==='unitPaths'?'UNIT PATHS':key.toUpperCase()}</Text><Text style={S.good}>{game.settings[key]?'ON':'OFF'}</Text></Pressable>)}<Text style={S.eyebrow}>CLOUD SAVE</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}>
 <Text style={S.eyebrow}>OPTIONAL · MANUAL SYNC</Text>
-{cloudSession?<><Text style={S.good}>GUEST SESSION ACTIVE</Text><Text style={S.sub}>Guest ID · {cloudSession.guestId.slice(0,8).toUpperCase()} · Expires {new Date(cloudSession.expiresAt).toLocaleDateString()}</Text>
+{cloudSession?<><Text style={S.good}>GUEST SESSION ACTIVE</Text><Text style={S.sub}>Guest ID · {cloudSession.guestId.slice(0,8).toUpperCase()} · Device session renews when you use Cloud Save and expires after 365 days of inactivity.</Text>
 <Btn title={cloudBusy?'PLEASE WAIT...':'UPLOAD THIS DEVICE'} kind="green" disabled={cloudBusy} onPress={()=>void uploadLocalToCloud()}/>
-<Btn title="RESTORE FROM CLOUD" kind="soft" disabled={cloudBusy} onPress={()=>void restoreCloudToDevice()}/></>:<><Text style={S.sub}>Create a device-bound guest session to use cloud saves. No email or phone number is required.</Text><Btn title={cloudBusy?'CREATING GUEST...':'ENABLE GUEST CLOUD SAVE'} kind="green" disabled={cloudBusy} onPress={confirmCloudAccount}/></>}
+<Btn title="RESTORE FROM CLOUD" kind="soft" disabled={cloudBusy} onPress={()=>void restoreCloudToDevice()}/>
+<Btn title="DELETE GUEST CLOUD DATA" kind="soft" disabled={cloudBusy} onPress={confirmDeleteCloudGuest}/></>:<><Text style={S.sub}>Create a device-bound guest session to use cloud saves. No email or phone number is required.</Text><Btn title={cloudBusy?'CREATING GUEST...':'ENABLE GUEST CLOUD SAVE'} kind="green" disabled={cloudBusy} onPress={confirmCloudAccount}/></>}
 <Text style={S.tiny}>Cloud sync never runs automatically. Upload and restore require confirmation. Local AsyncStorage remains the offline source of truth.</Text>
 {!!cloudNote&&<Text style={S.good}>{cloudNote}</Text>}
-</Card><Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title="IMPORT SAVE" kind="soft" onPress={async()=>{try{const imported=await importSave();if(imported){store.replace(imported);notify('Save imported successfully');}}catch{Alert.alert('Import rejected','This save is invalid or unsupported. Your current progress was not changed.');}}}/><Btn title="RESTORE PURCHASES" kind="soft" onPress={async()=>{await billing.restorePurchases();notify('No real purchases in mock mode');}}/><Btn title="RESET PROGRESS" onPress={()=>Alert.alert('Reset save?','All locally saved progress will be deleted.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset();close();}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','Progress remains saved locally. Optional guest cloud saves are uploaded only when you choose; no email or phone number is collected. The service stores a keyed HMAC fingerprint of the network address for guest-creation rate limiting, not the raw address. Losing app data can remove access to a device-bound guest session. Ads and billing are simulated in this build.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
-    if(modal==='whatsnew')return <><Text style={S.title}>What’s New · v{CONTENT_VERSION}</Text><Card><Text style={S.label}>New ECE production progression</Text><Text style={S.sub}>Sectors unlock in order, and each facility has its own engineering station flow.</Text><Text style={S.label}>Expanded engineer mastery</Text><Text style={S.sub}>The 16-engineer roster, Wildcard Shards, and uncapped post-star mastery feed the income model.</Text><Text style={S.label}>Offline audio and daily tasks</Text><Text style={S.sub}>Locally generated sound effects and a 48-second ambient loop are bundled with the game. Daily tasks now show icons, pluralized progress, a midnight reset, and a 10-gem reward cap.</Text><Text style={S.label}>Patent Tree effects</Text><Text style={S.sub}>Faster Start, extra batch capacity, base yield, improved drop rates, automatic upgrades, and the 24-hour offline cap now have functional effects.</Text><Text style={S.label}>New visual asset library</Text><Text style={S.sub}>ECE engineer portraits, role badges, equipment illustrations, sector art, shop banners, currency icons, and tactile hardware UI artwork are now bundled locally for offline use.</Text></Card><Btn title="LET'S BUILD" onPress={()=>{store.replace({...game,lastSeenContentVersion:CONTENT_VERSION});close();}}/></>;
+</Card><Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title="IMPORT SAVE" kind="soft" onPress={async()=>{try{const imported=await importSave();if(imported){store.replace(imported);notify('Save imported successfully');}}catch{Alert.alert('Import rejected','This save is invalid or unsupported. Your current progress was not changed.');}}}/><Btn title="RESTORE PURCHASES" kind="soft" onPress={async()=>{await billing.restorePurchases();notify('No real purchases in mock mode');}}/><Btn title="RESET PROGRESS" onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Your cloud copy is not affected and can be restored later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset();close();}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','Progress remains saved locally. Optional guest cloud saves are uploaded only when you choose; no email or phone number is collected. The service stores a keyed HMAC fingerprint of the network address for guest-creation rate limiting, not the raw address. You can permanently delete the guest account and cloud save from Settings. Losing app data can remove access to a device-bound guest session. Ads and billing are simulated in this build.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
+    if(modal==='whatsnew')return <><Text style={S.title}>What’s New · v{CONTENT_VERSION}</Text><Card><Text style={S.label}>New ECE production progression</Text><Text style={S.sub}>Sectors unlock in order, and each facility has its own engineering station flow.</Text><Text style={S.label}>Expanded engineer mastery</Text><Text style={S.sub}>The 16-engineer roster, Wildcard Shards, and uncapped post-star mastery feed the income model.</Text><Text style={S.label}>Offline audio and daily tasks</Text><Text style={S.sub}>Locally generated sound effects and a 48-second ambient loop are bundled with the game. Daily tasks now show icons, pluralized progress, a midnight reset, and a 10-gem reward cap.</Text><Text style={S.label}>Patent Tree effects</Text><Text style={S.sub}>Faster Start, extra batch capacity, base yield, improved drop rates, automatic upgrades, and the 24-hour offline cap now have functional effects.</Text><Text style={S.label}>New visual asset library</Text><Text style={S.sub}>ECE engineer portraits, role badges, equipment illustrations, sector art, shop banners, currency icons, and tactile hardware UI artwork are now bundled locally for offline use.</Text><Text style={S.label}>Optional guest cloud saves</Text><Text style={S.sub}>Create a device-bound guest session, manually upload local progress, or restore a cloud copy. Upload, restore, and permanent cloud-data deletion all require confirmation; offline saves remain local and authoritative.</Text></Card><Btn title="LET'S BUILD" onPress={()=>{store.replace({...game,lastSeenContentVersion:CONTENT_VERSION});close();}}/></>;
     return <><Text style={S.title}>Bench to Fab</Text><Btn title="CLOSE" onPress={close}/></>;
   };
   if(!modal)return null;
