@@ -267,6 +267,13 @@ export const useGameStore = create<Store>((set, get) => ({
       upgradeLevels: {}, rdLevels: {}, batchProgress: 0, lastSavedAt: Date.now() };
     set({ game: next }); save(next); return patents;
   },
-  reset: async () => { await clearSave(); set({ game: { ...migrateSave(null), dailyPullResetDate: today(), lastSavedAt: Date.now() }, offlineCredits: 0, offlineElapsedMs: 0, hydrated: true, loadError: null }); },
+  reset: async () => {
+    // Switch memory first so checkpoints queued while storage is clearing can
+    // only capture the fresh game, never the progress the player reset.
+    const fresh = { ...migrateSave(null), dailyPullResetDate: today(), lastSavedAt: Date.now() };
+    set({ game: fresh, offlineCredits: 0, offlineElapsedMs: 0, hydrated: true, loadError: null });
+    await clearSave();
+    await persistSave(get().game);
+  },
   replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, offlineCredits: 0, offlineElapsedMs: 0, loadError: null })
 }));
