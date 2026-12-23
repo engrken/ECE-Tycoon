@@ -37,13 +37,20 @@ function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | nul
   if (numeric.some(key => typeof record[key] !== 'number' || !Number.isFinite(record[key]) || (record[key] as number) < 0)) return null;
   if (typeof record.prestigeCount !== 'number' || !Number.isSafeInteger(record.prestigeCount) || record.prestigeCount < 0) return null;
   if (typeof record.activeFacilityId !== 'string' || !Array.isArray(record.unlockedFacilityIds)) return null;
+  const unlockedFacilityIds = [...new Set(record.unlockedFacilityIds
+    .filter((id): id is string => typeof id === 'string')
+    .map(id => aliases[id] || id))];
+  if (!unlockedFacilityIds.includes('garage-bench')) unlockedFacilityIds.unshift('garage-bench');
+  const requestedActiveFacilityId = aliases[record.activeFacilityId] || record.activeFacilityId;
+  const activeFacilityId = unlockedFacilityIds.includes(requestedActiveFacilityId)
+    ? requestedActiveFacilityId : unlockedFacilityIds[0] || 'garage-bench';
   return {
     credits: record.credits as number,
     patentCredits: record.patentCredits as number,
     prestigeCount: record.prestigeCount,
     runLifetimeCredits: record.runLifetimeCredits as number,
-    unlockedFacilityIds: [...new Set(record.unlockedFacilityIds.filter((id): id is string => typeof id === 'string'))],
-    activeFacilityId: record.activeFacilityId,
+    unlockedFacilityIds,
+    activeFacilityId,
     upgradeLevels: asNonNegativeIntRecord(record.upgradeLevels),
     rdLevels: asNonNegativeIntRecord(record.rdLevels),
     boostEndsAt: record.boostEndsAt as number,
