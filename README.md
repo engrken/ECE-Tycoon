@@ -46,7 +46,7 @@ The current repository does **not** include genuine screenshots captured from a 
 
 - Five-tab game shell: Shop, Facilities, Floor, R&D, and Team, with locally bundled custom navigation artwork.
 - Animated Garage Bench production floor with simulated board flow and batch dispatches.
-- Active production station controls that add 5% batch progress per work order, with a 4-second global cooldown.
+- Active production station controls that add at least 5% batch progress per work order (up to 10% with Rush Diagnostics), with a 4-second global cooldown.
 - Specialized Floor and R&D upgrades with live production-speed, batch-capacity, batch-payout, inspection-yield, passive-income, and research-cost effects.
 - Passive income, facility upgrades and unlocks, XP/rank progression, and the Tape-Out prestige loop.
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
