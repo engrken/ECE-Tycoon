@@ -1,7 +1,7 @@
 # Bench to Fab: ECE Tycoon — Project Timeline
 
 **Baseline:** 23 December 2026  
-**Current source line:** 1.0.8 · **Android versionCode:** 4  
+**Current source line:** 1.0.9 · **Android versionCode:** 5  
 **Development branch:** `cloud-save-foundation` · **Draft PR:** [#1](https://github.com/engrken/ECE-Tycoon/pull/1)
 
 This document distinguishes completed repository work from the proposed remaining schedule. All historical timestamps below are UTC and are taken from the Git commit history and `DEV_LOG.md`.
@@ -23,12 +23,14 @@ This document distinguishes completed repository work from the proposed remainin
 
 ## Current project status
 
-- The playable offline game and optional cloud-save source are on the development branch. Cloud Save is disabled in the v1.0.8 tester build until database privileges and per-guest isolation are hardened.
+- The playable offline game and optional cloud-save source are on the development branch. Cloud Save remains disabled in the v1.0.9 source build until database privileges and per-guest isolation are hardened.
 - Draft PR #1 is open against `main`; it is not merged.
 - The Philippines is the only active national campaign in this source line. South Korea and Taiwan are planned expansions; country-specific factory progress is saved separately.
 - The cloud API has not been deployed from this branch. No EAS build, production deployment, or store submission has been performed.
+- The app now contains the native `expo-iap` client and server-side ProductPurchaseV2 verification source. This native dependency requires a fresh Android custom build; no build has been triggered. Purchases remain unavailable until Play Console products, server credentials, the review-only database migration, backend deployment, restoration, and refund/revocation handling are complete.
+- Mock ad and purchase grants have been removed. Monetization fails closed until real providers and server verification are ready; no simulated video, fake receipt, placeholder purchase price, or local mock entitlement is accepted.
 - The Android package is `com.benchtofab.ecetycoon`; source version is `1.0.8`, Android `versionCode` is `4`. The manual-only GitHub Actions workflow compiles an installable APK directly with Gradle on a standard public Ubuntu runner; no EAS project link is required. The resulting artifact is short-lived and accessible to repository readers.
-- The source-validation workflow checks app/backend TypeScript, Expo Doctor, and the Android JavaScript bundle. It is manual-only; GitHub requires the workflow file to exist on the default branch before it can be dispatched from the Actions UI. PR #3 is still open and has not been merged, so the validation workflow is not yet dispatchable from the default branch. No validation run has been performed on the v1.0.8 source.
+- The source-validation workflow checks app/backend TypeScript, Expo Doctor, and the Android JavaScript bundle. It is manual-only; GitHub requires the workflow file to exist on the default branch before it can be dispatched from the Actions UI. PR #3 is still open and has not been merged, so the validation workflow is not yet dispatchable from the default branch. No validation run has been performed on the v1.0.9 source.
 
 ## Proposed remaining timeline
 

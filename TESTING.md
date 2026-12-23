@@ -24,7 +24,7 @@ The first APK is produced by the manual-only GitHub Actions workflow **Build ECE
 
 **One-time workflow activation:** PR [#3](https://github.com/engrken/ECE-Tycoon/pull/3) adds this manual-only workflow to the default branch. Once PR #3 is merged, open GitHub **Actions → Build ECE Tycoon Test APK**, choose branch `cloud-save-foundation`, tick `confirm_tester_build`, and click **Run workflow**. This is the one deliberate build trigger; pushes and pull requests do not run it.
 
-**The APK is not yet available.** After the workflow succeeds, download the `bench-to-fab-v1.0.8-test-apk` artifact, extract the APK, and share the APK file with the internal testers. GitHub workflow artifacts require repository read access. Because this repository is public, they are not a private/invite-only distribution mechanism. <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts>
+**The APK is not yet available.** After the workflow succeeds, download the `bench-to-fab-v1.0.9-test-apk` artifact, extract the APK, and share the APK file with the internal testers. GitHub workflow artifacts require repository read access. Because this repository is public, they are not a private/invite-only distribution mechanism. <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts>
 
 The APK uses the Expo-generated Android debug/test signing configuration. It is suitable for internal device testing, not Google Play. A future production release needs a private production signing key; if the signing certificate changes, testers must uninstall the test build before installing that production release.
 
@@ -96,6 +96,12 @@ Do not mark the tester release as complete until:
 5. The exact APK/build URL and tested commit SHA are recorded in the release notes.
 
  
+## Artwork manifest check
+
+Run `npm run check:assets` from the repository root. This Node-built-in-only check verifies that every PNG imported by `src/assets/artwork.ts` exists, has a valid PNG header and usable dimensions, and is referenced by the manifest. It also checks exact ID coverage for the engineer, equipment, sector, and role-artwork maps against their game catalogs.
+
+This check does not judge visual quality, confirm transparent crop edges, or prove that an image is rendered correctly in a live screen. Keep the visual art review and physical-device acceptance checks separate.
+
 ## Low-cost systems regression checks
 
 Run npm run test:systems from the repository root after installing the repository's existing dependencies. The script reuses the existing TypeScript compiler and Node built-ins; it adds no package and creates only temporary files under the operating system's temp directory.

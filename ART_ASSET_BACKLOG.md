@@ -16,7 +16,7 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 **Status: generated source sheet staged; repository integration and in-game QA still pending.**
 - Replace the generic bust templates with 16 visibly distinct engineering-team characters, mapped in current roster order to Mika, Enzo, Aya, Noah, Bea, Rafael, Alex, Sam, Kit, Toni, Jules, Rei, Camila, Luis, Priya, and Theo.
 - Retain the four role badges and current rarity styling/data. Portrait art must not change engineer names, roles, rarity, recruitment odds, boosts, or balance.
-- A 4×4 transparent portrait sheet has been generated and split into 16 local 384×384 PNG crops in the current working session. These files are prepared under /mnt/data/ece-tycoon-engineer-assets/; the existing repository artwork remains the runtime fallback until the individual assets are integrated and visually checked.
+- A 4×4 transparent portrait sheet was generated and split into 16 local 384×384 PNG crops in an earlier working session. Those crops are not committed in the repository; the existing 16 portrait files remain the runtime artwork until replacement crops are available, integrated under `assets/engineers/`, and visually checked in the app.
 
 ### P2 — Recognizable ECE equipment illustrations
 **Status: pending.**
@@ -51,6 +51,8 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 - Shared player-wide career progress, Gems, engineers, equipment, perks, and settings remain shared.
 
 ## Acceptance gate for every art batch
+
+- Run `npm run check:assets` after changing the artwork manifest or imported PNGs. The check must pass before visual review; it verifies file presence, PNG headers/dimensions, and catalog-to-artwork ID coverage.
 1. Every output maps to a real app asset ID and has no embedded UI copy, fake metrics, or button labels.
 2. Transparent padding and crop boundaries are clean; assets remain legible at their actual card size.
 3. Visual style and lighting are consistent across the category.

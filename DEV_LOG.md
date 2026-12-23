@@ -600,3 +600,11 @@
 - Updated the backend to Google Play ProductPurchaseV2, plus a status endpoint that checks server OAuth access and the purchase-token table.
 - Requires Play Console SKUs, service-account access, review-only SQL application, backend deployment, and a fresh Android build. Refund/voided-purchase/RTDN reconciliation remains incomplete.
 - No build, GitHub Actions workflow, Neon change, Vercel deployment, Play Console setup, or paid service was triggered.
+
+## 2026-12-23 — Asset manifest integrity and APK version alignment
+
+- Added `npm run check:assets`, a Node-built-in-only preflight that checks all PNG imports in `src/assets/artwork.ts`, PNG signatures/IHDR dimensions, imported-symbol usage, and exact engineer/equipment/sector/role map coverage against the current catalogs.
+- Added the artwork check to the manual Android validation workflow. Updated that workflow's package check and artifact naming to app version 1.0.9 / Android versionCode 5, matching `app.json` and `package.json`; the tester guide now points to the matching artifact name.
+- Clarified that the 16 replacement engineer crops described in the art backlog were staged in an earlier working session but are not committed; existing portrait assets remain active until replacements are integrated and visually reviewed.
+- This is source and documentation work only. No new art, asset path, game balance, purchase product, ad provider, database grant, or cloud-save activation was added. The asset check, TypeScript, Expo Doctor, and systems suite have not been run in this environment.
+- No GitHub Actions workflow was dispatched or rerun. No EAS build/update/submit, Android build, deployment, Neon mutation, Play Console setup, purchase, paid service, PR merge, or store submission was performed.

@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
     "audio:generate": "python scripts/generate_audio.py",
-    "test:systems": "node scripts/test-systems.cjs"
+    "test:systems": "node scripts/test-systems.cjs",
+    "check:assets": "node scripts/check-assets.cjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
