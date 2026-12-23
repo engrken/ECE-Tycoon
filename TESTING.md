@@ -210,3 +210,9 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Resetting factory progress preserves only the three known server-verified lifetime Google Play entitlements already held by the local game state.
 - [ ] Resetting progress clears country campaigns, currencies, upgrades, R&D, career progress, team progression, and gameplay counters as before.
 - [ ] Duplicate or unknown entitlement strings are not carried through the gameplay reset.
+
+## Google Play connection recovery
+
+- [ ] Start the app while Google Play Store is temporarily unavailable; the Shop reports the disconnected state and does not start a purchase.
+- [ ] Restore Play Store availability and tap **RETRY GOOGLE PLAY CONNECTION**; the app reconnects without restarting and refreshes products/readiness.
+- [ ] Repeated taps while reconnecting are ignored, and a failed retry leaves every purchase control disabled.

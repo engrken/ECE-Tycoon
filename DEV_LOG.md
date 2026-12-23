@@ -634,3 +634,12 @@
 - Reused the same entitlement allow-list when applying backend-verified ownership, deduplicating entries and rejecting unknown entitlement names.
 - Added a deterministic regression scenario for all supported entitlements, duplicate entries, and unknown entitlement values. The local systems suite gains one additional scenario; it has not been run.
 - No purchase, Play Console configuration, backend deployment, Neon change, GitHub Actions workflow, Android build, EAS operation, merge, or paid service was initiated.
+
+
+## 2026-12-23 — Recover Google Play connection without restarting the app
+
+- Added a user-triggered **Retry Google Play Connection** action to the Shop for the case where the initial native billing connection fails because Play Store is unavailable or not ready at startup.
+- The button calls the OpenIAP `useIAP` hook's documented `reconnect()` method. Once the native hook reports connected, the existing effect refreshes Play product metadata and the server readiness gate.
+- Reconnect is user-initiated only: no polling, retry timer, workflow, network purchase, Neon query, or automatic checkout was added. The action disables itself while a reconnect attempt is in progress; purchases remain gated until the existing server verification readiness check succeeds.
+- Added physical-device acceptance checks for initial disconnect, manual recovery, repeated taps, and fail-closed purchase controls. These checks have not been run.
+- No GitHub Actions workflow, Android build, EAS operation, deployment, Play Console setup, Neon mutation, merge, or paid service was initiated.

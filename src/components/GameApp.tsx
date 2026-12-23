@@ -102,18 +102,39 @@ export function GameApp(){
   const notify=useCallback((message:string)=>{setNotice(message);setTimeout(()=>setNotice(''),2200);},[]);
   const [incomingPurchase,setIncomingPurchase]=useState<Purchase|null>(null);
   const [iapBusy,setIapBusy]=useState(false),[iapRestoreBusy,setIapRestoreBusy]=useState(false);
+  const [iapReconnectBusy,setIapReconnectBusy]=useState(false);
   const [iapBillingReady,setIapBillingReady]=useState(false),[iapStatus,setIapStatus]=useState('Connecting to Google Play…');
   const processedPurchaseTokens=useRef(new Set<string>());
   const initialRestoreStarted=useRef(false);
   const {
     connected:iapConnected,products:iapProducts,fetchProducts:iapFetchProducts,
-    requestPurchase:iapRequestPurchase,finishTransaction:iapFinishTransaction,
+    requestPurchase:iapRequestPurchase,finishTransaction:iapFinishTransaction,reconnect:iapReconnect,
   }=useIAP({
     autoFinishTransactions:false,
     onPurchaseSuccess:(purchase)=>setIncomingPurchase(purchase),
     onPurchaseError:(error)=>{setIapBusy(false);notify(error.message||'Google Play purchase was cancelled or failed.');},
     onError:(error)=>notify(error.message||'Google Play billing is unavailable.'),
   });
+
+  const retryPlayStoreConnection=useCallback(async()=>{
+    if(iapConnected||iapReconnectBusy)return;
+    setIapReconnectBusy(true);
+    setIapStatus('Reconnecting to Google Play…');
+    try{
+      const connected=await iapReconnect();
+      if(connected){
+        notify('Google Play Store reconnected. Checking products and server verification…');
+      }else{
+        setIapStatus('Google Play Store is still unavailable. Check Play Store and try again.');
+        notify('Google Play could not reconnect. No purchase was started.');
+      }
+    }catch(error){
+      setIapStatus('Google Play Store is unavailable.');
+      notify(error instanceof Error?error.message:'Google Play could not reconnect. No purchase was started.');
+    }finally{
+      setIapReconnectBusy(false);
+    }
+  },[iapConnected,iapReconnect,iapReconnectBusy,notify]);
 
   const restorePlayPurchases=useCallback(async(announce=true)=>{
     if(!iapConnected||!iapBillingReady){if(announce)notify('Google Play purchases are not ready on this build.');return;}
@@ -377,6 +398,7 @@ export function GameApp(){
       <Text style={S.eyebrow}>GOOGLE PLAY · ONE-TIME PURCHASES</Text>
       <Text style={S.label}>{iapStatus}</Text>
       <Text style={S.sub}>Prices come directly from Google Play for this account and region. Purchases activate only after server verification.</Text>
+      {ENABLE_PLAY_BILLING&&!iapConnected&&<Btn title={iapReconnectBusy?'RECONNECTING TO GOOGLE PLAY…':'RETRY GOOGLE PLAY CONNECTION'} kind="soft" disabled={iapReconnectBusy} onPress={()=>void retryPlayStoreConnection()}/>}
       {SHOP_OFFERS.map(offer=>{
         const product=iapProducts.find(item=>item.id===offer.productId&&item.store==='google');
         const owned=game.ownedPerks.includes(offer.id);
