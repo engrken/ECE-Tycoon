@@ -19,11 +19,13 @@ This document distinguishes completed repository work from the proposed remainin
 | 23 Dec · 04:29–05:50 | Cloud/local save hardening | SecureStore hydration guard, serialized AsyncStorage writes, reset/restore race protection, and mutually exclusive import/cloud operations. |
 | 23 Dec · 06:18 onward | CI and source-validation preparation | Resolved app TypeScript and Expo Doctor findings; prepared a manual-only GitHub Actions workflow on a standard public runner to validate and compile the Android tester APK. |
 | 23 Dec · 08:20 onward | Offline tester release preparation · v1.0.8 | Guest Cloud Save hidden/disabled pending database hardening; TEST release label, local-only save disclosures, tester feedback issue form, manual QA checklist, and Android versionCode 4. APK generation and physical-device verification remain pending. |
+| 23 Dec · 09:20 onward | Philippines-first country campaigns | Philippines is the only active market; South Korea and Taiwan are planned. Save schema v6 stores separate per-country factory progress, resumes saved national campaigns, and starts newly activated countries from a fresh 420-Credit Garage Bench baseline while retaining player-wide career and collections. |
 
 ## Current project status
 
 - The playable offline game and optional cloud-save source are on the development branch. Cloud Save is disabled in the v1.0.8 tester build until database privileges and per-guest isolation are hardened.
 - Draft PR #1 is open against `main`; it is not merged.
+- The Philippines is the only active national campaign in this source line. South Korea and Taiwan are planned expansions; country-specific factory progress is saved separately.
 - The cloud API has not been deployed from this branch. No EAS build, production deployment, or store submission has been performed.
 - The Android package is `com.benchtofab.ecetycoon`; source version is `1.0.8`, Android `versionCode` is `4`. The manual-only GitHub Actions workflow compiles an installable APK directly with Gradle on a standard public Ubuntu runner; no EAS project link is required. The resulting artifact is short-lived and accessible to repository readers.
 - The source-validation workflow checks app/backend TypeScript, Expo Doctor, and the Android JavaScript bundle. It is manual-only; GitHub requires the workflow file to exist on the default branch before it can be dispatched from the Actions UI. PR #3 is still open and has not been merged, so the validation workflow is not yet dispatchable from the default branch. No validation run has been performed on the v1.0.8 source.
