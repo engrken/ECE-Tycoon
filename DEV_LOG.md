@@ -226,3 +226,11 @@
 - Added the `guest_session_limits_window_idx` index on `window_started_at` to support bounded cleanup of old rate-limit fingerprints. The DDL completed on the existing Neon main branch; the API role's delete and upsert privileges were verified.
 
 - Added a SecureStore preflight before guest creation and a best-effort guest-account deletion if the device cannot persist the returned bearer token, avoiding inaccessible guest accounts when secure storage is unavailable.
+
+## 2026-12-23 — Guest cloud-session hydration guard
+
+- Settings now waits for SecureStore to finish reading before presenting the guest-account creation action. This prevents a quick tap from creating a second guest account and replacing the only device token for an existing cloud save.
+- If SecureStore cannot be read, guest creation stays disabled and the player is told to close and reopen Settings to retry; the app does not assume that a read failure means no session exists.
+- The load effect ignores late results after the Settings sheet unmounts.
+- Source-level review completed. Full dependency-backed TypeScript/Expo validation and Android device QA remain outstanding; no EAS build, Vercel deployment, or production release was run.
+
