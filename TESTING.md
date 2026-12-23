@@ -43,6 +43,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - [ ] **Navigation:** Open Shop, Facilities, Floor, R&D, and Team. Check that each screen loads and can be scrolled/tapped.
 - [ ] **Upgrades:** Purchase an affordable Floor upgrade and confirm its cost, level, and income/production effect.
 - [ ] **Upgrade specialization:** Confirm Intake, Conveyor, Dispatch, and Diagnostic Speed increase batch progress; Facility Revenue and Revenue / Unit raise Income/Min; Batch Capacity changes the work threshold and board yield; Lot Bonus increases batch-completion credits; Instant Fix occasionally adds a bonus inspected board.
+- [ ] **Batch summary:** Confirm the Floor displays current work slots, boards per dispatch, XP, and credit payout; verify these values respond to the relevant upgrades and Patent Tree effects.
 - [ ] **R&D specialization:** Confirm Batch Yield increases batch payout, Component Sourcing and ISO QA raise income, ESD Conveyor increases production speed, Rush Diagnostics improves station work, Auto-Testing Jigs add inspected boards per batch, and R&D Automation discounts later research costs.
 - [ ] **Facilities:** Inspect locked and unlocked campus nodes. Confirm later sectors explain their prerequisites and cannot be unlocked ahead of the previous sector.
 - [ ] **Research:** Purchase an affordable R&D upgrade and inspect Patent Tree descriptions/effects.
