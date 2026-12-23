@@ -540,3 +540,10 @@
 - Migration now rejects impossible career XP / unsupported career levels and active batch progress at or above its dispatch capacity. Inactive campaign snapshots with impossible batch progress are not restored as runnable campaign state.
 - Progression-level records are normalized to a generous 5,000-level ceiling before income/mastery calculations; career levels are capped at 10,000. The save schema repeats the key career and batch invariants as defense in depth.
 - Added three dependency-free systems regressions for malformed career XP, impossible batch progress, and extreme progression levels. The suite has 37 scenarios and has not been executed; typecheck, Expo Doctor, APK build, and physical-device QA remain pending. No Actions workflow, EAS operation, deployment, Neon mutation, paid service, or PR merge was initiated.
+
+
+## 2026-12-23 — Bound local JSON save imports
+
+- Added a 2 MB limit to the user-selected JSON import path. The app checks file metadata before reading and enforces a second text-length guard before JSON parsing, protecting the import path from oversized local files.
+- Missing/unavailable files and oversized files now fail with explicit errors; the existing import rollback and last-known-good save behavior remains in place.
+- Added tester acceptance checks for valid, oversized, empty, unreadable, and malformed save files. This is a source-only import-path hardening change; no build/test workflow or device QA was run.

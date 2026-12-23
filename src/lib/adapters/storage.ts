@@ -10,6 +10,7 @@ import { withActiveCountryCampaignSnapshot } from '../../engine/campaigns';
 const KEY = '@bench-to-fab/save';
 
 const BACKUP_KEY = '@bench-to-fab/save:last-known-good';
+const MAX_IMPORT_SAVE_BYTES = 2 * 1024 * 1024;
 
 // Serialize primary-save writes and clears so a delayed checkpoint cannot
 // overwrite a newer restore or recreate a save after an explicit reset.
@@ -70,7 +71,17 @@ export async function exportSave(state: GameState) {
 export async function importSave(): Promise<GameState | null> {
   const picked = await DocumentPicker.getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true });
   if (picked.canceled || !picked.assets?.[0]) return null;
-  return decodeSave(await FileSystem.readAsStringAsync(picked.assets[0].uri));
+  const asset = picked.assets[0];
+  const info = await FileSystem.getInfoAsync(asset.uri);
+  if (!info.exists || info.isDirectory) throw new Error('The selected save file is unavailable.');
+  if (typeof info.size === 'number' && info.size > MAX_IMPORT_SAVE_BYTES) {
+    throw new Error('The selected save file is too large. Choose a save file no larger than 2 MB.');
+  }
+  const raw = await FileSystem.readAsStringAsync(asset.uri);
+  if (raw.length > MAX_IMPORT_SAVE_BYTES) {
+    throw new Error('The selected save file is too large. Choose a save file no larger than 2 MB.');
+  }
+  return decodeSave(raw);
 }
 export function clearSave(): Promise<void> {
   return enqueueSaveWrite(() => AsyncStorage.multiRemove([KEY, BACKUP_KEY]));

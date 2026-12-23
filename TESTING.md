@@ -159,3 +159,10 @@ The ₱149.00 amount is a proposed production price only. Do not configure live 
 - [ ] Imports with impossible career XP (at or above the active level threshold) or a career level above the supported safety ceiling are rejected without replacing the current save.
 - [ ] Imports with batch progress already at/above the active dispatch capacity are rejected; normal progress below capacity is preserved.
 - [ ] Excessive imported upgrade/R&D/engineer-mastery levels are normalized to the documented safety ceiling before production and income calculations.
+
+
+## Local save-file size and recovery checks
+
+- [ ] Import a valid exported JSON save under 2 MB and confirm it replaces the active save.
+- [ ] Attempt to import a JSON file larger than 2 MB and confirm the app rejects it before parsing, leaving current progress unchanged.
+- [ ] Confirm empty, unreadable, and malformed JSON files are rejected without overwriting the current save or its last-known-good backup.
