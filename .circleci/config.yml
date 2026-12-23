@@ -1,6 +1,12 @@
 # Runs on pushes to this branch; validates the app and backend without deploying.
+# The CircleCI API report is a separate manual-only workflow.
 # Use the Linux VM executor: medium.gen2 Docker is restricted to paid plans.
 version: 2.1
+
+parameters:
+  run_circleci_report:
+    type: boolean
+    default: false
 
 functions:
   node: github.com/circleci-functions/setup-node@v0.6.0
@@ -32,15 +38,16 @@ jobs:
       - node:
           with:
             node-version: "26"
-      - node/install-packages:
-          with:
-            app-dir: backend
-            package-manager: npm
-            cache: false
-            override-command: npm install --no-package-lock --no-audit --no-fund
       - run:
-          name: Backend TypeScript typecheck
-          command: cd backend && npm run typecheck
+          name: Backend TypeScript typecheck (when backend workspace exists)
+          command: |
+            if [ -f backend/package.json ]; then
+              cd backend
+              npm install --no-package-lock --no-audit --no-fund
+              npm run typecheck
+            else
+              echo "Backend workspace is not present on this branch; backend installation and typecheck are skipped."
+            fi
       - run:
           name: Smarter Testing (when a test suite exists)
           command: |
@@ -51,7 +58,31 @@ jobs:
               echo "No test script is currently defined; Smarter Testing is skipped rather than inventing a test suite."
             fi
 
+  export-circleci-report:
+    machine:
+      image: ubuntu-2604:current
+    resource_class: medium.gen2
+    environment:
+      CIRCLECI_PROJECT_SLUG: "gh/engrken/ECE-Tycoon"
+    steps:
+      - checkout
+      - node:
+          with:
+            node-version: "22"
+      - run:
+          name: Generate sanitized read-only CircleCI API report
+          command: node .circleci/scripts/export-report.mjs
+      - store_artifacts:
+          path: circleci-report.json
+          destination: reports/circleci-report.json
+
 workflows:
   build-and-test:
     jobs:
       - build-and-test
+
+  manual-circleci-report:
+    when: << pipeline.parameters.run_circleci_report >>
+    jobs:
+      - export-circleci-report:
+          context: circleci-api-readonly
