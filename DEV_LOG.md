@@ -86,3 +86,12 @@
 - Added an always-visible contextual subheader and Income/Min card on all five main tabs.
 - Added the clipboard badge dot only while at least one daily task or the daily login reward can be claimed; it disappears when nothing is claimable.
 - Added coin-pop and soft-error feedback to daily gem and offline reward interactions.
+
+
+## 2026-12-23 — Daily task polish and gem cap
+
+- Added unique icons and singular/plural progress labels to all six daily tasks.
+- Added the next-midnight countdown, unclaimed-reward expiry note, and claimed-task-gem progress meter.
+- Capped daily task gem rewards at 10 while preserving the 25 Career XP reward; the claimed chip records the exact gems paid for each task.
+- Added sequential v3→v4 save migration for the task gem counter and per-task payout map. Existing v3 claimed tasks are carried forward as reward chips; a new day resets the daily task totals.
+- Bumped the content version to 1.0.3.

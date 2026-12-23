@@ -1,6 +1,7 @@
 import { SAVE_SCHEMA_VERSION, CONTENT_VERSION } from '../config';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../../data/upgrades';
 import { ENGINEERS } from '../../data/engineers';
+import { DAILY_TASKS } from '../../data/tasks';
 import type { GameState } from '../../types/game';
 
 const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 'garage-bench' };
@@ -11,7 +12,7 @@ const defaults: GameState = {
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
   totalPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
-  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyGemClaims: 0,
+  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0,
   dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0,
   dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
   totalResearchPurchased: 0, totalFacilityUnlocks: 0,
@@ -45,6 +46,16 @@ function migrateV1ToV2(source: Record<string, unknown>): Record<string, unknown>
 function migrateV2ToV3(source: Record<string, unknown>): Record<string, unknown> {
   return { ...source, engineerMastery: asRecord(source.engineerMastery), saveVersion: 3 };
 }
+function migrateV3ToV4(source: Record<string, unknown>): Record<string, unknown> {
+  const claimedTasks = Array.isArray(source.tasksClaimed) ? source.tasksClaimed.map(String) : [];
+  const legacyRewards = Object.fromEntries(DAILY_TASKS.filter(task => claimedTasks.includes(task.id)).map(task => [task.id, task.reward]));
+  const legacyTotal = Math.min(10, Object.values(legacyRewards).reduce((sum, value) => sum + value, 0));
+  const total = typeof source.dailyTaskGemsClaimed === 'number' && Number.isInteger(source.dailyTaskGemsClaimed)
+    ? Math.max(0, Math.min(10, source.dailyTaskGemsClaimed)) : legacyTotal;
+  return { ...source, dailyTaskGemsClaimed: total,
+    dailyTaskGemRewards: Object.keys(asRecord(source.dailyTaskGemRewards)).length ? asRecord(source.dailyTaskGemRewards) : legacyRewards,
+    saveVersion: 4 };
+}
 export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
@@ -58,6 +69,7 @@ export function migrateSave(raw: unknown): GameState {
     if (version === 0) migrated = migrateV0ToV1(migrated);
     else if (version === 1) migrated = migrateV1ToV2(migrated);
     else if (version === 2) migrated = migrateV2ToV3(migrated);
+    else if (version === 3) migrated = migrateV3ToV4(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);

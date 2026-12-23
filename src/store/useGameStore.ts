@@ -31,7 +31,7 @@ const today = () => new Date().toDateString();
 const resetDaily = (g: GameState): GameState => g.dailyPullResetDate === today() ? g : {
   ...g, dailyPullResetDate: today(), dailyEngineerPulls: 0, dailyEquipmentPulls: 0,
   dailyGemClaims: 0, dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
-  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, tasksClaimed: []
+  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, tasksClaimed: []
 };
 function addXp(g: GameState, amount: number): GameState {
   let xp = g.careerXp + amount, level = g.careerLevel, gems = g.gems, credits = g.credits;
@@ -131,7 +131,9 @@ export const useGameStore = create<Store>((set, get) => ({
       : taskId === 'research' ? g.dailyResearchCount
       : g.dailyCollectionCount;
     if (current < task.target) return false;
-    const rewarded = { ...g, gems: g.gems + task.reward, tasksClaimed: [...g.tasksClaimed, taskId] };
+    const gemReward = Math.min(task.reward, Math.max(0, 10 - g.dailyTaskGemsClaimed));
+    const rewarded = { ...g, gems: g.gems + gemReward, dailyTaskGemsClaimed: g.dailyTaskGemsClaimed + gemReward,
+      dailyTaskGemRewards: { ...g.dailyTaskGemRewards, [taskId]: gemReward }, tasksClaimed: [...g.tasksClaimed, taskId] };
     set({ game: addXp(rewarded, 25) });
     return true;
   },
