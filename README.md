@@ -139,7 +139,7 @@ The APK is a test build signed with the Android debug/test signing configuration
 
 Core gameplay is offline-first and progress is stored locally. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v11.
 
-There are no simulated ads, mock purchase grants, or local No Ads entitlements. Google Play Billing now has native purchase/restore and ProductPurchaseV2 verification source, but checkout remains gated until products, credentials, reviewed ledger SQL, operator flags, deployment, and physical-device acceptance are complete. Rewarded ads remain unavailable pending AdMob IDs, consent, SDK setup, and server-side reward verification.
+There are no simulated ads, mock purchase grants, or user-editable paid entitlements. Previously verified Google Play ownership is cached locally for offline play; imported JSON/cloud payloads have paid flags stripped and ownership is rechecked with Play. Google Play checkout remains gated until products, credentials, reviewed ledger SQL, operator flags, deployment, and physical-device acceptance are complete. Rewarded ads remain unavailable pending AdMob IDs, consent, SDK setup, and server-side reward verification.
 
 ## Cloud-save follow-up (disabled in the tester build)
 
@@ -156,10 +156,10 @@ Save schema version and content version are separate. `migrateSave(raw)` normali
 
 ## Ads and No Ads
 
-Planned monetization is opt-in rewarded video only, with a ceiling of three impressions per local day and a ten-minute cooldown. A future No Ads lifetime product is intended to disable all ads and provide five daily instant reward claims. Rewarded advertising is not active; the native Play Billing client is in source, but no Play product IDs are configured in Play Console and no purchase can complete until the server and Play setup are finished. Store prices must come from Google Play. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release requirements.
+The planned free-player ad format is opt-in rewarded video only, capped at three impressions per local day with a ten-minute cooldown once a real provider is configured. The No Ads lifetime product disables every ad placement and, for a verified owner, currently provides five shared instant claims per local day across boosts, Gems, standard hires/crates, and doubled offline Credits. Ads are not live and Play checkout remains gated until Play products, server credentials, the purchase ledger, operator flags, and backend deployment are ready. The No Ads daily counter currently uses the device calendar and is not tamper-proof. Store prices must come from Google Play. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release requirements.
 
 
-**Production monetization gap:** Prior local mock ownership has been removed through save schema v11. Imported JSON cannot establish a purchase entitlement. Real purchase restoration, Play purchase-token verification, refund/revocation handling, and consent/age review are not implemented. Do not ship real ads or accept payments until the requirements in [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) are completed.
+**Production monetization gap:** External JSON/cloud imports cannot establish a paid entitlement; only a verified Google Play purchase is cached in the local save. Purchase restoration is implemented in source, but refund/revocation synchronization (including RTDN), consent/age review, server-authoritative No Ads daily claims, Play Console setup, and physical-device acceptance remain outstanding. Do not ship real ads or enable purchases until the requirements in [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) are completed.
 
 
 **Google Play Billing source integration:** The Android app now uses `expo-iap` for product discovery, localized pricing, purchase callbacks, server verification, acknowledgement after entitlement persistence, and ownership restoration. This is a native dependency and requires a fresh Android build. The billing UI remains gated until Play Console products, service-account credentials, the review-only purchase table, and the backend deployment are ready. No build or deploy was triggered.

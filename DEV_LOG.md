@@ -662,4 +662,4 @@
 - Duplicate engineers beyond max stars produce one Wildcard Shard; duplicate equipment produces one Gem. Premium gem-funded hires/crates remain separate.
 - No real ad SDK or network ad request is made. Players without verified No Ads ownership cannot use instant claims while the rewarded-ad provider remains disabled.
 - Daily claim reset currently uses the device's local calendar and is not tamper-proof; a server-side claim ledger and refund/revocation synchronization are required before public release.
-- Added a No Ads product regression assertion and tester acceptance checklist. The 52-scenario harness has not been executed; build and physical-device QA remain pending.
+- Added a No Ads product regression assertion and tester acceptance checklist. The 51-scenario harness has not been executed; build and physical-device QA remain pending.
