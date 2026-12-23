@@ -226,3 +226,15 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Verify a player without No Ads cannot use the instant claim path; rewarded-ad controls remain unavailable until a real provider and consent flow are configured.
 - [ ] Verify No Ads disables every ad placement, including any later rewarded, banner, interstitial, or launch placement.
 - [ ] Record local-clock tampering as a known limitation; server-authoritative daily claim enforcement is required before public monetization release.
+
+
+## No Ads lifetime benefit acceptance
+
+- [ ] A locally persisted, server-verified No Ads entitlement enables exactly five shared instant claims each local day.
+- [ ] The shared counter applies across the two-minute income boost, two-minute speed boost, +5 Gems, standard engineer hire, standard equipment crate, and doubled offline Credits.
+- [ ] A sixth claim is blocked regardless of reward category; no category has its own separate allowance.
+- [ ] Duplicate engineer pulls beyond 5/5 produce one Wildcard Shard; duplicate equipment returns one Gem.
+- [ ] Premium gem-funded hires/crates remain separate and do not consume a No Ads claim.
+- [ ] Players without a verified No Ads entitlement cannot use instant claims. When AdMob is not configured, those reward buttons stay unavailable and grant nothing.
+- [ ] The Shop displays the actual Google Play localized price only; no local price or placeholder amount is authoritative.
+- [ ] Record that the daily counter currently uses the device calendar. Server-authoritative anti-tamper enforcement is a production blocker.

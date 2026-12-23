@@ -56,7 +56,7 @@ The current repository does **not** include genuine screenshots captured from a 
 - Offline-first AsyncStorage saves, sequential save migrations (currently schema version 11), Zod import validation, JSON export/import, and reset confirmation.
 - Guest Cloud Save is disabled in the first tester build. The cloud-save implementation remains in source for a later release after database hardening; local saves remain authoritative.
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
-- Google Play Billing has a native client and source-only ProductPurchaseV2 verifier. Checkout remains gated until real Play SKUs, service-account credentials, the reviewed token table, operator flags, and backend deployment are ready. Rewarded ads remain disabled until AdMob, consent, and server-side reward verification are configured.
+- Google Play Billing has a native client and source-only ProductPurchaseV2 verifier. Checkout remains gated until real Play SKUs, service-account credentials, the reviewed token table, operator flags, and backend deployment are ready. Rewarded ads remain disabled until AdMob, consent, and server-side reward verification are configured. A verified No Ads lifetime owner receives five shared local instant reward claims per day while the ad provider is unavailable; server-authoritative daily accounting is still a release blocker.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
 
 ## National campaign and international expansion

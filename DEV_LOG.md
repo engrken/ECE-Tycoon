@@ -653,3 +653,13 @@
 - Free players still cannot claim instant rewards while the rewarded-ad provider is unavailable. No ad video, forced placement, or network ad request was added.
 - The current daily counter uses the device's local calendar day; trusted server-ledger enforcement and refund/revocation synchronization remain production blockers.
 - Tests/build/device QA remain pending.
+
+
+## 2026-12-23 — No Ads shared daily instant reward benefit
+
+- Implemented the planned five-claim No Ads lifetime benefit for the persisted Google Play-verified `no-forced-ads` entitlement.
+- The shared claim pool covers the two-minute income boost, two-minute speed boost, +5 Gems, standard engineer hire, standard equipment crate, and doubled offline Credits. All categories spend from the same daily counter.
+- Duplicate engineers beyond max stars produce one Wildcard Shard; duplicate equipment produces one Gem. Premium gem-funded hires/crates remain separate.
+- No real ad SDK or network ad request is made. Players without verified No Ads ownership cannot use instant claims while the rewarded-ad provider remains disabled.
+- Daily claim reset currently uses the device's local calendar and is not tamper-proof; a server-side claim ledger and refund/revocation synchronization are required before public release.
+- Added a No Ads product regression assertion and tester acceptance checklist. The 52-scenario harness has not been executed; build and physical-device QA remain pending.

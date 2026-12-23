@@ -85,3 +85,12 @@ The public readiness endpoint is fail-closed behind two server-only flags, `GAME
 When the backend has verified the lifetime No Ads non-consumable and the entitlement is present in the trusted local save, the app enables five shared instant claims per local calendar day. Claims can be spent on the 2-minute income boost, 2-minute speed boost, +5 Gems, a standard engineer hire, a standard equipment crate, or doubled offline Credits. All uses consume the same `dailyAdFreeClaims` counter. Duplicate engineers beyond five stars become one Wildcard Shard; duplicate equipment returns one Gem. No ad SDK or video is requested for these claims. Premium gem-paid hires/crates remain separate.
 
 The five-claim counter currently uses the device's local calendar day because the game is offline-first. Local clock manipulation is not authoritative protection. Before public monetization release, move this counter to a trusted server ledger bound to verified No Ads ownership and add refund/revocation synchronization. This is not a production anti-abuse guarantee.
+
+
+## No Ads lifetime replacement benefit — current source behavior
+
+When the backend has verified the lifetime No Ads non-consumable and the entitlement is present in the trusted local save, the app enables **five shared instant claims per local calendar day**. The player can spend them on a two-minute double-income boost, a two-minute double-speed boost, +5 Gems, a standard engineer hire, a standard equipment crate, or doubled offline Credits. All six actions consume the same `dailyAdFreeClaims` counter; premium gem-funded hires/crates remain separate. Duplicate engineers beyond five stars convert to one Wildcard Shard, and duplicate equipment returns one Gem. No AdMob SDK, video, or ad request is used for these instant claims.
+
+Players without a verified No Ads entitlement cannot use the instant claims. While the rewarded-ad provider remains unconfigured, free-player reward buttons stay unavailable and grant nothing.
+
+**Anti-abuse limitation:** this daily counter is currently reset against the device's local calendar date for offline play. A user who controls the device clock may manipulate the reset. Server-authoritative daily claim accounting, tied to verified entitlement state and refund/revocation processing, is required before the No Ads benefit can be treated as tamper-resistant for a public release.

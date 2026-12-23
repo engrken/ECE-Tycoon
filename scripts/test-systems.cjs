@@ -635,6 +635,9 @@ test('No Ads remains a planned Play product and local save flags never grant own
   assert.match(offer.detail, /server-side purchase verification/);
   assert.equal(monetizationModule.hasAdFreeEntitlement(['no-forced-ads']), true);
   assert.equal(monetizationModule.hasAdFreeEntitlement(['double-income']), false);
+  assert.equal(monetizationModule.AD_FREE_DAILY_REWARD_LIMIT, 5);
+  assert.match(offer.detail, /five shared instant claims per day/);
+  assert.match(offer.detail, /doubled offline earnings/);
 });
 test('No Ads replacement rewards have a five-claim daily cap', () => {
   assert.equal(monetizationModule.canClaimAdFreeReward(0), true);
