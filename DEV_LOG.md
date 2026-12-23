@@ -438,3 +438,12 @@
 - Documented that guest isolation currently depends on token validation, server-derived guest IDs, and parameterized SQL predicates. The service role can still read save/session rows across guests if its credential is compromised or a future query omits the guest predicate.
 - Added a release-readiness follow-up to move guest-scoped reads/writes behind token-validating SECURITY DEFINER functions or design a trusted RLS context. A caller-controlled custom setting alone is not sufficient.
 - No Neon RLS setting, policy, data, grant, function, or branch was changed.
+
+
+## 2026-12-23 — Isolate Patent Trees by national campaign
+
+- Corrected the country campaign boundary: Patent Credits and Patent Tree nodes now belong to each national industrial campaign, alongside its facilities, upgrades, R&D, production boosts, batch progress, and Tape-Out state. Career level/XP, Gems, engineers, equipment, account perks, and settings remain player-wide.
+- Added save schema version 7. Version-6 saves migrate their existing top-level Patent Tree into the active country campaign (the Philippines in the current release); any inactive campaign snapshots receive an empty Patent Tree so legacy shared nodes do not leak into a new nation's progression.
+- Country activation now restores that country's Patent Tree; a fresh campaign starts with no Patent Tree nodes. Local save normalization and Zod validation include the country-scoped node list.
+- Fixed a missing comma in the changelog array that made the file syntactically invalid, and updated README/tester acceptance notes.
+- Source changes were committed to `cloud-save-foundation`. No dependency installation, typecheck, Expo Doctor, GitHub Actions run, APK build, device QA, EAS operation, deployment, Neon mutation, or PR merge was performed.
