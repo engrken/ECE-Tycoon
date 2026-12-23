@@ -1,73 +1,129 @@
 # Bench to Fab: ECE Tycoon
 
-A standalone, offline-first Android idle tycoon built with React Native, Expo SDK 58, and TypeScript. The project is configured for the existing Expo account/project `rupert2133s-team/ece-tycoon` and Android package `com.benchtofab.ecetycoon`.
+**Build, manage, and grow an electronics engineering workshop into a semiconductor fabrication business.**
 
-See [DEVELOPMENT_TIMELINE.md](./DEVELOPMENT_TIMELINE.md) for the completed milestones, current validation stage, and proposed development cycle.
+Bench to Fab: ECE Tycoon is a portrait-oriented, offline-first Android idle tycoon built with React Native, Expo SDK 58, and TypeScript. The existing Expo project is `rupert2133s-team/ece-tycoon`; the Android application ID is `com.benchtofab.ecetycoon`.
+
+<p align="center">
+  <img src="store/playstore_feature_graphic_1024x500.png" alt="Bench to Fab: ECE Tycoon feature artwork" width="100%" />
+</p>
+
+> **Source status — version 1.0.7 / Android version code 3:** The repository contains the app source and its artwork. It does not currently contain a signed APK/AAB or verified physical-device screenshots. The images below show the actual configured launcher and splash artwork; the feature graphic above is promotional artwork, not a captured gameplay screen.
+
+See [DEVELOPMENT_TIMELINE.md](./DEVELOPMENT_TIMELINE.md) for milestone history and [backend/README.md](./backend/README.md) for the cloud-save API contract.
+
+## How it looks when installed
+
+The app is configured to appear on an Android home screen as **Bench to Fab: ECE Tycoon**, using the bundled square launcher icon and Android adaptive-icon layers.
+
+<p align="center">
+  <img src="assets/app-icon.png" alt="Bench to Fab app icon" width="176" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="store/adaptive_icon_preview.png" alt="Android adaptive icon masking preview" width="230" />
+</p>
+<p align="center"><em>App icon and Android adaptive-icon preview</em></p>
+
+When the app opens, Android displays the portrait splash artwork before the game interface loads.
+
+<p align="center">
+  <img src="assets/backgrounds/splash_1080x1920.png" alt="Bench to Fab vertical launch splash artwork" width="270" />
+</p>
+<p align="center"><em>Configured 1080 × 1920 launch screen artwork</em></p>
+
+After startup, the game opens on the **Floor** tab at the Garage Bench. The interface uses a light blue-and-white engineering dashboard, rounded information cards, illustrated production stations, a compact resource/status header, and a five-item bottom navigation dock:
+
+| Tab | What it contains |
+| --- | --- |
+| **Shop** | Mock offers, daily rewards, and optional boosts |
+| **Facilities** | Circuit-campus map, sectors, and facility unlocks |
+| **Floor** | Garage Bench production loop, stations, upgrades, and batch dispatch |
+| **R&D** | Research upgrades, Patent Tree, and Mastery progression |
+| **Team** | Engineer roster, equipment collection, and engineer/equipment recruitment |
+
+The current repository does **not** include genuine screenshots captured from a running Android installation. The feature graphic and asset previews must not be mistaken for in-game screenshots. Device screenshots will be added here after an Android build has been installed and visually checked on a physical device.
 
 ## Included in this source build
 
-- Five-tab game shell: Shop, Facilities, Floor, R&D, and Team, using locally bundled custom navigation artwork.
+- Five-tab game shell: Shop, Facilities, Floor, R&D, and Team, with locally bundled custom navigation artwork.
 - Animated Garage Bench production floor with simulated board flow and batch dispatches.
-- Live passive income, upgrades, facility unlocks, XP/rank progression, and Tape-Out prestige loop.
+- Passive income, facility upgrades and unlocks, XP/rank progression, and the Tape-Out prestige loop.
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
-- Basic and Premium engineer/equipment gacha with visible weighted rarity rates, locally bundled crate/briefcase artwork, and illustrated owned-card detail sheets.
-- Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster, a 24-tool collection, and mocked store offers.
-- Offline-first AsyncStorage save, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation. Optional manual guest cloud saves use an encrypted SecureStore session; local saves remain authoritative and no cloud overwrite or restore happens automatically. Engineer portraits, role badges, equipment art, sector graphics, currency icons, banners, and UI artwork are bundled locally for offline use.
-- Offline earnings with an eight-hour base cap, a functional 24-hour Patent Tree extension, and a Welcome Back Claim / rewarded Claim ×2 flow.
+- Basic and Premium engineer/equipment recruitment with visible weighted rarity rates, locally bundled briefcase/crate artwork, and illustrated owned-card detail sheets.
+- Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster, a 24-tool collection, and mock store offers.
+- Offline-first AsyncStorage saves, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation.
+- Optional manual guest cloud saves using an encrypted SecureStore session. Local saves remain authoritative; no cloud overwrite or restore happens automatically.
+- Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
 
-The project includes a manifest-backed raster artwork catalog. Editable SVGs, source Android resources, and Play Store marketing graphics are retained outside the runtime bundle and excluded from EAS uploads. Updated app identity artwork is configured through Expo's app icon, adaptive icon, and splash settings. The project includes periodic foreground checkpoints and a last-known-good local backup. If both local save copies fail validation, the simulation pauses instead of overwriting the original data. Save migrations run sequentially through v4, reject future-version saves, and additively merge new engineer mastery and daily-task reward fields. Each of the 15 facilities has its own ECE production-station labels; sector gates, weighted gacha odds, Wildcard Shards, and post-max Mastery progression are implemented. All game audio is generated locally with the Python standard library and bundled as WAV assets; no audio URLs or third-party sound files are used. A manual-only GitHub Actions workflow is prepared for app and backend TypeScript checks, Expo Doctor, and an Android JavaScript bundle export on a standard Ubuntu runner. It does not run on pushes. Native APK/AAB builds and physical-device QA remain separate release-readiness steps.
+## Artwork and audio assets
+
+All gameplay artwork and audio are bundled locally so the game does not need to download its illustrations or sound effects while being played.
+
+| Asset group | Contents |
+| --- | --- |
+| [Launcher and app identity](./assets/app-icon.png) · [launcher layers](./assets/launcher/) | App icon, Android adaptive foreground/background layers, and launcher identity |
+| [Backgrounds](./assets/backgrounds/) | Portrait splash, circuit-campus map background, and reusable PCB floor tile |
+| [Engineer portraits](./assets/engineers/) | 16 illustrated engineer portraits and 4 role badges |
+| [Equipment](./assets/equipment/) | 24 ECE hardware illustrations across bench, factory, RF/comms, and semiconductor-fab equipment |
+| [Industrial sectors](./assets/sectors/) | Repair Bench, PCB & EMS, RF & Comms, Embedded & IoT, and Semiconductor Fab |
+| [Currencies](./assets/currencies/) | Credits, Silicon Cores, Patent Wafers, and Wildcard Shards |
+| [Gacha artwork](./assets/gacha/) | Basic/Premium engineer briefcases and equipment crates |
+| [Shop banners](./assets/banners/) | Shop, grant, income, and other offer-card artwork |
+| [Interface icons](./assets/ui/) | Five navigation icons, HUD icons, boosts, and daily-task artwork |
+| [Generated audio](./assets/audio/) | Local WAV background music, UI sounds, rewards, upgrades, dispatches, and collection/reveal effects |
+
+The runtime artwork catalog is mapped in [`src/assets/artwork.ts`](./src/assets/artwork.ts). The editable SVG artwork, Android mipmap source resources, and design tokens are kept in [`design/bench-to-fab-assets/`](./design/bench-to-fab-assets/). Store-facing artwork and icon previews are kept in [`store/`](./store/). The `.easignore` file excludes the design-source and store-only folders from EAS uploads while retaining the runtime files under `assets/`.
+
+All game audio is generated locally with the Python standard library and bundled as WAV files; no remote audio URLs or third-party sound files are used. Regenerate the audio with `npm run audio:generate` (Python 3 required).
 
 ## GitHub Actions verification
 
-The `cloud-save-foundation` branch contains one validation-only GitHub Actions job on the standard `ubuntu-24.04` runner. It installs the app and backend dependencies, runs the app TypeScript check and Expo Doctor, exports the Android JavaScript bundle, and type-checks the Node 26 backend. The workflow is manual-only (`workflow_dispatch`); it does not run on pushes or pull requests. It requires the `confirm_validation` checkbox and only runs its job when the selected branch is `cloud-save-foundation`. GitHub only exposes the manual Run workflow control after this workflow file is present on the repository's default branch. Once available there, select `cloud-save-foundation` in the branch picker and confirm one validation run. Dependency caching and artifact uploads are disabled. npm creates job-local lockfiles for Expo Doctor; they are not committed. Because this repository is public, standard GitHub-hosted runners are free. The workflow does not build an Android binary, deploy the Vercel API, or publish a release.
+The `cloud-save-foundation` branch contains a validation-only GitHub Actions job on the standard `ubuntu-24.04` runner. It installs app and backend dependencies, runs the app TypeScript check and Expo Doctor, exports the Android JavaScript bundle, and type-checks the Node 26 backend.
+
+The workflow is **manual-only** (`workflow_dispatch`); it does not run on pushes or pull requests. It requires the `confirm_validation` checkbox and only runs its job when the selected branch is `cloud-save-foundation`. GitHub exposes the manual Run workflow control only after the workflow file is present on the repository's default branch. Once available there, select `cloud-save-foundation` in the branch picker and confirm a run only when validation is explicitly approved. Dependency caching and artifact uploads are disabled. The workflow does not build an Android binary, deploy the Vercel API, or publish a release.
 
 ## Requirements
 
-- Node.js 22.13 or newer (Expo SDK 58 minimum)
+- Node.js 22.13 or newer
 - npm
-- Android Studio + Android SDK for local native builds, or an Expo EAS account for cloud builds
+- Android Studio and Android SDK for a local Android build
+- Python 3 (only if regenerating bundled audio)
 
-## Install and run
+## Install and run from source
+
+Install dependencies, run the static type check, and start the Expo development server:
 
 ```bash
 npm install
-npx expo install --fix
 npm run typecheck
 npx expo start
 ```
 
-Regenerate the bundled audio assets at any time with `npm run audio:generate` (Python 3 standard library only).
-
-For an Android development build:
+To create and run a local Android development build with the Android SDK:
 
 ```bash
 npx expo prebuild --platform android
 npx expo run:android
 ```
 
-For an installable APK through EAS:
+The local Android commands require Android Studio/SDK and a connected device or configured emulator. `npx expo start` starts the JavaScript development server; it does not itself produce a standalone APK.
 
-```bash
-npm run build:apk
-```
+### Android build and release status
 
-For a Play Store AAB:
-
-```bash
-npm run build:aab
-```
-
-Before the first EAS build, sign in to the `rupert2133s-team` Expo account and run `npm run eas:link` to link this local config to the existing `ece-tycoon` EAS project. This command links by account and slug; it should not create a second project when the supplied project exists. The Android package ID is `com.benchtofab.ecetycoon`. Current source/content version: 1.0.7. Configure the final app identity, signing ownership, privacy policy, support contact, store listing, and real billing/ad SDKs only after those decisions are confirmed.
+The package retains EAS configuration and build scripts for a future release, but **no EAS Build, Update, Submit, or deployment is part of the current $0.00 workflow**. Do not invoke the cloud build scripts without explicit authorization. No signed APK/AAB or Play Store release is currently published from this repository. The Android package ID is `com.benchtofab.ecetycoon`; app version is `1.0.7`, and Android version code is `3`.
 
 ## Offline and monetization boundaries
 
-The game can be played offline without a login or network connection. Optional cloud saving requires an internet connection and a device-bound anonymous guest session; no email or phone number is collected. Clearing app data or allowing a session to expire after 365 days of inactivity can permanently remove access to that guest save; cross-device recovery is not part of this milestone. Expired data remains in the database for at least 30 days and is then eligible for opportunistic cleanup when later guest sessions are created. `MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store compliance checks.
+The game can be played offline without a login or network connection. Optional cloud saving requires an internet connection and a device-bound anonymous guest session; no email or phone number is collected. Clearing app data or allowing a session to expire after 365 days of inactivity can permanently remove access to that guest save; cross-device recovery is not part of this milestone. Expired data remains in the database for at least 30 days and is then eligible for opportunistic cleanup when later guest sessions are created.
+
+`MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store-compliance checks.
 
 ## Optional cloud-save service
 
-The Vercel project uses `backend/` as its root directory and serves the API at `https://api.ece-tycoon.sagaportal.online`. Its Neon connection is held only in the Production Secret `GAME_API_DATABASE_URL` and uses a restricted database role. The API supports guest-session creation, session validation, permanent guest-data deletion, and revision-checked save upload/restore. Guest tokens are hashed in the database and stored in Android SecureStore. Cloud upload/restore is manual, with confirmation and optimistic revision checks; no automatic background sync is performed. Settings also supports permanent deletion of the guest account and cloud save. The API rate-limits guest creation to 50 attempts per hour per network using a keyed HMAC-SHA-256 fingerprint of Vercel's client-IP header. Expired guest records remain stored for at least 30 days (but are no longer accessible with the expired token) before bounded cleanup on later successful sign-ups. Cleanup is limited to one pass per hour and can happen later than that minimum. The `backend/README.md` documents the API contract and local type-check command.
+The source API is in `backend/` and is configured for the Vercel project root `backend`, with the intended API origin `https://api.ece-tycoon.sagaportal.online`. The source implements guest-session creation, session validation, permanent guest-data deletion, and revision-checked save upload/restore. Guest tokens are hashed in the database and stored on-device in Android SecureStore. Cloud upload/restore is manual, with confirmation and optimistic revision checks; no automatic background sync is performed. The API rate-limits guest creation to 50 attempts per hour per network using a keyed HMAC-SHA-256 fingerprint of Vercel's client-IP header.
+
+**Cloud-save release caveat:** The least-privilege SQL and database helper functions in `backend/sql/` are review-only and have not been applied to Neon. The current database tables also have Row-Level Security disabled, and the existing API role still has table-level CRUD grants. Application code scopes guest operations by the validated device token, but the database does not yet independently enforce per-guest row isolation. Do not treat this backend as production-hardened or expose it for broad public use until the database privilege/isolation work has been tested, approved, and applied. The database change is not performed by this repository's GitHub Actions workflow.
 
 Adding Expo SecureStore is a native dependency. A new Android binary is required before guest cloud saving can run on a device; no EAS build is started by this source change.
 
