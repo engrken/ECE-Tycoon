@@ -26,7 +26,6 @@ import { compact, peso, pluralize } from '../engine/format';
 import { rankForLevel, xpForNextLevel } from '../engine/progression';
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
-import { SHOP_OFFERS } from '../data/shop';
 import { batchCapacity, boardsPerBatch } from '../engine/prestige';
 import { gameAudio } from '../lib/adapters/audio';
 import {
@@ -90,10 +89,7 @@ export function GameApp(){
   const [reveal,setReveal]=useState(''),[notice,setNotice]=useState('');
   const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
-  const noAdsEntitled=false;
-  const noAdsClaimsRemaining=0;
   const rewardPolicyLabel='REWARDED ADS UNAVAILABLE · NO SIMULATED ADS ARE SHOWN';
-  const rewardActionBlocked=true;
   const active=FACILITIES.find(f=>f.id===game.activeFacilityId)||FACILITIES[0];
   const activeCountry=getCountryCampaign(game.activeCountryId);
   const taskProgress=(id:string)=>id==='dispatch'?game.dailyDispatches:id==='inspect'?game.dailyBoardsInspected:id==='play'?Math.floor(game.dailyPlaySeconds/60):id==='upgrade'?game.dailyUpgradeCount:id==='research'?game.dailyResearchCount:game.dailyCollectionCount;
@@ -140,7 +136,7 @@ export function GameApp(){
     const speedTimer=boostClock(game.speedBoostEndsAt),incomeTimer=boostClock(game.boostEndsAt);
     return <ScrollView contentContainerStyle={S.content}>
       <View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>{active.name}</Text><Text style={S.title}>Production floor</Text></View></View>
-      <View style={S.row}><Btn title={noAdsEntitled?`+5 CORES · CLAIM · ${noAdsClaimsRemaining} LEFT`:'ADS UNAVAILABLE'} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={true} onPress={()=>reward('gem')}/><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:noAdsEntitled?'⚡ SPEED ×2 · CLAIM':'⚡ SPEED ×2 · ADS UNAVAILABLE'} disabled={true} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:noAdsEntitled?'↗ INCOME ×2 · CLAIM':'↗ INCOME ×2 · ADS UNAVAILABLE'} disabled={true} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View>
+      <View style={S.row}><Btn title="ADS UNAVAILABLE" kind="soft" icon={ARTWORK.ui.boostBonus} disabled={true} onPress={()=>reward('gem')}/><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:'⚡ SPEED ×2 · ADS UNAVAILABLE'} disabled={true} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:'↗ INCOME ×2 · ADS UNAVAILABLE'} disabled={true} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View>
       <Text style={S.tiny}>{rewardPolicyLabel}</Text>
       <Card>
         <View style={S.row}><View><Text style={S.eyebrow}>LIVE LINE STATUS</Text><Text style={S.title}>{production.lineTitle}</Text></View><View style={{alignItems:'flex-end'}}><Text style={S.good}>● LINE OPEN</Text><Text style={S.tiny}>Batch {Math.floor(game.totalDispatches)+1}</Text></View></View>
@@ -291,11 +287,11 @@ export function GameApp(){
     <View style={{flex:1}}>{hydrated?content:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><ActivityIndicator color={C.blue}/><Text style={S.sub}>Opening your workshop…</Text></View>}</View>
     <View style={S.dock}>{TABS.map(t=><Pressable key={t.id} onPress={()=>setTab(t.id)} style={[S.tab,tab===t.id&&S.tabActive]}><Image source={t.artwork} style={{width:25,height:25}} resizeMode="contain"/><Text style={[S.tabText,tab===t.id&&{color:C.blue}]}>{t.label}</Text></Pressable>)}</View>
     {!!notice&&<View style={{position:'absolute',bottom:72,alignSelf:'center',backgroundColor:C.ink,paddingHorizontal:16,paddingVertical:10,borderRadius:20}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{notice}</Text></View>}
-    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} offlineElapsedMs={offlineElapsedMs} reveal={reveal} notify={notify} rewardOffline={()=>void reward('offline')}/>
+    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} offlineElapsedMs={offlineElapsedMs} reveal={reveal} notify={notify} rewardPolicyLabel={rewardPolicyLabel} rewardOffline={()=>void reward('offline')}/>
   </View></SafeAreaView>;
 }
 
-function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,rewardOffline}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;offlineElapsedMs:number;reveal:string;notify:(v:string)=>void;rewardOffline:()=>void}){
+function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,rewardPolicyLabel,rewardOffline}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;offlineElapsedMs:number;reveal:string;notify:(v:string)=>void;rewardPolicyLabel:string;rewardOffline:()=>void}){
   const [subtab,setSubtab]=useState('TASKS');
   const [cloudSession,setCloudSession]=useState<CloudSessionInfo|null>(null);
   const [cloudSessionLoadState,setCloudSessionLoadState]=useState<'checking'|'ready'|'error'>('checking');
