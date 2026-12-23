@@ -362,3 +362,10 @@
 - Refined the proposed least-privilege SQL after checking PostgreSQL's referential-action permissions: deleting a guest account invokes DELETE actions on `guest_sessions` and `game_saves`, and those child-table DELETE privileges must remain granted.
 - Added table-level DELETE on the two referencing tables while keeping the rest of their access column-scoped. The application still issues no direct DELETE statements against those child tables; the grants exist only for the declared `ON DELETE CASCADE` relationships.
 - Corrected the security review and operator README to explain this requirement. No Neon SQL or privileges were changed.
+
+
+## 2026-12-23 — Scope save SELECT to used columns
+
+- Confirmed through read-only PostgreSQL ACL catalog inspection that the current `ece_tycoon_api` role has no independent column ACL entries; effective column access currently comes from table-level `arwd` grants.
+- Reduced the proposed save-table SELECT grant to the six columns read by the API, excluding the unused `created_at` column. The SQL script still grants DELETE on the dependent tables solely for account FK cascades.
+- No database permissions, rows, or schema were changed.

@@ -39,7 +39,7 @@ GRANT DELETE
 -- Save reads, revision checks, initial insert, and revision-checked update.
 -- DELETE is required by the account FK cascade even though application SQL
 -- never issues a direct DELETE against game_saves.
-GRANT SELECT
+GRANT SELECT (guest_id, save_schema_version, content_version, save_data, revision, updated_at)
   ON TABLE game_cloud.game_saves TO ece_tycoon_api;
 GRANT INSERT (guest_id, save_schema_version, content_version, save_data, revision)
   ON TABLE game_cloud.game_saves TO ece_tycoon_api;
@@ -63,7 +63,7 @@ COMMIT;
 -- Read-only verification. Expected broad table privileges:
 --   guest_accounts: SELECT=false, INSERT=false, UPDATE=false, DELETE=true
 --   guest_sessions: SELECT=false, INSERT=false, UPDATE=false, DELETE=true
---   game_saves: SELECT=true, INSERT=false, UPDATE=false, DELETE=true
+--   game_saves: SELECT=false, INSERT=false, UPDATE=false, DELETE=true
 --   guest_session_limits: SELECT=false, INSERT=false, UPDATE=false, DELETE=true
 -- Column-level grants above provide only the listed operations on selected
 -- columns. Confirm them with has_column_privilege() before deploying the API.
