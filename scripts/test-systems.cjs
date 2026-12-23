@@ -19,7 +19,7 @@ function makeGame(overrides = {}) {
     upgradeLevels: { 'dispatch-speed': 3 }, rdLevels: { 'rd-automation': 2 },
     boostEndsAt: 12345, speedBoostEndsAt: 67890, batchProgress: 19,
     patentNodes: ['offline-cap'], careerLevel: 18, careerXp: 73,
-    totalCareerXpEarned: 9000, gems: 42, engineerIds: ['mika'],
+    totalCareerXpEarned: 9000, gems: 42, campaignPlaySeconds: 88, engineerIds: ['mika'],
     engineerStars: { mika: 3 }, engineerMastery: { mika: 2 },
     equipmentIds: ['dmm'], ownedPerks: ['master-engineers'],
     settings: { music: 55, sounds: 75, mute: false, haptics: true, unitPaths: true },
@@ -31,21 +31,23 @@ function campaignProgress(overrides = {}) {
     credits: 420, patentCredits: 0, prestigeCount: 0, runLifetimeCredits: 420,
     unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
     upgradeLevels: {}, rdLevels: {}, boostEndsAt: 0, speedBoostEndsAt: 0,
-    batchProgress: 0, patentNodes: [], ...overrides
+    batchProgress: 0, campaignPlaySeconds: 0, patentNodes: [], ...overrides
   };
 }
 
-let campaignModule, migrationModule, countries;
+let campaignModule, migrationModule, prestigeModule, countries;
 function loadModules() {
   execFileSync(process.execPath, [
     compiler, '--target', 'ES2022', '--module', 'Node16', '--moduleResolution', 'Node16',
     '--strict', '--skipLibCheck', '--esModuleInterop',
     '--rootDir', path.join(root, 'src'), '--outDir', temp,
     path.join(root, 'src/engine/campaigns.ts'),
+    path.join(root, 'src/engine/prestige.ts'),
     path.join(root, 'src/lib/validation/migrations.ts')
   ], { cwd: root, stdio: 'inherit' });
   campaignModule = require(path.join(temp, 'engine/campaigns.js'));
   migrationModule = require(path.join(temp, 'lib/validation/migrations.js'));
+  prestigeModule = require(path.join(temp, 'engine/prestige.js'));
   countries = require(path.join(temp, 'data/countries.js'));
 }
 function withSouthKoreaPlayable(run) {
@@ -77,6 +79,7 @@ test('a newly launched country starts with a clean national campaign', () => {
     assert.equal(started.boostEndsAt, 0);
     assert.equal(started.speedBoostEndsAt, 0);
     assert.equal(started.batchProgress, 0);
+    assert.equal(started.campaignPlaySeconds, 0);
     assert.deepEqual(started.patentNodes, []);
     assert.equal(started.lastSavedAt, 777);
     assert.equal(started.countryCampaigns.philippines.credits, 2000);
@@ -91,7 +94,7 @@ test('country switching saves and restores factory progress without leakage', ()
       runLifetimeCredits: 5678, unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'],
       activeFacilityId: 'diagnostic-bay', upgradeLevels: { 'dispatch-speed': 9 },
       rdLevels: { 'rd-automation': 4 }, boostEndsAt: 300, speedBoostEndsAt: 400,
-      batchProgress: 23, patentNodes: ['faster-start', 'offline-cap']
+      batchProgress: 23, campaignPlaySeconds: 44, patentNodes: ['faster-start', 'offline-cap']
     };
     const returnedToPhilippines = campaignModule.activateCountryCampaign(koreaProgress, 'philippines', 200);
     assert.equal(returnedToPhilippines.credits, 2000);
@@ -99,6 +102,7 @@ test('country switching saves and restores factory progress without leakage', ()
     assert.equal(returnedToPhilippines.activeFacilityId, 'diagnostic-bay');
     assert.deepEqual(returnedToPhilippines.patentNodes, ['offline-cap']);
     assert.deepEqual(returnedToPhilippines.upgradeLevels, { 'dispatch-speed': 3 });
+    assert.equal(returnedToPhilippines.campaignPlaySeconds, 88);
     const returnedToKorea = campaignModule.activateCountryCampaign(returnedToPhilippines, 'south-korea', 300);
     assert.equal(returnedToKorea.credits, 1234);
     assert.equal(returnedToKorea.patentCredits, 7);
@@ -109,6 +113,7 @@ test('country switching saves and restores factory progress without leakage', ()
     assert.deepEqual(returnedToKorea.rdLevels, { 'rd-automation': 4 });
     assert.deepEqual(returnedToKorea.patentNodes, ['faster-start', 'offline-cap']);
     assert.equal(returnedToKorea.batchProgress, 23);
+    assert.equal(returnedToKorea.campaignPlaySeconds, 44);
   });
 });
 test('career and collectible state remains player-wide across campaigns', () => {
@@ -155,7 +160,9 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
   assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
   assert.deepEqual(migrated.countryCampaigns.philippines.patentNodes, ['faster-start', 'offline-cap']);
   assert.equal(migrated.countryCampaigns.philippines.credits, 900);
+  assert.equal(migrated.countryCampaigns.philippines.campaignPlaySeconds, 0);
   assert.deepEqual(migrated.countryCampaigns['south-korea'].patentNodes, []);
+  assert.equal(migrated.countryCampaigns['south-korea'].campaignPlaySeconds, 0);
   assert.equal(migrated.countryCampaigns['south-korea'].credits, 800);
   assert.deepEqual(migrated.countryCampaigns['south-korea'].upgradeLevels, { 'dispatch-speed': 2 });
 });
@@ -164,12 +171,13 @@ test('schema v7 migration retains independent Patent Trees in saved country snap
     saveVersion: 7, activeCountryId: 'philippines', patentNodes: ['offline-cap'],
     countryCampaigns: {
       'south-korea': campaignProgress({
-        credits: 1200, patentCredits: 8, patentNodes: ['faster-start', 'higher-yield']
+        credits: 1200, patentCredits: 8, campaignPlaySeconds: 321, patentNodes: ['faster-start', 'higher-yield']
       })
     }
   });
   assert.deepEqual(migrated.countryCampaigns.philippines.patentNodes, ['offline-cap']);
   assert.deepEqual(migrated.countryCampaigns['south-korea'].patentNodes, ['faster-start', 'higher-yield']);
+  assert.equal(migrated.countryCampaigns['south-korea'].campaignPlaySeconds, 321);
 });
 test('unknown or currently planned active-country IDs fall back to the Philippines', () => {
   for (const requestedCountry of ['south-korea', 'taiwan', 'unknown-country']) {
@@ -180,6 +188,15 @@ test('unknown or currently planned active-country IDs fall back to the Philippin
     assert.deepEqual(migrated.patentNodes, ['faster-start']);
   }
 });
+test('auto-upgrade intervals use robust elapsed-time boundaries', () => {
+  assert.equal(prestigeModule.countElapsedIntervals(14.5, 15.25), 1);
+  assert.equal(prestigeModule.countElapsedIntervals(15, 15), 0);
+  assert.equal(prestigeModule.countElapsedIntervals(15, 60), 3);
+  assert.equal(prestigeModule.countElapsedIntervals(30, 15), 0);
+  assert.equal(prestigeModule.countElapsedIntervals(0, 30, 15), 2);
+  assert.equal(prestigeModule.countElapsedIntervals(0, 30, 0), 0);
+});
+
 test('future save versions fail closed instead of being overwritten', () => {
   assert.throws(() => migrationModule.migrateSave({ saveVersion: 8 }), /newer game version/);
 });
