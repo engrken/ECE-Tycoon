@@ -45,6 +45,7 @@ The current repository does **not** include genuine screenshots captured from a 
 ## Included in this source build
 
 - Five-tab game shell: Shop, Facilities, Floor, R&D, and Team, with locally bundled custom navigation artwork.
+- Philippines-first national campaign with independent country progress snapshots. The Philippines is the only active market in this build; South Korea and Taiwan are planned expansions, each intended to begin from a fresh Garage Bench campaign.
 - Animated Garage Bench production floor with simulated board flow and batch dispatches.
 - Active production station controls that add at least 5% batch progress per work order (up to 10% with Rush Diagnostics), with a 4-second global cooldown.
 - Specialized Floor and R&D upgrades with live production-speed, batch-capacity, batch-payout, inspection-yield, passive-income, and research-cost effects; batch-capacity levels add two work slots and one board per dispatch.
@@ -57,6 +58,16 @@ The current repository does **not** include genuine screenshots captured from a 
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
+
+## National campaign and international expansion
+
+The first playable country is the **Philippines**. Its campaign follows the complete industrial progression from a Garage Bench through repair, PCB assembly, RF and communications, embedded/IoT, and semiconductor fabrication.
+
+International expansion is designed as separate national campaigns, not as a continuation of the Philippines' factory balance. When a new market opens, it begins with the same starting pattern as the Philippines: 420 Credits, a Garage Bench, no country-specific facility upgrades or R&D, and the same five-sector industrial progression. The player can then build that country's industry independently.
+
+The source currently lists **South Korea** and **Taiwan** as planned markets. They are visible as roadmap entries but are not playable or selectable yet. Additional countries can be added to the catalog as the game expands.
+
+Country factory progress is stored separately per market. Switching between markets in a future expansion will save the current country's factory state and resume the other country's saved state. Player-wide career level, Gems, engineers, equipment, perks, and settings remain shared.
 
 ## Artwork and audio assets
 
