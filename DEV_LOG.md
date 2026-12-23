@@ -60,3 +60,11 @@
 - Expanded the engineer collection into four columns, displaying rarity, star rank, mastery, and primary stat.
 - Added engineer profile mastery rank, shard cost, and a Wildcard Shard purchase control. Max-star duplicate reveal text now distinguishes shard conversion.
 - Renamed the visible RF equipment filter to RF/Comms to match the ECE specification.
+
+
+## 2026-12-23 — Facility-specific production and post-max mastery UX
+
+- Added production-line configurations for all 15 facilities so the Floor title, incoming unit type, four station names/descriptions, and shipment label change with the selected facility.
+- Exposed post-level-60 Mastery purchases for floor upgrades and R&D after the first Tape-Out. Before prestige, the capped UI now explains that Tape-Out unlocks mastery instead of leaving a dead MAX button.
+- The existing store already supported post-prestige purchases above level 60; this update makes those controls reachable and labels levels as Mastery +N.
+- No dependencies, native modules, workflow runs, cloud builds, or deployment operations were added.

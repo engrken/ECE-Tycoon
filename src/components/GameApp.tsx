@@ -8,6 +8,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { useGameStore } from '../store/useGameStore';
 import { COLORS, CONTENT_VERSION } from '../lib/config';
 import { FACILITIES, SECTORS, getSectorUnlockStatus } from '../data/facilities';
+import { FACILITY_PRODUCTION } from '../data/production';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
@@ -108,36 +109,32 @@ export function GameApp(){
 
   const floor=()=>{
     const upgrades=FLOOR_UPGRADES[group];
+    const production=FACILITY_PRODUCTION[active.id]||FACILITY_PRODUCTION['garage-bench'];
     return <ScrollView contentContainerStyle={S.content}>
       <View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>{active.name}</Text><Text style={S.title}>Production floor</Text></View><View style={S.pill}><Text style={S.good}>●</Text><Text style={S.pillText}>{peso(income)}/MIN</Text></View></View>
       <View style={S.row}><Btn title="ADS / STARTER" kind="soft" onPress={()=>reward('gem')}/><Btn title="⚡ SPEED ×2" onPress={()=>reward('speed')}/><Btn title="↗ INCOME ×2" kind="green" onPress={()=>reward('income')}/></View>
       <Card>
-        <View style={S.row}><View><Text style={S.eyebrow}>LIVE LINE STATUS</Text><Text style={S.title}>ESD PRODUCTION BAY</Text></View><View style={{alignItems:'flex-end'}}><Text style={S.good}>● LINE OPEN</Text><Text style={S.tiny}>Batch {Math.floor(game.totalDispatches)+1}</Text></View></View>
+        <View style={S.row}><View><Text style={S.eyebrow}>LIVE LINE STATUS</Text><Text style={S.title}>{production.lineTitle}</Text></View><View style={{alignItems:'flex-end'}}><Text style={S.good}>● LINE OPEN</Text><Text style={S.tiny}>Batch {Math.floor(game.totalDispatches)+1}</Text></View></View>
         <View style={S.scene}>
-          <View style={S.row}><Text style={S.eyebrow}>INCOMING JOBS</Text><Text style={S.good}>● ● ● ●</Text></View>
+          <View style={S.row}><Text style={S.eyebrow}>{production.intakeLabel}</Text><Text style={S.good}>● ● ● ●</Text></View>
           <View style={{height:22,backgroundColor:'#D6E4EF',borderRadius:9,justifyContent:'center',overflow:'hidden'}}>
             <Animated.View style={{height:8,width:38,borderRadius:7,backgroundColor:C.green,transform:[{translateX:dot.interpolate({inputRange:[0,1],outputRange:[0,260]})}]}}/>
           </View>
           <View style={S.grid}>
-            {[
-              ['⌕','DIAGNOSTIC BAY','Fault inspection'],
-              ['▦','BURN-IN RACK','Queue and test'],
-              ['⌁','REWORK KIOSK','Instant fix bonus'],
-              ['⇢','OUTPUT AIRLOCK','Batch shipment']
-            ].map(([icon,title,subtitle],i)=><Pressable key={title} onPress={()=>{useGameStore.getState().addXp(2);notify(i===2?'Instant Fix bonus processed':'Station accelerated');}} style={S.station}>
+            {production.stations.map(([icon,title,subtitle],i)=><Pressable key={title} onPress={()=>{useGameStore.getState().addXp(2);notify(i===2?'Station bonus processed':'Station accelerated');}} style={S.station}>
               <Text style={{fontSize:20,color:C.blue}}>{icon}</Text><Text style={S.label}>{title}</Text><Text style={S.tiny}>{subtitle}</Text>
             </Pressable>)}
           </View>
-          <View style={S.row}><Text style={S.eyebrow}>SHIPMENT RIG</Text><Text style={S.good}>{Math.floor(game.batchProgress/24*100)}% LOADING</Text></View>
+          <View style={S.row}><Text style={S.eyebrow}>{production.shipmentLabel}</Text><Text style={S.good}>{Math.floor(game.batchProgress/24*100)}% LOADING</Text></View>
           <Meter value={game.batchProgress%24} max={24} color={C.green}/>
           <Text style={S.tiny}>{game.totalDispatches} batches dispatched · {game.boardsInspected} boards inspected</Text>
         </View>
         <View style={S.row}><Text style={S.label}>Batch throughput</Text><Text style={S.good}>+18 XP / dispatch</Text></View>
       </Card>
       <Segments items={['FACILITY','LINE','STATIONS']} value={group} onChange={v=>setGroup(v as UpgradeGroup)}/>
-      <View style={S.row}>{upgrades.map(u=>{const level=game.upgradeLevels[u.id]||0,cost=upgradeCost(u.baseCost,u.growth,level);return <View key={u.id} style={S.smallCard}>
-        <Text style={S.eyebrow}>{u.title}</Text><Text style={S.label}>Lv. {level}</Text><Text style={S.good}>{u.bonus}</Text>
-        <Btn title={level>=60?'MAX':peso(cost)} disabled={level>=60||game.credits<cost} onPress={()=>{if(useGameStore.getState().buyUpgrade(u.id,group))notify(`${u.title} upgraded`);}}/>
+      <View style={S.row}>{upgrades.map(u=>{const level=game.upgradeLevels[u.id]||0,cost=upgradeCost(u.baseCost,u.growth,level),masteryReady=game.prestigeCount>=1;return <View key={u.id} style={S.smallCard}>
+        <Text style={S.eyebrow}>{u.title}</Text><Text style={S.label}>{level>=60?'Mastery +'+(level-60):'Lv. '+level}</Text><Text style={S.good}>{u.bonus}</Text>
+        <Btn title={level>=60?(masteryReady?'MASTERY · '+peso(cost):'MAX · TAPE-OUT TO MASTER'):peso(cost)} disabled={(level>=60&&!masteryReady)||game.credits<cost} onPress={()=>{if(useGameStore.getState().buyUpgrade(u.id,group))notify(`${u.title} upgraded`);}}/>
       </View>;})}</View>
     </ScrollView>;
   };
@@ -181,7 +178,7 @@ export function GameApp(){
       <Card><Text style={S.eyebrow}>TAPE-OUT PRESTIGE</Text><Text style={S.label}>{game.runLifetimeCredits>=PRESTIGE_THRESHOLD*Math.pow(2.5,game.prestigeCount)?'Tape-Out is ready':'Build lifetime run credits to qualify'}</Text><Btn title="CAREER PROFILE" kind="soft" onPress={()=>setModal('profile')}/></Card>
     </ScrollView>;
   };
-  const research=()=> <ScrollView contentContainerStyle={S.content}><View style={S.row}><Text style={S.title}>R&D</Text><Text style={S.good}>{peso(income)}/MIN</Text></View>{RD_UPGRADES.map(r=>{const level=game.rdLevels[r.id]||0,cost=upgradeCost(r.baseCost,r.growth,level),unlocked=game.unlockedFacilityIds.includes(r.unlock);return <Card key={r.id}><View style={S.row}><View style={{width:42,height:42,borderRadius:12,backgroundColor:C.paleBlue,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.blue}}>{r.icon}</Text></View><View style={{flex:1}}><Text style={S.label}>{r.title}</Text><Text style={S.sub}>{r.description}</Text><Text style={S.good}>Lv. {level}/60 · +{level*5}% efficiency</Text></View></View><Btn title={!unlocked?`UNLOCKS WITH ${FACILITIES.find(f=>f.id===r.unlock)?.name||'FACILITY'}`:level>=60?'MAX':`RESEARCH · ${peso(cost)}`} kind={unlocked?'blue':'soft'} disabled={!unlocked||level>=60||game.credits<cost} onPress={()=>{if(useGameStore.getState().buyRd(r.id))notify(`${r.title} researched`);}}/></Card>;})}</ScrollView>;
+  const research=()=> <ScrollView contentContainerStyle={S.content}><View style={S.row}><Text style={S.title}>R&D</Text><Text style={S.good}>{peso(income)}/MIN</Text></View>{RD_UPGRADES.map(r=>{const level=game.rdLevels[r.id]||0,cost=upgradeCost(r.baseCost,r.growth,level),unlocked=game.unlockedFacilityIds.includes(r.unlock);return <Card key={r.id}><View style={S.row}><View style={{width:42,height:42,borderRadius:12,backgroundColor:C.paleBlue,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:20,color:C.blue}}>{r.icon}</Text></View><View style={{flex:1}}><Text style={S.label}>{r.title}</Text><Text style={S.sub}>{r.description}</Text><Text style={S.good}>{level>=60?'Mastery +'+(level-60):'Lv. '+level+'/60'} · +{level*5}% efficiency</Text></View></View><Btn title={!unlocked?`UNLOCKS WITH ${FACILITIES.find(f=>f.id===r.unlock)?.name||'FACILITY'}`:level>=60?(game.prestigeCount>=1?'MASTERY · '+peso(cost):'MAX · TAPE-OUT TO MASTER'):`RESEARCH · ${peso(cost)}`} kind={unlocked?'blue':'soft'} disabled={!unlocked||(level>=60&&game.prestigeCount<1)||game.credits<cost} onPress={()=>{if(useGameStore.getState().buyRd(r.id))notify(`${r.title} researched`);}}/></Card>;})}</ScrollView>;
   const team=()=>{
     const owned=teamMode==='ENGINEERS'?ENGINEERS.filter(e=>game.engineerIds.includes(e.id)):EQUIPMENT.filter(e=>game.equipmentIds.includes(e.id));
     const activeEngineerIds=new Set(Object.values(game.activeTeam));
