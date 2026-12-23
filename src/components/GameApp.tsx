@@ -89,7 +89,7 @@ export function GameApp(){
   const [hireTier,setHireTier]=useState<GachaTier>('basic'),[crateTier,setCrateTier]=useState<GachaTier>('basic');
   const [reveal,setReveal]=useState(''),[notice,setNotice]=useState(''),[adSeconds,setAdSeconds]=useState(5);
   const [busy,setBusy]=useState(false),cancelled=useRef(false);
-  const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null);
+  const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
   const active=FACILITIES.find(f=>f.id===game.activeFacilityId)||FACILITIES[0];
   const taskProgress=(id:string)=>id==='dispatch'?game.dailyDispatches:id==='inspect'?game.dailyBoardsInspected:id==='play'?Math.floor(game.dailyPlaySeconds/60):id==='upgrade'?game.dailyUpgradeCount:id==='research'?game.dailyResearchCount:game.dailyCollectionCount;
@@ -157,7 +157,7 @@ export function GameApp(){
             <Animated.View style={{height:8,width:38,borderRadius:7,backgroundColor:C.green,transform:[{translateX:dot.interpolate({inputRange:[0,1],outputRange:[0,260]})}]}}/>
           </View>}
           <View style={S.grid}>
-            {production.stations.map(([icon,title,subtitle],i)=><Pressable key={title} onPress={()=>{gameAudio.play('station_boost_tap');useGameStore.getState().addXp(2);notify(i===2?'Station bonus processed':'Station accelerated');}} style={S.station}>
+            {production.stations.map(([icon,title,subtitle])=><Pressable key={title} onPress={()=>{const now=Date.now(),remaining=stationCooldownUntil.current-now;if(remaining>0){notify(`Station recharging · ${Math.ceil(remaining/1000)}s`);return;}const processed=useGameStore.getState().processStation();if(processed){stationCooldownUntil.current=now+4000;gameAudio.play('station_boost_tap');notify(`${title} processed · +5% batch progress`);}}} style={S.station}>
               <Text style={{fontSize:20,color:C.blue}}>{icon}</Text><Text style={S.label}>{title}</Text><Text style={S.tiny}>{subtitle}</Text>
             </Pressable>)}
           </View>
