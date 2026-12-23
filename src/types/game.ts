@@ -2,7 +2,7 @@ export type UpgradeGroup = 'FACILITY' | 'LINE' | 'STATIONS';
 export type TabId = 'shop' | 'facilities' | 'floor' | 'rd' | 'team';
 export type Facility = { id: string; name: string; short: string; sector: number; unlockCost: number; income: number; subtitle: string };
 export type Engineer = { id: string; name: string; role: 'Lead' | 'Diagnostics' | 'Supply' | 'QA'; rarity: 'Common' | 'Rare' | 'Epic' | 'Legendary'; boost: number };
-export type Equipment = { id: string; name: string; category: 'Bench' | 'Factory' | 'RF/Comms' | 'Fab'; boost: number };
+export type Equipment = { id: string; name: string; category: 'Bench' | 'Factory' | 'RF/Comms' | 'Fab'; stat: 'Assembly Speed' | 'Batch Income' | 'Diagnostic Speed' | 'Station Income' | 'QA Speed'; boost: number };
 export type GameSettings = { music: number; sounds: number; mute: boolean; haptics: boolean; unitPaths: boolean };
 export type GameState = {
   saveVersion: number; contentVersion: string; credits: number; gems: number; patentCredits: number;

@@ -95,3 +95,12 @@
 - Capped daily task gem rewards at 10 while preserving the 25 Career XP reward; the claimed chip records the exact gems paid for each task.
 - Added sequential v3→v4 save migration for the task gem counter and per-task payout map. Existing v3 claimed tasks are carried forward as reward chips; a new day resets the daily task totals.
 - Bumped the content version to 1.0.3.
+
+
+## 2026-12-23 — Team and equipment collection polish
+
+- Changed the four active engineer role slots into side-by-side roster cards with rarity, stars, mastery, and stat contribution on each card.
+- Added five explicit equipment bonus groups: Assembly Speed, Batch Income, Diagnostic Speed, Station Income, and QA Speed; owned items still stack passively and remain part of the income multiplier.
+- Added the 24-tool total counter, per-category owned/total counts, and a four-column equipment grid with stat labels and detail sheets.
+- Added the bottom Android safe-area inset so the dock sits above gesture and three-button navigation regions.
+- Expanded What's New v1.0.3 to describe the new progression, mastery, audio, and daily-task features.
