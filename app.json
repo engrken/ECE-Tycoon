@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Bench to Fab: ECE Tycoon",
+    "slug": "ece-tycoon",
+    "owner": "rupert2133s-team",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "benchtofab",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.benchtofab.eetycoon",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#EEF4FA"
+      },
+      "softwareKeyboardLayoutMode": "pan"
+    },
+    "plugins": [
+      "expo-screen-orientation",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 260,
+          "backgroundColor": "#EEF4FA"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#EEF4FA"
+    }
+  }
+}

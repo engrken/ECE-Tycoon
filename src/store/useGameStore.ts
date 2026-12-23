@@ -1,0 +1,159 @@
+import { create } from 'zustand';
+import type { GameState } from '../types/game';
+import { migrateSave } from '../lib/validation/migrations';
+import { loadSave, persistSave, clearSave } from '../lib/adapters/storage';
+import { incomePerMinute, upgradeCost } from '../engine/economy';
+import { xpForNextLevel } from '../engine/progression';
+import { FACILITIES } from '../data/facilities';
+import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
+import { ENGINEERS } from '../data/engineers';
+import { EQUIPMENT } from '../data/equipment';
+import { PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
+import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
+
+type Store = {
+  game: GameState; hydrated: boolean; offlineCredits: number;
+  init: () => Promise<void>; tick: (seconds: number) => void; checkpoint: () => Promise<void>;
+  resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
+  buyRd: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
+  claimGems: (amount: number) => void; claimDailyGems: () => boolean; assignBest: () => void;
+  pullEngineer: (gemCost?: number, freeRewarded?: boolean) => string;
+  pullEquipment: (gemCost?: number, freeRewarded?: boolean) => string; buyMockProduct: (id: string) => void;
+  applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
+  updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: () => void;
+  tapeOut: () => number; reset: () => Promise<void>; replace: (game: GameState) => void;
+};
+const initial = migrateSave(null);
+const today = () => new Date().toDateString();
+const resetDaily = (g: GameState): GameState => g.dailyPullResetDate === today() ? g : {
+  ...g, dailyPullResetDate: today(), dailyEngineerPulls: 0, dailyEquipmentPulls: 0,
+  dailyGemClaims: 0, dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
+  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, tasksClaimed: []
+};
+function addXp(g: GameState, amount: number): GameState {
+  let xp = g.careerXp + amount, level = g.careerLevel, gems = g.gems, credits = g.credits;
+  while (xp >= xpForNextLevel(level)) { xp -= xpForNextLevel(level); level += 1; gems += 1; credits += 80 * level; }
+  return { ...g, careerXp: xp, careerLevel: level, gems, credits, totalCareerXpEarned: g.totalCareerXpEarned + amount };
+}
+const save = (g: GameState) => { void persistSave(g).catch(() => undefined); };
+
+export const useGameStore = create<Store>((set, get) => ({
+  game: initial, hydrated: false, offlineCredits: 0,
+  init: async () => {
+    const loaded = await loadSave(), now = Date.now();
+    if (!loaded) { const fresh = { ...initial, lastSavedAt: now, dailyPullResetDate: today(), contentVersion: CONTENT_VERSION }; set({ game: fresh, hydrated: true }); return; }
+    const g = resetDaily(loaded);
+    const cap = g.patentNodes.includes('offline-cap') ? 24 * 3600000 : BASE_OFFLINE_CAP_MS;
+    const elapsed = Math.min(cap, Math.max(0, now - g.lastSavedAt));
+    const earned = elapsed >= 60000 ? Math.floor(incomePerMinute(g, now) * elapsed / 60000) : 0;
+    set({ game: { ...g, lastSavedAt: now }, offlineCredits: earned, hydrated: true });
+  },
+  tick: (seconds) => set(({ game }) => {
+    const g = resetDaily(game), now = Date.now();
+    const earned = incomePerMinute(g, now) * seconds / 60;
+    let next: GameState = {
+      ...g, credits: g.credits + earned, runLifetimeCredits: g.runLifetimeCredits + earned,
+      totalPlaySeconds: g.totalPlaySeconds + seconds, dailyPlaySeconds: g.dailyPlaySeconds + seconds,
+      batchProgress: g.batchProgress + seconds * (g.speedBoostEndsAt > now ? 2 : 1) *
+        (1 + (g.upgradeLevels.intake || 0) * .03 + (g.upgradeLevels.conveyor || 0) * .02 +
+        (g.upgradeLevels['dispatch-speed'] || 0) * .12)
+    };
+    if (next.batchProgress >= 24) {
+      const batches = Math.floor(next.batchProgress / 24);
+      next = { ...next, batchProgress: next.batchProgress % 24, totalDispatches: next.totalDispatches + batches,
+        boardsInspected: next.boardsInspected + batches * 12, dailyDispatches: next.dailyDispatches + batches,
+        dailyBoardsInspected: next.dailyBoardsInspected + batches * 12 };
+      next = addXp(next, batches * 18);
+    }
+    return { game: next };
+  }),
+  checkpoint: async () => { const g = { ...get().game, lastSavedAt: Date.now() }; set({ game: g }); await persistSave(g); },
+  resumeFromBackground: () => {
+    const { game, offlineCredits } = get(), now = Date.now();
+    const cap = game.patentNodes.includes('offline-cap') ? 24 * 3600000 : BASE_OFFLINE_CAP_MS;
+    const elapsed = Math.min(cap, Math.max(0, now - game.lastSavedAt));
+    const earned = elapsed >= 60000 ? Math.floor(incomePerMinute(game, now) * elapsed / 60000) : 0;
+    const g = { ...resetDaily(game), lastSavedAt: now }; set({ game: g, offlineCredits: offlineCredits + earned }); save(g);
+  },
+  buyUpgrade: (id) => {
+    const g = get().game, config = Object.values(FLOOR_UPGRADES).flat().find(x => x.id === id), level = g.upgradeLevels[id] || 0;
+    if (!config || (level >= 60 && g.prestigeCount < 1)) return false;
+    const cost = upgradeCost(config.baseCost, config.growth, level); if (g.credits < cost) return false;
+    set({ game: addXp({ ...g, credits: g.credits - cost, dailyUpgradeCount: g.dailyUpgradeCount + 1,
+      upgradeLevels: { ...g.upgradeLevels, [id]: level + 1 } }, 12) }); return true;
+  },
+  buyRd: (id) => {
+    const g = get().game, config = RD_UPGRADES.find(x => x.id === id), level = g.rdLevels[id] || 0;
+    if (!config || !g.unlockedFacilityIds.includes(config.unlock) || (level >= 60 && g.prestigeCount < 1)) return false;
+    const cost = upgradeCost(config.baseCost, config.growth, level); if (g.credits < cost) return false;
+    set({ game: addXp({ ...g, credits: g.credits - cost, dailyResearchCount: g.dailyResearchCount + 1,
+      rdLevels: { ...g.rdLevels, [id]: level + 1 } }, 25) }); return true;
+  },
+  unlockFacility: (id) => {
+    const g = get().game, facility = FACILITIES.find(f => f.id === id);
+    if (!facility || g.unlockedFacilityIds.includes(id) || g.credits < facility.unlockCost) return false;
+    set({ game: addXp({ ...g, credits: g.credits - facility.unlockCost, unlockedFacilityIds: [...g.unlockedFacilityIds, id] }, 65) }); return true;
+  },
+  selectFacility: (id) => set(({ game }) => ({ game: { ...game, activeFacilityId: id } })),
+  claimGems: (amount) => set(({ game }) => ({ game: { ...game, gems: game.gems + Math.max(0, amount) } })),
+  claimDailyGems: () => {
+    const g = get().game; if (g.dailyGemClaims >= 3) return false;
+    set({ game: { ...g, gems: g.gems + 5, dailyGemClaims: g.dailyGemClaims + 1 } }); return true;
+  },
+  assignBest: () => set(({ game }) => {
+    const team: Record<string,string> = {};
+    for (const role of ['Lead','Diagnostics','Supply','QA']) {
+      const best = ENGINEERS.filter(e => e.role === role && game.engineerIds.includes(e.id)).sort((a,b) => b.boost-a.boost)[0];
+      if (best) team[role] = best.id;
+    }
+    return { game: { ...game, activeTeam: team } };
+  }),
+  pullEngineer: (cost = 0, free = false) => {
+    const g = get().game; if (g.gems < cost || (free && g.dailyEngineerPulls >= 3)) return 'No pull available';
+    const e = ENGINEERS[Math.floor(Math.random() * ENGINEERS.length)], stars = g.engineerStars[e.id] || 0;
+    const base = { ...g, gems: g.gems - cost, dailyEngineerPulls: g.dailyEngineerPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
+    if (stars >= 5) set({ game: { ...base, wildcardShards: base.wildcardShards + 1 } });
+    else set({ game: addXp({ ...base, engineerIds: [...new Set([...base.engineerIds, e.id])],
+      engineerStars: { ...base.engineerStars, [e.id]: stars + 1 } }, 20) });
+    return e.name;
+  },
+  pullEquipment: (cost = 0, free = false) => {
+    const g = get().game; if (g.gems < cost || (free && g.dailyEquipmentPulls >= 2)) return 'No crate available';
+    const pool = EQUIPMENT.filter(e => !g.equipmentIds.includes(e.id)), item = (pool.length ? pool : EQUIPMENT)[Math.floor(Math.random() * (pool.length || EQUIPMENT.length))];
+    const base = { ...g, gems: g.gems - cost, dailyEquipmentPulls: g.dailyEquipmentPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
+    if (g.equipmentIds.includes(item.id)) set({ game: { ...base, gems: base.gems + 1 } });
+    else set({ game: addXp({ ...base, equipmentIds: [...base.equipmentIds, item.id] }, 20) });
+    return item.name;
+  },
+  buyMockProduct: (id) => set(({ game }) => {
+    let g = { ...game, ownedPerks: [...new Set([...game.ownedPerks, id])] };
+    if (id === 'master-engineers') g = { ...g, engineerIds: [...new Set([...g.engineerIds, 'mika','aya','raf','sam'])] };
+    if (id.startsWith('gems-')) g = { ...g, gems: g.gems + Number(id.slice(5)) };
+    if (id.startsWith('coins-')) g = { ...g, credits: g.credits + Number(id.slice(6)) };
+    return { game: g };
+  }),
+  applyBoost: (kind) => set(({ game }) => ({ game: kind === 'income' ?
+    { ...game, boostEndsAt: Math.max(Date.now(), game.boostEndsAt) + 120000 } :
+    { ...game, speedBoostEndsAt: Math.max(Date.now(), game.speedBoostEndsAt) + 120000 } })),
+  addXp: (amount) => set(({ game }) => ({ game: addXp(game, amount) })),
+  claimDaily: () => set(({ game }) => {
+    const now = Date.now(); if (game.lastDailyClaimAt && new Date(game.lastDailyClaimAt).toDateString() === new Date(now).toDateString()) return { game };
+    const streak = game.dailyRewardStreak + 1, reward = streak === 7 ? 5 : streak === 15 ? 10 : streak === 30 ? 30 : [1,1,2,2,3,3][(streak - 1) % 6];
+    return { game: { ...game, gems: game.gems + reward, dailyRewardStreak: Math.min(30, streak), dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
+  }),
+  updateSettings: (patch) => set(({ game }) => ({ game: { ...game, settings: { ...game.settings, ...patch } } })),
+  setOfflineClaimed: () => set(({ game, offlineCredits }) => ({ game: {
+    ...game, credits: game.credits + offlineCredits, runLifetimeCredits: game.runLifetimeCredits + offlineCredits
+  }, offlineCredits: 0 })),
+  tapeOut: () => {
+    const g = get().game, threshold = PRESTIGE_THRESHOLD * Math.pow(2.5, g.prestigeCount);
+    if (g.runLifetimeCredits < threshold) return 0;
+    const patents = Math.max(1, Math.floor(Math.pow(g.runLifetimeCredits / threshold, .4)));
+    const next = { ...g, credits: 500 + patents * 50, patentCredits: g.patentCredits + patents, prestigeCount: g.prestigeCount + 1,
+      runLifetimeCredits: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
+      upgradeLevels: {}, rdLevels: {}, batchProgress: 0, lastSavedAt: Date.now() };
+    set({ game: next }); save(next); return patents;
+  },
+  reset: async () => { await clearSave(); set({ game: { ...migrateSave(null), dailyPullResetDate: today(), lastSavedAt: Date.now() }, offlineCredits: 0, hydrated: true }); },
+  replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, offlineCredits: 0 })
+}));

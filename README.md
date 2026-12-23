@@ -1,3 +1,61 @@
 # Bench to Fab: ECE Tycoon
 
-Standalone offline-first Android idle tycoon built with Expo and React Native. Initial source foundation follows the product specification provided for this project.
+A standalone, offline-first Android idle tycoon built with React Native, Expo SDK 58, and TypeScript. The project is configured for the existing Expo account/project `rupert2133s-team/ece-tycoon` and Android package `com.benchtofab.eetycoon`.
+
+## Included in this source build
+
+- Five-tab game shell: Shop, Facilities, Floor, R&D, and Team.
+- Animated Garage Bench production floor with simulated board flow and batch dispatches.
+- Live passive income, upgrades, facility unlocks, XP/rank progression, and Tape-Out prestige loop.
+- Five industrial sectors and a multi-facility progression data model.
+- Seven global R&D upgrades, recruit and equipment collections, and mocked store offers.
+- Local-only AsyncStorage save, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation.
+- Offline earnings with an eight-hour base cap and a Patent Tree extension hook.
+- Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
+- Portrait lock, safe-area layout, Android hardware Back handling, and haptics adapter.
+
+This is the first playable implementation slice, not yet the full feature-complete 1.0 specification. Full gacha odds/duplicate-shard presentation, complete Patent Tree balancing, distinct per-sector floor art, bundled SFX, and physical-device QA remain follow-on work.
+
+## Requirements
+
+- Node.js 22.13 or newer (Expo SDK 58 minimum)
+- npm
+- Android Studio + Android SDK for local native builds, or an Expo EAS account for cloud builds
+
+## Install and run
+
+```bash
+npm install
+npx expo install --fix
+npm run typecheck
+npx expo start
+```
+
+For an Android development build:
+
+```bash
+npx expo prebuild --platform android
+npx expo run:android
+```
+
+For an installable APK through EAS:
+
+```bash
+npm run build:apk
+```
+
+For a Play Store AAB:
+
+```bash
+npm run build:aab
+```
+
+Before the first EAS build, sign in to the `rupert2133s-team` Expo account and run `npm run eas:link` to link this local config to the existing `ece-tycoon` EAS project. This command links by account and slug; it should not create a second project when the supplied project exists. The Android package ID is `com.benchtofab.eetycoon` and is intended as an editable placeholder. Configure the final app identity, signing ownership, privacy policy, support contact, store listing, and real billing/ad SDKs only after those decisions are confirmed.
+
+## Offline and monetization boundaries
+
+The game does not require a backend, portal, login, or remote database. `MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store compliance checks.
+
+## Save behavior
+
+Save schema version and content version are separate. `migrateSave(raw)` normalizes legacy data and keeps unknown saved fields, while `SaveSchema` validates imported JSON after migration. Storage writes are local to the Android app sandbox. Export uses the Android share sheet; import uses the system document picker.

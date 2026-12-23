@@ -1,0 +1,18 @@
+export type UpgradeGroup = 'FACILITY' | 'LINE' | 'STATIONS';
+export type TabId = 'shop' | 'facilities' | 'floor' | 'rd' | 'team';
+export type Facility = { id: string; name: string; short: string; sector: number; unlockCost: number; income: number; subtitle: string };
+export type Engineer = { id: string; name: string; role: 'Lead' | 'Diagnostics' | 'Supply' | 'QA'; rarity: 'Common' | 'Rare' | 'Epic' | 'Legendary'; boost: number };
+export type Equipment = { id: string; name: string; category: 'Bench' | 'Factory' | 'RF/Power' | 'Fab'; boost: number };
+export type GameSettings = { music: number; sounds: number; mute: boolean; haptics: boolean; unitPaths: boolean };
+export type GameState = {
+  saveVersion: number; contentVersion: string; credits: number; gems: number; patentCredits: number;
+  careerXp: number; careerLevel: number; totalCareerXpEarned: number; prestigeCount: number; wildcardShards: number;
+  runLifetimeCredits: number; lastSavedAt: number; unlockedFacilityIds: string[]; activeFacilityId: string;
+  upgradeLevels: Record<string, number>; rdLevels: Record<string, number>; engineerIds: string[];
+  engineerStars: Record<string, number>; activeTeam: Record<string, string>; equipmentIds: string[];
+  ownedPerks: string[]; boostEndsAt: number; speedBoostEndsAt: number; batchProgress: number;
+  totalDispatches: number; boardsInspected: number; totalPlaySeconds: number; tasksClaimed: string[];
+  dailyDispatches: number; dailyBoardsInspected: number; dailyPlaySeconds: number; dailyUpgradeCount: number; dailyResearchCount: number; dailyCollectionCount: number; dailyGemClaims: number;
+  dailyRewardClaimed: number; dailyRewardStreak: number; lastDailyClaimAt: number; dailyEngineerPulls: number; dailyEquipmentPulls: number; dailyPullResetDate: string;
+  patentNodes: string[]; settings: GameSettings; lastSeenContentVersion: string;
+};
