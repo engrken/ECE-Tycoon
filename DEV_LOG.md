@@ -145,3 +145,8 @@
 - Patent Tree purchases now pass through a validated store action and display the +10% unspent Patent Credit passive-income trade-off.
 - Updated the rank ladder terminology to Junior ECE (Lv. 10–19) and Licensed ECE (Lv. 20–29).
 - Synchronized Expo app, package, and content versions at 1.0.5.
+
+
+## 2026-12-23 — Engineer roster interaction fix
+
+- Corrected the JSX expression around the four-slot Active Roster and made each assigned role card tappable, opening the selected engineer's profile, swap, and mastery controls.
