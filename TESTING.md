@@ -11,12 +11,12 @@ These are acceptance checks for the next APK; they have **not** been device-test
 
 - A fresh install identifies the Philippines as the active national campaign.
 - The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
-- A pre-country save migrates to save schema version 7 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
+- A pre-country save migrates to save schema version 8 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
 - A saved game contains a Philippines campaign snapshot matching its active factory progression and Patent Tree.
-- A schema-version-6 save migrates its existing top-level Patent Tree into the active campaign (Philippines in this release) without changing its unlocked nodes.
+- A schema-version-6 save migrates its existing top-level Patent Tree into the active campaign (Philippines in this release) without changing its unlocked nodes. Schema-version-7 saves initialize each country's new automation-playtime counter to zero without copying the shared player-wide timer.
 - Each country's Patent Credits and Patent Tree are independent; spending a Patent Credit or unlocking a node in one campaign must not change another country's tree.
 - When a future country is promoted to playable, activating it should create a fresh 420-Credit Garage Bench campaign; returning to the Philippines or another saved country should restore that country's own facilities and upgrades.
-- Career level and XP, Gems, engineers, equipment, account perks, settings, and player-wide career records remain shared when a country campaign changes; Patent Credits, Patent Tree nodes, factory progression, and Tape-Out remain country-specific.
+- Career level and XP, Gems, engineers, equipment, account perks, settings, and player-wide career records remain shared when a country campaign changes; Patent Credits, Patent Tree nodes, factory progression, Tape-Out, and the Auto-Unlock Upgrades 15-second cadence remain country-specific.
 
 ## Build and installation status
 
@@ -111,3 +111,6 @@ The current regression suite checks:
 - future save versions fail closed.
 
 This test command is manual and local-only. It is not added to any automatically triggered workflow and has not been run as part of this change. Physical-device acceptance remains separate.
+
+
+- With the Auto-Unlock Upgrades Patent Tree node unlocked, switching from the Philippines to another playable country must pause the first country's automation timer and resume it at its saved interval when returning. Fractional or delayed tick intervals should trigger each elapsed 15-second boundary once, not miss or double-trigger intervals.
