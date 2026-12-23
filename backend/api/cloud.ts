@@ -507,14 +507,17 @@ export default {
     }
 
     try {
-      const db = getPool();
-      if (!db) return json(503, { error: 'cloud_api_not_configured' });
-
       const route = new URL(request.url).searchParams.get('route');
       if (route === 'health' && request.method === 'GET') {
-        await db.query('SELECT 1');
-        return json(200, { ok: true });
+        // Liveness/configuration only: do not wake Neon for anonymous health polls.
+        const databaseConfigured = Boolean(getPool());
+        return databaseConfigured
+          ? json(200, { ok: true, databaseConfigured: true })
+          : json(503, { ok: false, databaseConfigured: false });
       }
+
+      const db = getPool();
+      if (!db) return json(503, { error: 'cloud_api_not_configured' });
       if (route === 'session') return sessionRoute(db, request);
       if (route === 'save') return saveRoute(db, request);
 

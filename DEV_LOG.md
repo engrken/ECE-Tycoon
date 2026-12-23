@@ -321,3 +321,11 @@
 - The previous predicate ignored revoked sessions entirely, which could let a recently revoked guest account be selected for deletion during the next cleanup pass. The new `COALESCE(revoked_at, expires_at)` predicate preserves that account for at least 30 days after revocation as well as after normal expiry.
 - Updated the backend API privacy/retention documentation. The bounded cleanup limits (50 guest accounts and 100 rate-limit rows per hourly pass) are unchanged.
 - This is a source-only SQL change. No SQL was executed against Neon, no database grants or rows were changed, and no deployment or validation workflow was run.
+
+
+## 2026-12-23 — Keep anonymous API health polls off Neon
+
+- Changed `GET /api/cloud/health` from an unauthenticated `SELECT 1` database probe into a liveness/configuration response that checks only whether the server-side database pool is configured.
+- A public health poll no longer opens a database connection or wakes the Neon Free compute. Authenticated session and save operations remain the real connectivity checks.
+- Updated `backend/README.md` to distinguish configuration readiness from database connectivity.
+- No database rows or grants were changed. No Vercel deployment, GitHub Actions dispatch/rerun, EAS build, PR merge, or paid operation was performed.

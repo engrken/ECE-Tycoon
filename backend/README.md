@@ -12,7 +12,7 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 
 ## Routes
 
-- `GET /api/cloud/health` — database connectivity check; returns no database details.
+- `GET /api/cloud/health` — liveness/configuration check; reports whether the server-side database URL is configured but deliberately does not connect to Neon. This avoids waking the Free compute for anonymous health polls. Actual database connectivity is verified by authenticated session/save operations.
 - `POST /api/cloud/session` — creates an anonymous guest identity and returns a one-time opaque device token.
 - `GET /api/cloud/session` — validates the current device token.
 - `DELETE /api/cloud/session` — permanently deletes the guest account, all its sessions, and its cloud save. Requires a currently valid, non-revoked session token; expired or revoked tokens receive HTTP 401.
