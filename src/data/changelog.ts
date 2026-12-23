@@ -4,6 +4,6 @@ export const CHANGELOG = [
   'Versioned local saves, daily tasks, capped offline earnings, and Tape-Out prestige.',
   'Build 1.0.6 — Manifest-backed offline ECE engineer, equipment, sector, and interface artwork.',
   'Build 1.0.7 — Guest cloud-save source added (not enabled in the first tester build).',
-  'Build 1.0.8 — Offline-only Android tester preparation, local save export/import, and structured feedback.'
+  'Build 1.0.8 — Offline-only Android tester preparation, local save export/import, and structured feedback.',
   'Build 1.0.8 — Functional upgrade effects for production speed, batch size and payouts, inspection yield, facility income, and discounted R&D.'
 ];
