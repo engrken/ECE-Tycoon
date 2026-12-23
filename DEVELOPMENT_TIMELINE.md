@@ -1,7 +1,7 @@
 # Bench to Fab: ECE Tycoon — Project Timeline
 
 **Baseline:** 23 December 2026  
-**Current source line:** 1.0.7 · **Android versionCode:** 3  
+**Current source line:** 1.0.8 · **Android versionCode:** 4  
 **Development branch:** `cloud-save-foundation` · **Draft PR:** [#1](https://github.com/engrken/ECE-Tycoon/pull/1)
 
 This document distinguishes completed repository work from the proposed remaining schedule. All historical timestamps below are UTC and are taken from the Git commit history and `DEV_LOG.md`.
@@ -18,25 +18,27 @@ This document distinguishes completed repository work from the proposed remainin
 | 23 Dec · 03:48–04:10 | Optional cloud-save foundation · v1.0.7 | Vercel Node API, anonymous device-bound guest sessions, Neon persistence, token hashing, request limits, save validation, revision checks and deletion/retention controls. |
 | 23 Dec · 04:29–05:50 | Cloud/local save hardening | SecureStore hydration guard, serialized AsyncStorage writes, reset/restore race protection, and mutually exclusive import/cloud operations. |
 | 23 Dec · 06:18 onward | CI and source-validation preparation | Consolidated app/backend checks, resolved TypeScript and Expo Doctor findings, and migrated validation from blocked CircleCI scheduling to a free standard GitHub Actions workflow configured for manual dispatch. |
+| 23 Dec · 08:20 onward | Offline tester release preparation · v1.0.8 | Guest Cloud Save hidden/disabled pending database hardening; TEST release label, local-only save disclosures, tester feedback issue form, manual QA checklist, and Android versionCode 4. APK generation and physical-device verification remain pending. |
 
 ## Current project status
 
-- The playable offline game and its v1.0.7 optional cloud-save source are implemented on the development branch.
+- The playable offline game and optional cloud-save source are on the development branch. Cloud Save is disabled in the v1.0.8 tester build until database privileges and per-guest isolation are hardened.
 - Draft PR #1 is open against `main`; it is not merged.
 - The cloud API has not been deployed from this branch. No EAS build, production deployment, or store submission has been performed.
-- The Android package is `com.benchtofab.ecetycoon`. Adding `expo-secure-store` means the cloud-save feature requires a fresh native Android binary before it can be tested on a device.
-- The source-validation workflow checks app/backend TypeScript, Expo Doctor, and the Android JavaScript bundle. It is manual-only; GitHub requires the workflow file to exist on the default branch before it can be dispatched from the Actions UI. PR #1 remains a draft, so no new validation run is scheduled from this branch push.
+- The Android package is `com.benchtofab.ecetycoon`; source version is `1.0.8`, Android `versionCode` is `4`. The EAS `preview` profile is configured for an internal APK. `app.json` has the existing owner/slug but no `extra.eas.projectId`; verify the existing Expo project link before the first build.
+- The source-validation workflow checks app/backend TypeScript, Expo Doctor, and the Android JavaScript bundle. It is manual-only; GitHub requires the workflow file to exist on the default branch before it can be dispatched from the Actions UI. PR #3 is still open and has not been merged, so the validation workflow is not yet dispatchable from the default branch. No validation run has been performed on the v1.0.8 source.
 
 ## Proposed remaining timeline
 
-| Cycle | Estimated effort | Work and exit criteria |
-|---|---:|---|
-| 1. Source and CI stabilization · current | 1 explicitly approved validation run | Resolve source type errors; confirm app/backend typechecks, Expo Doctor, and Android JS bundle export. Once the manual workflow is available from the default branch, dispatch it against `cloud-save-foundation` only after explicit approval. |
-| 2. Cloud API verification | 1–2 working days | Exercise health/session/save routes, malformed and oversized payloads, expiry, rate limits, revision conflicts, explicit deletion, and cleanup boundaries. Keep tests mocked or read-only until a deployment is separately approved. |
-| 3. Android acceptance | 1–2 working days after a permitted binary is available | Validate first launch, offline play, app restart, save migration/recovery, SecureStore session hydration, upload, restore, conflict messaging, deletion, and reset/import race behavior on a physical device. |
-| 4. Game and UX polish | 2–3 working days | Balance progression and reward rates; review smaller screens, accessibility/contrast, onboarding, and error states; reconcile What's New and user-facing privacy wording. |
-| 5. Release readiness | 1–2 working days after QA | Review API environment configuration, privacy disclosures, store assets/listing, app identity/signing ownership, and any live monetization requirements. Keep ad and billing adapters mocked until consent, product IDs, and compliance are approved. |
-| 6. Release decision | Approval gate | Produce a release-candidate report and deploy/build only after explicit authorization and a verified zero-cost path. |
+| Cycle | Work and exit criteria |
+|---|---|
+| 1. Source validation · pending | Make the manual validation workflow available on the default branch through PR #3, then run one explicitly approved standard-runner validation pass against `cloud-save-foundation`. Confirm app/backend typechecks, Expo Doctor, and Android JS export. |
+| 2. Expo project linking · pending | Link the source to the already-existing `rupert2133s-team/ece-tycoon` EAS project; verify it does not create a duplicate project and confirm the Free-plan Android build allowance. |
+| 3. Initial Android test APK · pending | Use the existing `preview` internal-distribution profile and standard/free build worker. Do not use paid add-ons, paid workers, production AAB, or Play Store submission. Record the exact artifact URL and commit. |
+| 4. Physical-device QA · pending | Install the APK on a physical Android device; check launch, portrait layout, offline production, progression, local save/restart, JSON import/export, audio/haptics, and tester feedback. Fix blocker defects before wider sharing. |
+| 5. Follow-on cloud-save milestone · deferred | Test the un-applied SQL functions and design database-enforced per-guest isolation before re-enabling cloud saves or deploying the API. |
+
+This is a release sequence, not a promise of delivery dates. The first tester APK remains an offline-only build until its source and device checks pass.
 
 These are planning estimates, not committed delivery dates. The device-acceptance and release cycles depend on access to a permitted Android binary and explicit approval for any build or deployment.
 
