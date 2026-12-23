@@ -37,6 +37,12 @@ export function equipmentRarity(boost: number): GachaRarity {
 
 export function pickByRarity<T>(items: T[], rarity: GachaRarity, getRarity: (item: T) => GachaRarity, random = Math.random): T {
   const matching = items.filter(item => getRarity(item) === rarity);
-  const pool = matching.length ? matching : items;
-  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
+  if (matching.length === 0) {
+    throw new Error(`No items are configured for the ${rarity} rarity pool.`);
+  }
+  const roll = random();
+  if (!Number.isFinite(roll) || roll < 0 || roll >= 1) {
+    throw new RangeError('Gacha random source must return a finite value in [0, 1).');
+  }
+  return matching[Math.floor(roll * matching.length)];
 }
