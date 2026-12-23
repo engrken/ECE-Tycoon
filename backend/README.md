@@ -70,3 +70,12 @@ Instead, the script creates two `SECURITY DEFINER` functions owned by `neondb_ow
 ### Remaining row-isolation limitation
 
 The live schema currently has RLS disabled on all four `game_cloud` tables. The API scopes queries to a guest ID derived from a valid device token and uses parameterized SQL, but the database does not yet enforce per-guest row isolation. This is documented in `SECURITY_REVIEW.md` as a follow-up before broad public release; the delete/cleanup functions in the operator script do not resolve cross-guest SELECT access.
+
+
+## Google Play purchase verification — ProductPurchaseV2
+
+- `GET /api/cloud?route=billing/status` reports readiness only when the Play service-account credentials can obtain an OAuth token and the purchase-token table exists.
+- `POST /api/cloud?route=billing/verify` queries Google's current ProductPurchaseV2 endpoint for the fixed package and purchase token, accepts only PURCHASED state with the exact product line item, and records only a SHA-256 token hash.
+- The fixed product IDs are `no_ads_lifetime`, `double_income_lifetime`, and `master_engineers_lifetime`. They must exist in Play Console before purchases can be verified. No consumable products are enabled.
+- The Android client stores the verified entitlement before acknowledging through OpenIAP `finishTransaction`; the backend does not acknowledge prematurely.
+- The SQL table remains review-only and unapplied. The endpoint is not live until the Play product catalog, server-only credentials, table, and backend deployment are in place.
