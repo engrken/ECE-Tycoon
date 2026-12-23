@@ -5,7 +5,7 @@ export type Engineer = { id: string; name: string; role: 'Lead' | 'Diagnostics' 
 export type Equipment = { id: string; name: string; category: 'Bench' | 'Factory' | 'RF/Comms' | 'Fab'; stat: 'Assembly Speed' | 'Batch Income' | 'Diagnostic Speed' | 'Station Income' | 'QA Speed'; boost: number };
 export type GameSettings = { music: number; sounds: number; mute: boolean; haptics: boolean; unitPaths: boolean };
 export type GameState = {
-  saveVersion: number; contentVersion: string; credits: number; gems: number; patentCredits: number;
+  saveVersion: number; contentVersion: string; activeCountryId: string; credits: number; gems: number; patentCredits: number;
   careerXp: number; careerLevel: number; totalCareerXpEarned: number; prestigeCount: number; wildcardShards: number;
   runLifetimeCredits: number; lastSavedAt: number; unlockedFacilityIds: string[]; activeFacilityId: string;
   upgradeLevels: Record<string, number>; rdLevels: Record<string, number>; engineerIds: string[];
