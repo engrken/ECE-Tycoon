@@ -114,3 +114,8 @@ This test command is manual and local-only. It is not added to any automatically
 
 
 - With the Auto-Unlock Upgrades Patent Tree node unlocked, switching from the Philippines to another playable country must pause the first country's automation timer and resume it at its saved interval when returning. Fractional or delayed tick intervals should trigger each elapsed 15-second boundary once, not miss or double-trigger intervals.
+
+
+## Core gameplay math checks
+
+The same local `npm run test:systems` command also validates deterministic economy and progression rules: facility income, team/equipment multipliers, timed boost expiry, Patent Tree/patent-credit yield, production speed, manual station progress, R&D discounts, batch payouts, gacha odds and roll boundaries, equipment rarity classification, engineer mastery, daily login milestones, and career-rank thresholds. Daily login rewards must remain finite for malformed or extreme inputs. These checks do not change balance values or access backend services.
