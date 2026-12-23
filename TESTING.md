@@ -1,8 +1,8 @@
 # Bench to Fab: ECE Tycoon — Tester Guide
 
-**Target build:** 1.0.8 (Android version code 4)  
+**Target build:** 1.0.9 (Android version code 5)  
 **Package:** `com.benchtofab.ecetycoon`  
-**Release channel:** TEST  
+**Release channel:** INTERNAL  
 **Distribution:** Android APK shared directly with invited testers; not a Play Store release. The temporary GitHub artifact itself is readable by repository readers.
 
 ## Country campaign checks for the next device test
@@ -11,7 +11,7 @@ These are acceptance checks for the next APK; they have **not** been device-test
 
 - A fresh install identifies the Philippines as the active national campaign.
 - The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
-- A pre-country save migrates to save schema version 10 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
+- A pre-country save migrates to save schema version 11 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
 - A saved game contains a Philippines campaign snapshot matching its active factory progression and Patent Tree.
 - A schema-version-6 save migrates its existing top-level Patent Tree into the active campaign (Philippines in this release) without changing its unlocked nodes. Schema-version-7 saves initialize each country's new automation-playtime counter to zero without copying the shared player-wide timer.
 - Each country's Patent Credits and Patent Tree are independent; spending a Patent Credit or unlocking a node in one campaign must not change another country's tree.
@@ -42,7 +42,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 
 - Game progress is stored locally on the current device.
 - Guest Cloud Save is disabled in this build while server-side database hardening is pending.
-- Rewarded ads and store purchases are mock/simulated. No real ads are served and no payment is taken.
+- Rewarded ads and Google Play purchases are disabled. There are no simulated videos, fake purchase grants, or local No Ads entitlements.
 - No leaderboard, multiplayer, cross-device save recovery, or Play Store distribution is included.
 - Export a JSON save before reinstalling or resetting. Imported saves are schema-validated.
 
@@ -64,7 +64,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - [ ] **Recruitment:** Try Basic engineer and equipment pulls. Confirm the revealed item enters the collection and the displayed rarity rates are visible.
 - [ ] **Tasks and daily rewards:** Make progress toward tasks, claim a completed task, and claim the daily login reward once.
 - [ ] **Offline earnings:** Close or background the app, return later, and verify the Welcome Back earnings calculation and claim flow.
-- [ ] **Mock monetization disclosure:** Try a rewarded action and inspect a shop offer. Confirm the UI identifies simulated behavior and does not request payment.
+- [ ] **Monetization fail-closed behavior:** Confirm reward buttons and shop purchase controls are disabled and never show a fake countdown, fake price, fake receipt, or locally granted item.
 - [ ] **Audio and haptics:** Use Test Sound, adjust volume/mute, and toggle haptics.
 - [ ] **Local save persistence:** Play, close, and reopen. Confirm progress persists.
 - [ ] **Export/import:** Export a JSON save, make a small amount of new progress, import the earlier save, and confirm the previous snapshot is restored.
@@ -128,26 +128,24 @@ The same local `npm run test:systems` command also validates deterministic econo
 - Verify that every displayed engineer/equipment rarity has a non-empty matching item pool; a missing pool must fail safely rather than returning an item of another rarity. Verify the deterministic random source remains within [0, 1).
 
 
-## Monetization acceptance
+## Real monetization release acceptance
 
-- [ ] Free-player reward actions are always optional and clearly say WATCH AD; there is no forced interstitial, banner, or launch ad.
-- [ ] The TEST rewarded placement is only a five-second simulation, not a real video or network request.
-- [ ] Free players can complete no more than three rewarded placements per local day across all reward types; a fourth completed ad is blocked until midnight.
-- [ ] A ten-minute cooldown is enforced between shown rewarded placements, including across midnight; a backwards device-clock change cannot shorten it.
-- [ ] A shown ad that is cancelled still consumes one daily slot/cooldown but grants no reward; an ad that fails to load before display consumes no slot.
-- [ ] If the wall clock moves backwards while an ad is loading, the recorded impression timestamp never moves backwards.
-- [ ] Rewarded ads never appear automatically, interrupt production, launch at startup, or use banner/interstitial/pop-up placements.
-- [ ] The frequency/cooldown status is visible on the Floor, Team, Shop, and Welcome Back reward screens; buttons are consistently blocked during cooldown or after the daily cap.
-- [ ] The No Ads shop offer is displayed as ₱149.00 one-time/lifetime, not a subscription, and the test purchase explicitly says no charge occurs.
-- [ ] Purchase the mock No Ads offer and confirm the legacy entitlement key `no-forced-ads` is retained in the save.
-- [ ] No Ads users receive instant claims without opening the ad modal or calling the ad adapter.
-- [ ] The five daily ad-free claims are shared across boosts, gems, free hire/crate, and doubled offline earnings; the sixth claim is blocked with a midnight reset explanation.
-- [ ] No Ads owners bypass the three-ad free-player cap/cooldown and never open the rewarded-ad adapter.
-- [ ] Existing daily gem/hire/crate limits still apply; No Ads does not grant unlimited collection pulls.
-- [ ] Fresh saves and migrated schema-v8/v9 saves validate schema v10 and preserve existing purchases.
+The current internal app deliberately has no live ad or billing integration. Do not mark monetization complete until the following real-provider work is implemented and exercised on a physical Android device:
 
-The ₱149.00 amount is a proposed production price only. Do not configure live Play Billing or an ad SDK as part of this TEST acceptance.
+- [ ] Google Mobile Ads is installed as a native dependency, configured with the actual AdMob Android App ID and rewarded ad unit ID, and initialized only after the required consent flow.
+- [ ] Rewarded placements are opt-in only. There are no launch, interstitial, banner, pop-up, auto-play, or ad-wall placements.
+- [ ] A rewarded action grants nothing on load, display, cancellation, error, or client-only completion. Reward delivery is tied to a verified, unique server-side reward callback.
+- [ ] The shared daily cap and cooldown are enforced against a trusted backend policy, not only the device clock.
+- [ ] Play Console has fixed product IDs and localized metadata for each non-consumable and consumable offer; the displayed price comes from Google Play.
+- [ ] Google Play Billing handles pending, completed, cancelled, failed, already-owned, acknowledged, consumed, restored, refunded, and revoked purchase states.
+- [ ] The backend verifies every purchase token with the Google Play Developer API before granting items/entitlements and records tokens idempotently.
+- [ ] No Ads ownership survives reinstall through Play restoration; imported JSON cannot grant or preserve paid entitlement.
+- [ ] Consumable gem/credit bundles are delivered once only, with duplicate callbacks and retries idempotently rejected.
+- [ ] No Ads entitlement disables all ad placements, while its five daily instant reward claims are enforced by the authoritative service.
+- [ ] Privacy policy, data-safety disclosures, consent, age/audience handling, and ad personalization settings are reviewed before serving ads.
+- [ ] Refunds, voided purchases, chargebacks, and revocations update ownership without deleting unrelated gameplay progress.
 
+Until the list above is passed, monetization must remain visibly unavailable and must never substitute fake videos, local grants, or placeholder prices.
 
 ## Progression and numeric-boundary acceptance
 
@@ -156,17 +154,15 @@ The ₱149.00 amount is a proposed production price only. Do not configure live 
 - [ ] Imported finite numeric values above Number.MAX_SAFE_INTEGER and integer counters beyond the safe range are rejected.
 - [ ] The compounding mastery-income multiplier remains finite at the maximum allowed imported upgrade/research levels, while normal ranks retain the existing 1.01× formula.
 
-## Additional monetization gap checks
+## Additional monetization integrity checks
 
-- [ ] Invalid product IDs are rejected by both the mock billing adapter and store action; valid permanent offers cannot be granted twice. A pull that reaches a daily limit before it is granted must not consume an ad-free claim.
-- [ ] A successful test purchase is persisted by a checkpoint after the item/entitlement is granted.
-- [ ] A successful rewarded action persists both the claim counter and reward in the same final checkpoint.
-- [ ] A No Ads doubled-offline claim closes the Welcome Back modal and does not leave a stale zero-value claim panel.
-- [ ] A failed rewarded-ad adapter call shows a recoverable message and grants no reward.
-- [ ] Rapid repeated taps on rewarded actions or purchase confirmation start only one in-flight action; one eligible reward/consumable grant is applied per accepted action.
-- [ ] Settings → Restore Purchases clearly reports that mock tester purchases have no Play receipt and cannot be restored after local data loss.
-- [ ] Do not treat the local `no-forced-ads` flag or imported JSON as a verified paid entitlement in a production release.
-
+- [ ] A schema-v10 save containing local purchase flags migrates to schema v11 with no mock purchase ownership.
+- [ ] A schema-v11 JSON file that adds purchase flags manually is normalized so that no local perk becomes a paid entitlement.
+- [ ] The Shop shows no fake price, TEST PURCHASE button, or local purchase success.
+- [ ] Rewarded actions show no simulated countdown and grant no reward or doubled offline credits.
+- [ ] Restore Purchases remains disabled until the real Play Billing restore/verification path is configured.
+- [ ] Core gameplay, gem-paid recruitment, daily tasks, daily login rewards, and local save persistence remain functional independently of monetization.
+- [ ] The app does not apply the retired mock Double Income or Master Engineers purchase multipliers.
 
 ## Save-import robustness checks
 

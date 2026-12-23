@@ -8,7 +8,7 @@ Bench to Fab: ECE Tycoon is a portrait-oriented, offline-first Android idle tyco
   <img src="store/playstore_feature_graphic_1024x500.png" alt="Bench to Fab: ECE Tycoon feature artwork" width="100%" />
 </p>
 
-> **Source status — version 1.0.8 / Android version code 4:** The repository contains the app source and its artwork. It does not currently contain a signed APK/AAB or verified physical-device screenshots. The images below show the actual configured launcher and splash artwork; the feature graphic above is promotional artwork, not a captured gameplay screen.
+> **Source status — version 1.0.9 / Android version code 5:** The repository contains the app source and its artwork. It does not currently contain a signed APK/AAB or verified physical-device screenshots. The images below show the actual configured launcher and splash artwork; the feature graphic above is promotional artwork, not a captured gameplay screen.
 
 See [TESTING.md](./TESTING.md) for the tester checklist, [DEVELOPMENT_TIMELINE.md](./DEVELOPMENT_TIMELINE.md) for milestone history, and [backend/README.md](./backend/README.md) for the deferred cloud-save API contract.
 
@@ -34,7 +34,7 @@ After startup, the game opens on the **Floor** tab at the Garage Bench. The inte
 
 | Tab | What it contains |
 | --- | --- |
-| **Shop** | Mock offers, daily rewards, and optional boosts |
+| **Shop** | Planned Google Play offers (disabled until real billing is configured) |
 | **Facilities** | Circuit-campus map, sectors, and facility unlocks |
 | **Floor** | Garage Bench production loop, stations, upgrades, and batch dispatch |
 | **R&D** | Research upgrades, Patent Tree, and Mastery progression |
@@ -52,11 +52,11 @@ The current repository does **not** include genuine screenshots captured from a 
 - Passive income, facility upgrades and unlocks, XP/rank progression, and the Tape-Out prestige loop.
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
 - Basic and Premium engineer/equipment recruitment with visible weighted rarity rates, locally bundled briefcase/crate artwork, and illustrated owned-card detail sheets.
-- Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster, a 24-tool collection, and mock store offers.
-- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 10), Zod import validation, JSON export/import, and reset confirmation.
+- Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster and a 24-tool collection; planned store offers remain disabled.
+- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 11), Zod import validation, JSON export/import, and reset confirmation.
 - Guest Cloud Save is disabled in the first tester build. The cloud-save implementation remains in source for a later release after database hardening; local saves remain authoritative.
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
-- Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
+- Rewarded ads and purchases are unavailable until real AdMob and Google Play Billing providers plus server-side verification are configured; no simulation or local mock grants remain.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
 
 ## National campaign and international expansion
@@ -133,13 +133,13 @@ After workflow PR [#3](https://github.com/engrken/ECE-Tycoon/pull/3) is merged, 
 
 The APK is a test build signed with the Android debug/test signing configuration produced by Expo Prebuild. It is installable on Android devices but is **not a Play Store release** and must not be signed or submitted as a production app. A future production release needs its own private signing key. If the signing key changes, Android requires uninstalling the previous test app before installing the new one, so testers should export their JSON save before doing so.
 
-**Release status:** Source is prepared as version `1.0.8`, Android version code `4`, package `com.benchtofab.ecetycoon`. The APK has **not** yet been generated or device-tested.
+**Release status:** Source is version `1.0.9`, Android version code `5`, package `com.benchtofab.ecetycoon`. No APK has been generated or device-tested.
 
 ## Offline and monetization boundaries
 
-The first tester build is designed for offline play without a login or network connection. Game progress is stored locally on the device. Guest Cloud Save is disabled in this build while database privileges and per-guest isolation are hardened. Export the save as JSON before uninstalling or resetting the app.
+Core gameplay is offline-first and progress is stored locally. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v11.
 
-`MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store-compliance checks.
+There are no simulated ads, mock purchase grants, or local No Ads entitlements. Live rewarded advertising and Play Billing remain unavailable until the real SDKs, consent requirements, fixed Play product IDs, store price metadata, server-side purchase-token verification, restoration, refunds/revocations, and idempotent reward delivery are implemented and reviewed.
 
 ## Cloud-save follow-up (disabled in the tester build)
 
@@ -156,7 +156,7 @@ Save schema version and content version are separate. `migrateSave(raw)` normali
 
 ## Ads and No Ads
 
-The monetization design uses **optional rewarded placements only**; there are no forced, launch, interstitial, banner, pop-up, or auto-play ads. Free players can complete at most **3 rewarded ads per local day**, shared across all rewards, with a **10-minute cooldown**; watching none is always fine. The lifetime **NO ADS · LIFETIME** offer has a proposed Philippine display price of **₱149.00 one-time** (not a subscription). It disables every ad placement and replaces videos with five instant ad-free reward claims per calendar day. The TEST build remains mock-only: no live ads are requested and no payment is taken. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release boundary.
+Planned monetization is opt-in rewarded video only, with a ceiling of three impressions per local day and a ten-minute cooldown. A future No Ads lifetime product is intended to disable all ads and provide five daily instant reward claims. Neither advertising nor purchases are active, product IDs and prices are not configured, and all local mock entitlements have been removed. Store prices must be retrieved from Google Play after product setup. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release requirements.
 
 
-**Production monetization gap:** The current No Ads flag is a local TEST entitlement only. Real purchase restoration, Play purchase-token verification, refund/revocation handling, and consent/age review are not implemented. Do not ship real ads or accept payments until the requirements in [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) are completed.
+**Production monetization gap:** Prior local mock ownership has been removed through save schema v11. Imported JSON cannot establish a purchase entitlement. Real purchase restoration, Play purchase-token verification, refund/revocation handling, and consent/age review are not implemented. Do not ship real ads or accept payments until the requirements in [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) are completed.
