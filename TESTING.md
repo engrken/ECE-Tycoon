@@ -11,7 +11,7 @@ These are acceptance checks for the next APK; they have **not** been device-test
 
 - A fresh install identifies the Philippines as the active national campaign.
 - The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
-- A pre-country save migrates to save schema version 11 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
+- A pre-country save migrates to save schema version 12 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
 - A saved game contains a Philippines campaign snapshot matching its active factory progression and Patent Tree.
 - A schema-version-6 save migrates its existing top-level Patent Tree into the active campaign (Philippines in this release) without changing its unlocked nodes. Schema-version-7 saves initialize each country's new automation-playtime counter to zero without copying the shared player-wide timer.
 - Each country's Patent Credits and Patent Tree are independent; spending a Patent Credit or unlocking a node in one campaign must not change another country's tree.
@@ -48,6 +48,9 @@ This first tester release is for **offline core-gameplay and usability feedback*
 
 ## Manual test checklist
 
+- [ ] **First-run guide:** On a fresh install, continue from What's New and confirm the five-step quick start explains the Philippines campaign, Floor production, Facilities, Team, R&D, tasks, and local-save backup. Complete the guide and confirm it does not reopen on restart.
+- [ ] **Repeatable guide:** Open Settings → How to Play, move forward and backward, skip the guide, and confirm reopening it still works after app restart.
+- [ ] **Existing save migration:** Update a pre-v12 local save and confirm the game does not force the first-run tutorial; Settings → How to Play remains available.
 - [ ] **Fresh launch:** Install and open the app. Confirm the splash screen, app name/icon, and Garage Bench Floor screen appear without a crash.
 - [ ] **Portrait layout:** Confirm the app remains portrait and the bottom tabs do not overlap Android gesture/navigation controls.
 - [ ] **Offline operation:** Enable Airplane Mode, relaunch the game, and confirm the local game loads and remains playable.
@@ -199,8 +202,8 @@ Until the list above is passed, monetization must remain visibly unavailable and
 
 ## Purchase ownership integrity
 
-- [ ] Loading a normal v11 local save preserves previously server-verified permanent perks.
-- [ ] Importing v11 user JSON strips all purchase flags, then Play restore re-adds only verified entitlements.
+- [ ] Loading a normal v12 local save preserves previously server-verified permanent perks; a pre-v12 save migrates those entitlements without losing ownership.
+- [ ] Importing legacy user JSON strips all purchase flags, then Play restore re-adds only verified entitlements.
 - [ ] Cloud restore also strips purchase flags from the remote payload before Play ownership is rechecked.
 - [ ] Billing readiness does not query Neon; the route remains unavailable while either server operator flag is false.
 - [ ] No client price or edited save flag is accepted as proof of purchase.
