@@ -189,7 +189,7 @@ function migrateV11ToV12(source: Record<string, unknown>): Record<string, unknow
 }
 
 export function migrateSave(raw: unknown): GameState {
-  const isFreshSave = raw == null || (typeof raw === 'object' && !Array.isArray(raw) && Object.keys(raw).length === 0);
+  const isFreshSave = raw == null;
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
   if (old.saveVersion !== undefined && (typeof old.saveVersion !== 'number' || !Number.isInteger(old.saveVersion) || old.saveVersion < 0)) {
