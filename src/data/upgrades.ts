@@ -6,7 +6,7 @@ export const FLOOR_UPGRADES: Record<UpgradeGroup, { id: string; title: string; b
     { id: 'facility-revenue', title: 'Facility Revenue', baseCost: 60, growth: 1.19, bonus: '+15% passive income / level' }
   ],
   LINE: [
-    { id: 'batch-capacity', title: 'Batch Capacity', baseCost: 55, growth: 1.2, bonus: '+1 work slot / level; +1 board every 2 levels' },
+    { id: 'batch-capacity', title: 'Batch Capacity', baseCost: 55, growth: 1.2, bonus: '+2 work slots and +1 board per level' },
     { id: 'dispatch-speed', title: 'Dispatch Speed', baseCost: 75, growth: 1.18, bonus: '+12% production speed / level' },
     { id: 'lot-bonus', title: 'Lot Bonus', baseCost: 90, growth: 1.2, bonus: '+20% batch payout / level' }
   ],
