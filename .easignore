@@ -18,3 +18,5 @@ tmp/
 *.ipa
 *.zip
 *.md
+design/
+store/

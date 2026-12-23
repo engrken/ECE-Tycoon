@@ -179,3 +179,14 @@
 
 - Updated README feature and save-migration descriptions to reflect schema v4, all functional Patent Tree effects, the offline Claim ×2 flow, and current implemented progression systems.
 - Clarified that TypeScript/Expo Doctor, native Android package build, visual device QA, and Play Store acceptance remain outstanding rather than implying release readiness has been verified.
+
+
+## 2026-12-23 — Manifest-driven visual asset integration (v1.0.6)
+
+- Verified uploaded artwork against the original ZIP; Git blob hashes matched selected portrait, production tile, splash, and app-icon images byte-for-byte.
+- Added a static TypeScript catalog mapping 16 engineer portraits, 24 equipment illustrations, five sectors, four role badges, six task icons, five navigation icons, boost/HUD art, four currency tokens, gacha crates/briefcases, shop banners, and offline floor/map backgrounds to game IDs.
+- Replaced collection, roster, facility, task, navigation, HUD, boost, shop, and detail placeholders with locally bundled PNG artwork. Gameplay rules and local-save semantics remain unchanged.
+- Synchronized semantic UI colors and palette/rarity colors with design_tokens.json.
+- Updated Expo app icon, adaptive icon foreground/background, and splash image. Bumped app/package/content version to 1.0.6 and Android versionCode to 2.
+- Moved editable SVGs, native Android mipmap/XML sources, manifest, and design tokens into design/bench-to-fab-assets/; retained Play Store graphics in store/. Both folders are excluded from EAS uploads.
+- No packages, auth provider, cloud save, leaderboard backend, or remote assets were added. No EAS build/update/submit/deploy or GitHub Actions workflow was run. TypeScript and device visual verification remain pending local diagnostics.
