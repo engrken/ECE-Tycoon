@@ -15,6 +15,7 @@ import { DAILY_TASKS } from '../data/tasks';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity, withPatentDropBonus } from '../engine/gacha';
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
+import { activateCountryCampaign } from '../engine/campaigns';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -44,7 +45,7 @@ type Store = {
   game: GameState; hydrated: boolean; offlineCredits: number; offlineElapsedMs: number; loadError: string | null;
   init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => StationActionResult | null; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
-  buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
+  buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
   claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
   pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean; buyMockProduct: (id: string) => void;
@@ -186,6 +187,16 @@ export const useGameStore = create<Store>((set, get) => ({
     if (!facility || g.unlockedFacilityIds.includes(id) || g.credits < facility.unlockCost) return false;
     if (!getSectorUnlockStatus(facility.sector, g.unlockedFacilityIds).unlocked) return false;
     set({ game: addXp({ ...g, credits: g.credits - facility.unlockCost, totalFacilityUnlocks: g.totalFacilityUnlocks + 1, unlockedFacilityIds: [...g.unlockedFacilityIds, id] }, 65) }); return true;
+  },
+  activateCountry: (countryId) => {
+    try {
+      const next = activateCountryCampaign(get().game, countryId);
+      set({ game: next });
+      save(next);
+      return true;
+    } catch {
+      return false;
+    }
   },
   selectFacility: (id) => set(({ game }) => game.unlockedFacilityIds.includes(id) ? ({ game: { ...game, activeFacilityId: id } }) : ({})),
   claimGems: (amount) => set(({ game }) => ({ game: { ...game, gems: game.gems + Math.max(0, amount) } })),
