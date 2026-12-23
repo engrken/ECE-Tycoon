@@ -51,8 +51,8 @@ The read-only catalog review confirmed all four tables are owned by `neondb_owne
 
 A reviewed-but-unapplied grant script is included at `backend/sql/least-privilege-api-role.sql`. It removes the broad direct grants and grants:
 - Accounts: select `id, created_at`, insert `id`, and delete accounts.
-- Sessions: select `guest_id, token_hash, revoked_at, expires_at`; insert `guest_id, token_hash, expires_at`; update `last_used_at, expires_at`.
-- Saves: select all save columns; insert the five columns used by the initial save insert; update only the save payload/version/revision/timestamp columns.
+- Sessions: select `guest_id, token_hash, revoked_at, expires_at`; insert `guest_id, token_hash, expires_at`; update `last_used_at, expires_at`; DELETE is retained solely for the account `ON DELETE CASCADE`.
+- Saves: select all save columns; insert the five columns used by the initial save insert; update only the save payload/version/revision/timestamp columns; DELETE is retained solely for the account `ON DELETE CASCADE`.
 - Rate limits: select the hash/window/attempt counters; insert the three rate-limit columns; update window/attempt counters; delete stale rate-limit rows.
 
-The script assumes the existing `game_cloud` schema `USAGE` grant remains in place. It is not called by CI or app runtime and has not been executed. Validate its column-level privilege requirements and the existing cascade behavior on an isolated disposable database before considering a production permission change.
+The script assumes the existing `game_cloud` schema `USAGE` grant remains in place. It preserves DELETE on both referencing tables because PostgreSQL checks child-table DELETE permissions for the account's foreign-key cascades, even though the API does not issue direct DELETE statements against those child tables. It is not called by CI or app runtime and has not been executed. Validate its column-level privilege requirements and cascade behavior on an isolated disposable database before considering a production permission change.

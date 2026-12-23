@@ -355,3 +355,10 @@
 - Changed guest-account creation to explicitly insert the generated `id` column, supporting the narrower column-level INSERT grant.
 - Added operator instructions and documented that this script must be reviewed and tested separately. It is not run by CI, application startup, or deployment.
 - No Neon SQL was executed for this privilege change. No grants, data, schema, or branches were modified.
+
+
+## 2026-12-23 — Preserve permissions required by account cascades
+
+- Refined the proposed least-privilege SQL after checking PostgreSQL's referential-action permissions: deleting a guest account invokes DELETE actions on `guest_sessions` and `game_saves`, and those child-table DELETE privileges must remain granted.
+- Added table-level DELETE on the two referencing tables while keeping the rest of their access column-scoped. The application still issues no direct DELETE statements against those child tables; the grants exist only for the declared `ON DELETE CASCADE` relationships.
+- Corrected the security review and operator README to explain this requirement. No Neon SQL or privileges were changed.

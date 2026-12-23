@@ -25,23 +25,27 @@ GRANT INSERT (id)
 GRANT DELETE
   ON TABLE game_cloud.guest_accounts TO ece_tycoon_api;
 
--- Session lookup and inactivity renewal; sessions are inserted but never
--- directly updated/deleted by the API beyond last_used_at/expires_at renewal.
+-- Session lookup and inactivity renewal. Direct API updates only touch
+-- last_used_at/expires_at. DELETE is required by the account FK cascade.
 GRANT SELECT (guest_id, token_hash, revoked_at, expires_at)
   ON TABLE game_cloud.guest_sessions TO ece_tycoon_api;
 GRANT INSERT (guest_id, token_hash, expires_at)
   ON TABLE game_cloud.guest_sessions TO ece_tycoon_api;
 GRANT UPDATE (last_used_at, expires_at)
   ON TABLE game_cloud.guest_sessions TO ece_tycoon_api;
+GRANT DELETE
+  ON TABLE game_cloud.guest_sessions TO ece_tycoon_api;
 
 -- Save reads, revision checks, initial insert, and revision-checked update.
--- Direct DELETE is not used; deleting an account removes dependent rows via
--- the existing ON DELETE CASCADE foreign keys.
+-- DELETE is required by the account FK cascade even though application SQL
+-- never issues a direct DELETE against game_saves.
 GRANT SELECT
   ON TABLE game_cloud.game_saves TO ece_tycoon_api;
 GRANT INSERT (guest_id, save_schema_version, content_version, save_data, revision)
   ON TABLE game_cloud.game_saves TO ece_tycoon_api;
 GRANT UPDATE (save_schema_version, content_version, save_data, revision, updated_at)
+  ON TABLE game_cloud.game_saves TO ece_tycoon_api;
+GRANT DELETE
   ON TABLE game_cloud.game_saves TO ece_tycoon_api;
 
 -- Per-network creation rate limiting and the reserved hourly cleanup marker.
@@ -58,8 +62,8 @@ COMMIT;
 
 -- Read-only verification. Expected broad table privileges:
 --   guest_accounts: SELECT=false, INSERT=false, UPDATE=false, DELETE=true
---   guest_sessions: SELECT=false, INSERT=false, UPDATE=false, DELETE=false
---   game_saves: SELECT=true, INSERT=false, UPDATE=false, DELETE=false
+--   guest_sessions: SELECT=false, INSERT=false, UPDATE=false, DELETE=true
+--   game_saves: SELECT=true, INSERT=false, UPDATE=false, DELETE=true
 --   guest_session_limits: SELECT=false, INSERT=false, UPDATE=false, DELETE=true
 -- Column-level grants above provide only the listed operations on selected
 -- columns. Confirm them with has_column_privilege() before deploying the API.
