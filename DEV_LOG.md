@@ -313,3 +313,11 @@
 - GitHub requires a `workflow_dispatch` workflow file to exist on the default branch before it can be manually triggered. PR #1 remains a draft, so validation is intentionally pending until the manual workflow is available on the default branch through a separately approved change.
 - The existing validation job remains source-only: app typecheck, Expo Doctor, Android JavaScript export, and backend typecheck. It does not invoke EAS, build an APK/AAB, deploy Vercel, or publish a release.
 - No EAS build/update/submit/deploy, GitHub Actions dispatch/rerun, Vercel deployment, PR merge, or paid operation was performed.
+
+
+## 2026-12-23 — Preserve guest cloud data after session revocation
+
+- Corrected bounded expired-data cleanup to measure the 30-day retention period from `revoked_at` when a session has been revoked, otherwise from `expires_at`.
+- The previous predicate ignored revoked sessions entirely, which could let a recently revoked guest account be selected for deletion during the next cleanup pass. The new `COALESCE(revoked_at, expires_at)` predicate preserves that account for at least 30 days after revocation as well as after normal expiry.
+- Updated the backend API privacy/retention documentation. The bounded cleanup limits (50 guest accounts and 100 rate-limit rows per hourly pass) are unchanged.
+- This is a source-only SQL change. No SQL was executed against Neon, no database grants or rows were changed, and no deployment or validation workflow was run.

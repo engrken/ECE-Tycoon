@@ -227,7 +227,7 @@ async function pruneExpiredCloudData(db: Pool): Promise<void> {
       return;
     }
 
-    // Retain inaccessible expired guest data for at least 30 days after expiry.
+    // Retain inaccessible guest data for at least 30 days after expiry or revocation.
     await client.query(
       `DELETE FROM game_cloud.guest_accounts AS account
         WHERE account.id IN (
@@ -237,8 +237,7 @@ async function pruneExpiredCloudData(db: Pool): Promise<void> {
              SELECT 1
                FROM game_cloud.guest_sessions AS session
               WHERE session.guest_id = candidate.id
-                AND session.revoked_at IS NULL
-                AND session.expires_at > now() - interval '30 days'
+                AND COALESCE(session.revoked_at, session.expires_at) > now() - interval '30 days'
            )
            ORDER BY candidate.created_at ASC
            LIMIT 50
