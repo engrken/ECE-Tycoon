@@ -11,6 +11,7 @@ import { EQUIPMENT } from '../data/equipment';
 import { PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
 import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
 import { DAILY_TASKS } from '../data/tasks';
+import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity } from '../engine/gacha';
 
 type Store = {
   game: GameState; hydrated: boolean; offlineCredits: number; loadError: string | null;
@@ -18,8 +19,8 @@ type Store = {
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
   claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
-  pullEngineer: (gemCost?: number, freeRewarded?: boolean) => string;
-  pullEquipment: (gemCost?: number, freeRewarded?: boolean) => string; buyMockProduct: (id: string) => void;
+  pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
+  pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyMockProduct: (id: string) => void;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
   updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: () => void;
   tapeOut: () => number; reset: () => Promise<void>; replace: (game: GameState) => void;
@@ -140,18 +141,24 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     return { game: { ...game, activeTeam: team } };
   }),
-  pullEngineer: (cost = 0, free = false) => {
-    const g = get().game; if (g.gems < cost || (free && g.dailyEngineerPulls >= 3)) return 'No pull available';
-    const e = ENGINEERS[Math.floor(Math.random() * ENGINEERS.length)], stars = g.engineerStars[e.id] || 0;
+  pullEngineer: (cost = 0, free = false, premium = false) => {
+    const g = get().game;
+    if (g.gems < cost || (free && g.dailyEngineerPulls >= 3)) return 'No pull available';
+    const tier = premium ? 'premium' : 'basic';
+    const rarity = rollRarity(ENGINEER_GACHA_RATES[tier]);
+    const e = pickByRarity(ENGINEERS, rarity, item => item.rarity);
+    const stars = g.engineerStars[e.id] || 0;
     const base = { ...g, gems: g.gems - cost, dailyEngineerPulls: g.dailyEngineerPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
     if (stars >= 5) set({ game: { ...base, wildcardShards: base.wildcardShards + 1 } });
-    else set({ game: addXp({ ...base, engineerIds: [...new Set([...base.engineerIds, e.id])],
-      engineerStars: { ...base.engineerStars, [e.id]: stars + 1 } }, 20) });
+    else set({ game: addXp({ ...base, engineerIds: [...new Set([...base.engineerIds, e.id])], engineerStars: { ...base.engineerStars, [e.id]: stars + 1 } }, 20) });
     return e.name;
   },
-  pullEquipment: (cost = 0, free = false) => {
-    const g = get().game; if (g.gems < cost || (free && g.dailyEquipmentPulls >= 2)) return 'No crate available';
-    const pool = EQUIPMENT.filter(e => !g.equipmentIds.includes(e.id)), item = (pool.length ? pool : EQUIPMENT)[Math.floor(Math.random() * (pool.length || EQUIPMENT.length))];
+  pullEquipment: (cost = 0, free = false, premium = false) => {
+    const g = get().game;
+    if (g.gems < cost || (free && g.dailyEquipmentPulls >= 2)) return 'No crate available';
+    const tier = premium ? 'premium' : 'basic';
+    const rarity = rollRarity(EQUIPMENT_GACHA_RATES[tier]);
+    const item = pickByRarity(EQUIPMENT, rarity, equipment => equipmentRarity(equipment.boost));
     const base = { ...g, gems: g.gems - cost, dailyEquipmentPulls: g.dailyEquipmentPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
     if (g.equipmentIds.includes(item.id)) set({ game: { ...base, gems: base.gems + 1 } });
     else set({ game: addXp({ ...base, equipmentIds: [...base.equipmentIds, item.id] }, 20) });

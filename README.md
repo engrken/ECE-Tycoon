@@ -7,7 +7,8 @@ A standalone, offline-first Android idle tycoon built with React Native, Expo SD
 - Five-tab game shell: Shop, Facilities, Floor, R&D, and Team.
 - Animated Garage Bench production floor with simulated board flow and batch dispatches.
 - Live passive income, upgrades, facility unlocks, XP/rank progression, and Tape-Out prestige loop.
-- Five industrial sectors and a multi-facility progression data model.
+- Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
+- Basic and Premium engineer/equipment gacha with visible weighted rarity rates and owned-card detail sheets.
 - Seven global R&D upgrades, recruit and equipment collections, and mocked store offers.
 - Local-only AsyncStorage save, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation.
 - Offline earnings with an eight-hour base cap and a Patent Tree extension hook.

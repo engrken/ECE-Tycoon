@@ -31,3 +31,12 @@
 - Corrected the package doctor script to invoke Expo Doctor through npx.
 - Extended .easignore to exclude Markdown documentation from EAS uploads while retaining runtime source and required artwork.
 - No cloud builds, updates, submissions, deploys, workflows, or CI runs were triggered.
+
+## 2026-12-23 — Facility map and collectible gacha milestone
+
+- Replaced the facility list with an interactive circuit-campus node map. Selecting a node previews sector, passive income, unlock cost, and Open/Locked state; unlock and GO TO FLOOR actions call the game store.
+- Added tiered rarity tables for Basic/Premium engineer and equipment pulls. The displayed odds match the actual weighted rarity roll.
+- Added Basic/Premium hire and crate selectors, 6/25-gem engineer pulls and 3/10-gem equipment pulls. Free rewarded pulls remain Basic-only and retain daily caps.
+- Added engineer detail sheets and direct role assignment; added equipment detail sheets and passive boost descriptions.
+- No new dependencies, native modules, Expo config changes, build-profile changes, or workflows.
+- No EAS cloud builds/updates/submissions/deploys and no GitHub Actions runs.
