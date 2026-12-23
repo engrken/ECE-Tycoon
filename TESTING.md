@@ -39,9 +39,11 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - [ ] **Portrait layout:** Confirm the app remains portrait and the bottom tabs do not overlap Android gesture/navigation controls.
 - [ ] **Offline operation:** Enable Airplane Mode, relaunch the game, and confirm the local game loads and remains playable.
 - [ ] **Idle production:** Leave the Floor open. Confirm credits and batch progress increase, and a completed batch dispatch updates the counters.
-- [ ] **Active station work:** Tap any production station and confirm batch progress advances by 5%; verify the 4-second global cooldown prevents rapid repeated boosts.
+- [ ] **Active station work:** Tap any production station and confirm batch progress advances by 5% (plus any Rush Diagnostics bonus); verify the 4-second global cooldown prevents rapid repeated boosts and any completed batch updates payouts and counters.
 - [ ] **Navigation:** Open Shop, Facilities, Floor, R&D, and Team. Check that each screen loads and can be scrolled/tapped.
 - [ ] **Upgrades:** Purchase an affordable Floor upgrade and confirm its cost, level, and income/production effect.
+- [ ] **Upgrade specialization:** Confirm Intake, Conveyor, Dispatch, and Diagnostic Speed increase batch progress; Facility Revenue and Revenue / Unit raise Income/Min; Batch Capacity changes the work threshold and board yield; Lot Bonus increases batch-completion credits; Instant Fix occasionally adds a bonus inspected board.
+- [ ] **R&D specialization:** Confirm Batch Yield increases batch payout, Component Sourcing and ISO QA raise income, ESD Conveyor increases production speed, Rush Diagnostics improves station work, Auto-Testing Jigs add inspected boards per batch, and R&D Automation discounts later research costs.
 - [ ] **Facilities:** Inspect locked and unlocked campus nodes. Confirm later sectors explain their prerequisites and cannot be unlocked ahead of the previous sector.
 - [ ] **Research:** Purchase an affordable R&D upgrade and inspect Patent Tree descriptions/effects.
 - [ ] **Team and equipment:** Inspect engineer profiles, assign an engineer, inspect equipment, and verify the roster/boost display.
