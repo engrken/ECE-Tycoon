@@ -137,7 +137,7 @@ The APK is a test build signed with the Android debug/test signing configuration
 
 ## Offline and monetization boundaries
 
-Core gameplay is offline-first and progress is stored locally. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v11.
+Core gameplay is offline-first and progress is stored locally. Previously verified Google Play perks are cached locally; external save imports cannot create, remove, or reset this device's trusted monetization state. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v11.
 
 There are no simulated ads, mock purchase grants, or user-editable paid entitlements. Previously verified Google Play ownership is cached locally for offline play; imported JSON/cloud payloads have paid flags stripped and ownership is rechecked with Play. Google Play checkout remains gated until products, credentials, reviewed ledger SQL, operator flags, deployment, and physical-device acceptance are complete. Rewarded ads remain unavailable pending AdMob IDs, consent, SDK setup, and server-side reward verification.
 

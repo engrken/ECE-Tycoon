@@ -662,7 +662,7 @@
 - Duplicate engineers beyond max stars produce one Wildcard Shard; duplicate equipment produces one Gem. Premium gem-funded hires/crates remain separate.
 - No real ad SDK or network ad request is made. Players without verified No Ads ownership cannot use instant claims while the rewarded-ad provider remains disabled.
 - Daily claim reset currently uses the device's local calendar and is not tamper-proof; a server-side claim ledger and refund/revocation synchronization are required before public release.
-- Added a No Ads product regression assertion and tester acceptance checklist. The 51-scenario harness has not been executed; build and physical-device QA remain pending.
+- Added a No Ads product regression assertion and tester acceptance checklist. The 52-scenario harness has not been executed; build and physical-device QA remain pending.
 
 
 ## 2026-12-23 — Preserve No Ads usage through external save restore
@@ -671,3 +671,11 @@
 - Added a deterministic merge helper that preserves only this device's previously verified Google Play entitlements and current-day monetization usage. A fresh local day resets usage counters while retaining the last shown ad timestamp across midnight.
 - Wired both JSON import and remote cloud restore to this merge helper. An external file can no longer reset the five-claim No Ads allowance or the rewarded-ad cap.
 - Added regression coverage for same-day preservation, new-day reset, and cooldown persistence. Suite remains unexecuted.
+
+
+## 2026-12-23 — Monetization state protected across JSON/cloud imports
+
+- External-save migration now clears imported paid perks, No Ads claim count, rewarded-ad impression count, last-impression timestamp, and imported daily-reset date.
+- A shared merge helper restores only this device's previous verified Google Play entitlements and same-day local monetization usage. The last rewarded impression timestamp remains across midnight.
+- Wired JSON and cloud restore to the merge helper, so restoring gameplay data cannot reset the five-claim No Ads allowance or the rewarded-ad cap.
+- Added a deterministic test for same-day retention and next-day reset. The full 52-scenario suite remains unexecuted.

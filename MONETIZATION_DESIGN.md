@@ -17,7 +17,7 @@
 - Intended replacement benefit: five instant ad-free reward claims per calendar day, shared across eligible boosts, gems, hires, crates, and doubled offline earnings.
 - Final product ID, product metadata, and localized price must be configured in Google Play Console. No price is hard-coded as authoritative in the app.
 - Ownership must be restored from Google Play and verified by the backend. The editable local save is not proof of ownership.
-- The current app intentionally does not grant this benefit. Save schema v11 clears the retired local `no-forced-ads` flag and local ad-free claim counters. Current-version JSON imports also strip all locally stored perk flags.
+- The v10-to-v11 migration clears the retired mock `no-forced-ads` flag and simulated counters. Current-version external JSON/cloud imports strip paid flags and client monetization counters; the app then merges back only this device's previously Play-verified ownership and its own current-day usage. The five-claim benefit is available only when that verified No Ads entitlement is present.
 
 ## Other planned products
 
@@ -29,7 +29,7 @@ Double Income and Master Engineers Pack are planned non-consumable products. Gem
 - The former `MockBillingAdapter` and store method that granted local No Ads, Double Income, Master Engineers, gem, and credit products have been removed. The current billing adapter rejects purchase and restore requests.
 - The Shop has no placeholder prices or TEST PURCHASE controls. Ad and purchase actions are visibly unavailable.
 - The economy no longer applies the old mock Double Income or Master Engineers purchase multipliers.
-- Save schema v11 removes the mock entitlement and rewarded-claim state from schema-v10 saves. Current-schema JSON imports cannot reintroduce `ownedPerks`.
+- Save schema v11 removes mock purchase ownership and simulated rewarded/ad-free counters from schema-v10 saves. External JSON/cloud imports cannot reintroduce `ownedPerks`, No Ads claims, rewarded impressions, or the last-impression timestamp; the import path merges back only trusted local monetization state.
 - Gem-paid recruitment and normal gameplay rewards remain separate from monetization.
 
 ## Real native integrations
@@ -89,4 +89,4 @@ Players without a verified No Ads entitlement cannot use the instant claims. Whi
 **Anti-abuse limitation:** this daily counter is currently reset against the device's local calendar date for offline play. A user who controls the device clock may manipulate the reset. Server-authoritative daily claim accounting, tied to verified entitlement state and refund/revocation processing, is required before the No Ads benefit can be treated as tamper-resistant for a public release.
 
 
-External JSON and remote cloud saves cannot carry No Ads ownership, the local five-claim counter, the rewarded-ad impression count, or its cooldown timestamp. The import/restore path merges back only this device's previously verified Google Play entitlements and its own usage for the current local day. The last rewarded impression timestamp is retained across midnight. The device clock remains a known limitation until the policy is moved to a server-side ledger.
+External JSON and remote cloud saves cannot carry No Ads ownership, the local five-claim counter, the rewarded-ad impression count, or its cooldown timestamp. The import/restore path merges back only this device's previously verified Google Play entitlements and its own usage for the current local day. External payloads cannot reset the local No Ads allowance or rewarded-ad impression cap. The last rewarded impression timestamp is retained across midnight. The device clock remains a known limitation until the policy is moved to a server-side ledger.

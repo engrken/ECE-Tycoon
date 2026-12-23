@@ -261,7 +261,8 @@ export function migrateSave(raw: unknown): GameState {
 
 /**
  * External save files and cloud payloads are editable data, not proof of Google Play
- * ownership. Strip purchase flags and rehydrate them from the Play account after import.
+ * ownership or trusted monetization usage. Strip all such values and merge only the
+ * entitlements and daily policy state already trusted on this device.
  */
 export function migrateImportedSave(raw: unknown): GameState {
   const imported = migrateSave(raw);
