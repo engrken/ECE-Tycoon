@@ -353,6 +353,75 @@ test('career XP thresholds and professional rank labels stay aligned', () => {
   assert.equal(progressionModule.rankForLevel(70), 'Distinguished Fellow II');
 });
 
+
+test('Tape-Out requires the campaign prestige threshold and scales it by prestige rank', () => {
+  assert.equal(prestigeModule.calculateTapeOut(makeGame({ prestigeCount: 0, runLifetimeCredits: 999999 }), 1234), null);
+  assert.equal(prestigeModule.calculateTapeOut(makeGame({ prestigeCount: 1, runLifetimeCredits: 2499999 }), 1234), null);
+  const first = prestigeModule.calculateTapeOut(makeGame({ prestigeCount: 0, runLifetimeCredits: 1000000 }), 1234);
+  const second = prestigeModule.calculateTapeOut(makeGame({ prestigeCount: 1, runLifetimeCredits: 2500000 }), 1234);
+  assert.equal(first.patents, 1);
+  assert.equal(second.patents, 1);
+  assert.equal(first.game.lastSavedAt, 1234);
+});
+
+test('Tape-Out awards patent credits and resets only the national factory run', () => {
+  const original = makeGame({
+    activeCountryId: 'philippines',
+    credits: 900000,
+    patentCredits: 4,
+    prestigeCount: 0,
+    runLifetimeCredits: 1000000,
+    unlockedFacilityIds: ['garage-bench', 'diagnostic-bay', 'phone-repair'],
+    activeFacilityId: 'phone-repair',
+    upgradeLevels: { intake: 3, 'lot-bonus': 2 },
+    rdLevels: { 'batch-yield': 4, 'rush-diagnostics': 2 },
+    batchProgress: 17,
+    patentNodes: ['offline-cap'],
+    campaignPlaySeconds: 456,
+    boostEndsAt: 5000,
+    speedBoostEndsAt: 6000
+  });
+  const result = prestigeModule.calculateTapeOut(original, 7777);
+  assert.equal(result.patents, 1);
+  assert.equal(result.game.credits, 550);
+  assert.equal(result.game.patentCredits, 5);
+  assert.equal(result.game.prestigeCount, 1);
+  assert.equal(result.game.runLifetimeCredits, 0);
+  assert.deepEqual(result.game.unlockedFacilityIds, ['garage-bench']);
+  assert.equal(result.game.activeFacilityId, 'garage-bench');
+  assert.deepEqual(result.game.upgradeLevels, {});
+  assert.deepEqual(result.game.rdLevels, {});
+  assert.equal(result.game.batchProgress, 0);
+  assert.deepEqual(result.game.patentNodes, ['offline-cap']);
+  assert.equal(result.game.campaignPlaySeconds, 456);
+  assert.equal(result.game.boostEndsAt, 5000);
+  assert.equal(result.game.speedBoostEndsAt, 6000);
+  assert.equal(result.game.careerLevel, original.careerLevel);
+  assert.equal(result.game.gems, original.gems);
+  assert.deepEqual(result.game.engineerIds, original.engineerIds);
+  assert.deepEqual(result.game.equipmentIds, original.equipmentIds);
+  assert.deepEqual(result.game.settings, original.settings);
+  assert.deepEqual(original.unlockedFacilityIds, ['garage-bench', 'diagnostic-bay', 'phone-repair']);
+  assert.deepEqual(original.upgradeLevels, { intake: 3, 'lot-bonus': 2 });
+});
+
+test('Faster Start applies its additional 2,000 Credits after Tape-Out', () => {
+  const result = prestigeModule.calculateTapeOut(makeGame({
+    prestigeCount: 0, runLifetimeCredits: 1000000, patentNodes: ['faster-start']
+  }), 9000);
+  assert.equal(result.patents, 1);
+  assert.equal(result.game.credits, 2550);
+});
+
+test('large national lifetime earnings award multiple Patent Credits', () => {
+  const result = prestigeModule.calculateTapeOut(makeGame({
+    prestigeCount: 0, runLifetimeCredits: 10000000
+  }), 9000);
+  assert.equal(result.patents, 2);
+  assert.equal(result.game.patentCredits, 6);
+  assert.equal(result.game.credits, 600);
+});
+
 test('future save versions fail closed instead of being overwritten', () => {
   assert.throws(() => migrationModule.migrateSave({ saveVersion: 8 }), /newer game version/);
 });
