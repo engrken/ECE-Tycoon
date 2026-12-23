@@ -51,3 +51,12 @@
 - Expanded the engineer collection to 16 entries and standardized the equipment category to RF/Comms and Sector 3 to RF & Communications Systems.
 - Aligned the Android package ID with `com.benchtofab.ecetycoon` before the first store release; an installed app will require a fresh native build to use the new application ID.
 - Bumped the content version to 1.0.2. No new dependency, workflow, cloud build, update, submission, or deployment was introduced.
+
+
+## 2026-12-23 — Sector and engineer progression UI
+
+- Added locked-sector indicators, clear prerequisite lists, per-sector facility counts, and disabled unlock actions until the previous sector is complete.
+- Added the Engineer TOTAL BOOST and 16-card collected counter, four-role roster stat lines, and an Assign Best state that becomes muted when the optimal team is already equipped.
+- Expanded the engineer collection into four columns, displaying rarity, star rank, mastery, and primary stat.
+- Added engineer profile mastery rank, shard cost, and a Wildcard Shard purchase control. Max-star duplicate reveal text now distinguishes shard conversion.
+- Renamed the visible RF equipment filter to RF/Comms to match the ECE specification.
