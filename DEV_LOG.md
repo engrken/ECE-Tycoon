@@ -524,3 +524,11 @@
 - Successful mock purchases checkpoint the granted entitlement/item. Restore Purchases now clearly reports that mock purchases have no Play receipt to restore.
 - Documented production blockers: purchase restoration after reinstall, Play token verification, idempotent acknowledgement/consumption, pending/refunded/revoked purchase handling, editable-save entitlement spoofing, trusted daily reset, consent/age/privacy review, and Play Console localized pricing.
 - Added a new product-catalog validation regression case. The systems suite now contains 34 scenarios; it has not been executed in this environment. No live SDK, Actions workflow, build, deployment, or paid integration was introduced.
+
+
+## 2026-12-23 — Prevent duplicate rewarded actions and mock purchase grants
+
+- Audited the rewarded-action and mock-purchase handlers for rapid repeated input. React state alone was not a synchronous mutex, so two taps before a rerender could start parallel ad or purchase flows.
+- Added a component-local synchronous action lock covering rewarded-ad / No Ads reward paths and mock purchase confirmation. The lock is acquired before asynchronous work and released on every completion path, preventing duplicate in-flight grants from rapid taps.
+- Added a manual tester regression check for rapid repeated reward taps and purchase confirmation. Existing per-day reward limits and purchase allow-list behavior are unchanged.
+- This was a source-only UI concurrency fix. The local systems suite was not run, and TypeScript, Expo Doctor, APK build, and physical-device QA remain pending. No Actions workflow, EAS operation, deployment, Neon mutation, paid service, or PR merge was initiated.

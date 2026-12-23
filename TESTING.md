@@ -149,5 +149,6 @@ The ₱149.00 amount is a proposed production price only. Do not configure live 
 - [ ] A successful rewarded action persists both the claim counter and reward in the same final checkpoint.
 - [ ] A No Ads doubled-offline claim closes the Welcome Back modal and does not leave a stale zero-value claim panel.
 - [ ] A failed rewarded-ad adapter call shows a recoverable message and grants no reward.
+- [ ] Rapid repeated taps on rewarded actions or purchase confirmation start only one in-flight action; one eligible reward/consumable grant is applied per accepted action.
 - [ ] Settings → Restore Purchases clearly reports that mock tester purchases have no Play receipt and cannot be restored after local data loss.
 - [ ] Do not treat the local `no-forced-ads` flag or imported JSON as a verified paid entitlement in a production release.

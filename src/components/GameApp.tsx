@@ -90,7 +90,7 @@ export function GameApp(){
   const [teamMode,setTeamMode]=useState('ENGINEERS'),[category,setCategory]=useState('Bench');
   const [hireTier,setHireTier]=useState<GachaTier>('basic'),[crateTier,setCrateTier]=useState<GachaTier>('basic');
   const [reveal,setReveal]=useState(''),[notice,setNotice]=useState(''),[adSeconds,setAdSeconds]=useState(5);
-  const [busy,setBusy]=useState(false),cancelled=useRef(false);
+  const [busy,setBusy]=useState(false),cancelled=useRef(false),busyLock=useRef(false);
   const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
   const noAdsEntitled=hasAdFreeEntitlement(game.ownedPerks);
@@ -138,7 +138,7 @@ export function GameApp(){
     return true;
   };
   const reward=async(kind:'income'|'speed'|'gem'|'engineer'|'equipment'|'offline')=>{
-    if(busy)return;
+    if(busyLock.current)return;
     const current=useGameStore.getState().game;
     const adFree=hasAdFreeEntitlement(current.ownedPerks);
     if(kind==='gem'&&current.dailyGemClaims>=3){notify('Daily gem claim limit reached');return;}
@@ -146,6 +146,7 @@ export function GameApp(){
     if(kind==='equipment'&&current.dailyEquipmentPulls>=2){notify('Daily free crate limit reached');return;}
     if(kind==='offline'&&offline<=0)return;
     if(adFree&&current.dailyAdFreeClaims>=AD_FREE_DAILY_REWARD_LIMIT){notify('Daily ad-free reward claims used · resets at midnight');return;}
+    busyLock.current=true;
     setBusy(true);
     if(adFree){
       try{
@@ -157,7 +158,7 @@ export function GameApp(){
         await s.checkpoint();
       }catch{
         notify('Reward granted, but saving failed. Keep the app open and retry a save.');
-      }finally{setBusy(false);}
+      }finally{busyLock.current=false;setBusy(false);}
       return;
     }
     cancelled.current=false;setAdSeconds(5);setModal('ad');
@@ -180,11 +181,13 @@ export function GameApp(){
           }
         }else notify('This reward is not available right now');
       }
-    }finally{clearInterval(timer);setBusy(false);if(!cancelled.current)setModal(current=>current==='ad'?null:current);}
+    }finally{clearInterval(timer);busyLock.current=false;setBusy(false);if(!cancelled.current)setModal(current=>current==='ad'?null:current);}
   };
   const purchase=(id:string,title:string)=>Alert.alert('Test Purchase',`Mock billing only. ${title}${SHOP_OFFERS.find(o=>o.id===id)?` (${SHOP_OFFERS.find(o=>o.id===id)?.price}, one-time)`:''} will be granted locally. This TEST build will not open Google Play Billing or charge money.`,[
     {text:'Cancel',style:'cancel'},
     {text:'Confirm test purchase',onPress:()=>{
+      if(busyLock.current)return;
+      busyLock.current=true;
       setBusy(true);
       void billing.purchaseProduct(id).then(async result=>{
         if(result.success&&result.productId===id){
@@ -193,7 +196,7 @@ export function GameApp(){
           await store.checkpoint();
           notify(`${title} added · test mode only`);
         }else notify('Mock product is invalid or unavailable');
-      }).catch(()=>notify('Mock purchase or local save failed')).finally(()=>setBusy(false));
+      }).catch(()=>notify('Mock purchase or local save failed')).finally(()=>{busyLock.current=false;setBusy(false);});
     }}
   ]);
 
