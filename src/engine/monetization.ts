@@ -24,3 +24,9 @@ export function isKnownMockProductId(productId: string): boolean {
   const creditsMatch = /^coins-([1-9][0-9]*)$/.exec(productId);
   return !!creditsMatch && Number.isSafeInteger(Number(creditsMatch[1]));
 }
+
+export function canGrantMockProduct(productId: string, ownedPerks: readonly string[]): boolean {
+  if (!isKnownMockProductId(productId)) return false;
+  const isPermanent = (MOCK_PERMANENT_PRODUCT_IDS as readonly string[]).includes(productId);
+  return !isPermanent || !ownedPerks.includes(productId);
+}

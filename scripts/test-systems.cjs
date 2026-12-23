@@ -490,6 +490,10 @@ test('No Ads is a one-time lifetime offer with five daily replacement rewards', 
   assert.match(offer.detail, /5 instant ad-free reward claims per day/);
   assert.equal(monetizationModule.hasAdFreeEntitlement(['no-forced-ads']), true);
   assert.equal(monetizationModule.hasAdFreeEntitlement(['double-income']), false);
+  assert.equal(monetizationModule.canGrantMockProduct('no-forced-ads', []), true);
+  assert.equal(monetizationModule.canGrantMockProduct('no-forced-ads', ['no-forced-ads']), false);
+  assert.equal(monetizationModule.canGrantMockProduct('coins-500', []), true);
+  assert.equal(monetizationModule.canGrantMockProduct('not-a-product', []), false);
 });
 test('No Ads replacement rewards have a five-claim daily cap', () => {
   assert.equal(monetizationModule.canClaimAdFreeReward(0), true);

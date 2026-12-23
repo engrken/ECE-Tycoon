@@ -131,8 +131,8 @@ export function GameApp(){
     const s=useGameStore.getState();
     if(kind==='income'||kind==='speed'){s.applyBoost(kind);notify(`${kind==='income'?'Income':'Speed'} x2 active for 2 minutes`);}
     else if(kind==='gem'){if(!s.claimDailyGems())return false;gameAudio.play('coin_pop');notify('+5 Silicon Cores');}
-    else if(kind==='engineer'){revealPull(s.pullEngineer(0,true),'engineer');}
-    else if(kind==='equipment'){revealPull(s.pullEquipment(0,true),'equipment');}
+    else if(kind==='engineer'){const pulled=s.pullEngineer(0,true);if(pulled==='No pull available')return false;revealPull(pulled,'engineer');}
+    else if(kind==='equipment'){const pulled=s.pullEquipment(0,true);if(pulled==='No crate available')return false;revealPull(pulled,'equipment');}
     else {if(offline<=0)return false;s.setOfflineClaimed(2);gameAudio.play('coin_pop');notify('Offline earnings doubled');}
     void successHaptic(s.game.settings.haptics);
     return true;

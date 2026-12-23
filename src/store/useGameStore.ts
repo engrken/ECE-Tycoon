@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { MOCK_PERMANENT_PRODUCT_IDS, NO_ADS_PRODUCT_ID, canClaimAdFreeReward, isKnownMockProductId } from '../engine/monetization';
+import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward, canGrantMockProduct } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -285,10 +285,9 @@ export const useGameStore = create<Store>((set, get) => ({
     return item.name;
   },
   buyMockProduct: (id) => {
-    if (!isKnownMockProductId(id)) return false;
     const game = get().game;
-    const permanent = (MOCK_PERMANENT_PRODUCT_IDS as readonly string[]).includes(id);
-    if (permanent && game.ownedPerks.includes(id)) return false;
+    if (!canGrantMockProduct(id, game.ownedPerks)) return false;
+    const permanent = ['no-forced-ads','double-income','master-engineers'].includes(id);
     let g = { ...game, ownedPerks: permanent ? [...new Set([...game.ownedPerks, id])] : game.ownedPerks };
     if (id === 'master-engineers') {
       const packIds = ['mika','aya','bea','sam'];

@@ -144,7 +144,7 @@ The ₱149.00 amount is a proposed production price only. Do not configure live 
 
 ## Additional monetization gap checks
 
-- [ ] Invalid product IDs are rejected by both the mock billing adapter and store action; valid permanent offers cannot be granted twice.
+- [ ] Invalid product IDs are rejected by both the mock billing adapter and store action; valid permanent offers cannot be granted twice. A pull that reaches a daily limit before it is granted must not consume an ad-free claim.
 - [ ] A successful test purchase is persisted by a checkpoint after the item/entitlement is granted.
 - [ ] A successful rewarded action persists both the claim counter and reward in the same final checkpoint.
 - [ ] A No Ads doubled-offline claim closes the Welcome Back modal and does not leave a stale zero-value claim panel.

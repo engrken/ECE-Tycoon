@@ -520,7 +520,7 @@
 - Fixed the No Ads reward save sequence: the daily claim counter is no longer persisted before reward delivery. The UI applies the reward and then checkpoints the combined updated state, so a restart cannot keep a consumed claim while reverting the reward as a separate completed save.
 - Rewarded-ad completions now checkpoint their resulting reward; adapter failures display a recoverable message and do not grant a reward.
 - Fixed the No Ads doubled-offline reward path so the Welcome Back panel closes after the doubled reward is claimed.
-- Added an allow-list for known mock permanent and consumable product IDs. Both the mock billing adapter and the store grant action reject unknown IDs; permanent offers cannot be granted twice.
+- Added an allow-list for known mock permanent and consumable product IDs. Both the mock billing adapter and the store grant action reject unknown IDs; permanent offers cannot be granted twice. Pull actions now report an unavailable result instead of treating an empty pull as a successful reward.
 - Successful mock purchases checkpoint the granted entitlement/item. Restore Purchases now clearly reports that mock purchases have no Play receipt to restore.
 - Documented production blockers: purchase restoration after reinstall, Play token verification, idempotent acknowledgement/consumption, pending/refunded/revoked purchase handling, editable-save entitlement spoofing, trusted daily reset, consent/age/privacy review, and Play Console localized pricing.
 - Added a new product-catalog validation regression case. The systems suite now contains 34 scenarios; it has not been executed in this environment. No live SDK, Actions workflow, build, deployment, or paid integration was introduced.
