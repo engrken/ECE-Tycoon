@@ -270,3 +270,9 @@
 - Fixed the app TypeScript check failure in `src/lib/adapters/cloud.ts`: the guest-session SecureStore cleanup error message contained an apostrophe inside a single-quoted string, causing TypeScript parser errors. Changed only the string delimiters to double quotes; message text and error behavior are unchanged.
 - The next validation is the single CircleCI run triggered by this development-branch push. Dependency-backed typecheck, Expo Doctor, Android JavaScript export, and backend typecheck results remain pending.
 - No EAS build, GitHub Actions run, Vercel deployment, PR merge, or production release was initiated.
+
+## 2026-12-23 — Separate app and backend TypeScript scopes
+
+- Corrected the root Expo TypeScript project scope: its recursive `**/*.ts` include was pulling in `backend/api/cloud.ts` before backend dependencies were installed, causing the app typecheck to fail on `@vercel/functions` and `pg`.
+- Added `backend` to the root `tsconfig.json` exclude list. The backend remains independently compiled by `backend/tsconfig.json` after CircleCI installs its own dependencies under `backend/`.
+- No dependencies, lockfiles, runtime code, or CI job count were changed. The next development-branch push is the consolidated validation attempt; no EAS build, GitHub Actions run, Vercel deployment, PR merge, or production release was initiated.
