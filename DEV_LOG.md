@@ -679,3 +679,12 @@
 - A shared merge helper restores only this device's previous verified Google Play entitlements and same-day local monetization usage. The last rewarded impression timestamp remains across midnight.
 - Wired JSON and cloud restore to the merge helper, so restoring gameplay data cannot reset the five-claim No Ads allowance or the rewarded-ad cap.
 - Added a deterministic test for same-day retention and next-day reset. The full 52-scenario suite remains unexecuted.
+
+
+## 2026-12-23 — Add first-run ECE Tycoon quick start
+
+- Added a five-step in-game guide covering the Philippines-first campaign, automatic Floor production and station actions, facility/sector expansion, engineer roles and equipment, R&D, Tape-Out, daily rewards, and local-save backup.
+- Fresh installs are offered the guide after What's New. Players can move backward/forward, skip, finish, and reopen it at any time from Settings → How to Play.
+- Added save schema v12 with a persisted tutorial-completion flag. Existing schema-v11 and legacy non-empty saves migrate as tutorial-complete so an update does not force onboarding; a genuinely fresh save starts tutorial-available. Reset Progress starts a fresh guided game.
+- Added four dependency-free regression scenarios for fresh-save availability, v11 migration, completion persistence, and legacy-save handling. The systems harness now contains 56 authored scenarios; it has not been executed.
+- No artwork or gameplay balance was changed. No package dependency, GitHub Actions run, Android build, EAS operation, deployment, Neon mutation, paid service, PR merge, purchase, or store submission was performed.
