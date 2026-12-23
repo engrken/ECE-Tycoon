@@ -465,7 +465,7 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
 });
 
 test('future save versions fail closed instead of being overwritten', () => {
-  assert.throws(() => migrationModule.migrateSave({ saveVersion: 8 }), /newer game version/);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 9 }), /newer game version/);
 });
 test('schema v8 to v9 migration adds the ad-free daily claim counter without losing ownership', () => {
   const migrated = migrationModule.migrateSave({
