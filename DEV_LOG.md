@@ -369,3 +369,11 @@
 - Confirmed through read-only PostgreSQL ACL catalog inspection that the current `ece_tycoon_api` role has no independent column ACL entries; effective column access currently comes from table-level `arwd` grants.
 - Reduced the proposed save-table SELECT grant to the six columns read by the API, excluding the unused `created_at` column. The SQL script still grants DELETE on the dependent tables solely for account FK cascades.
 - No database permissions, rows, or schema were changed.
+
+
+## 2026-12-23 — Confirm Vercel API domain and Production secret readiness
+
+- A non-decrypting Vercel metadata inspection confirmed `GAME_API_DATABASE_URL` and `GAME_API_RATE_LIMIT_PEPPER` both exist as Production secrets. Secret values were not decrypted or read.
+- Confirmed `api.ece-tycoon.sagaportal.online` is already attached to the `ece-tycoon` Vercel project and reports verified.
+- Corrected the security review: the API domain is not a pending setup item. The remaining known deployment blocker is the existing Vercel Root Directory setting (`backend`) against the current `main` baseline, which does not yet contain `backend/`.
+- No Vercel environment variables, project settings, domains, deployments, or Neon data/privileges were changed.

@@ -41,7 +41,7 @@ No Neon grants, rows, schemas, or branches were modified during this review.
 - The Vercel project is configured for Node.js `26.x` and the Singapore function region (`sin1`), consistent with the backend package engine and the Neon project region.
 - The latest Vercel Production deployment inspected was built from `main` at the baseline commit `a499003`, and failed during container initialization with `NOW_SANDBOX_WORKER_ROOTDIR_NOT_EXIST`: the configured Root Directory `backend` is not present in that main-branch commit.
 - This is a source-branch alignment issue, not evidence that `backend/api/cloud.ts` failed compilation. The `backend/` folder is present on PR #1's development branch, but no deployment has been created from that branch.
-- The Vercel project currently lists only its default `ece-tycoon` domains; the planned `api.ece-tycoon.sagaportal.online` domain is not yet assigned. Domain assignment and a Production deployment remain separate approval-gated release steps.
+- The custom domain `api.ece-tycoon.sagaportal.online` is already attached to the Vercel project and reports `verified: true`. A Production deployment remains a separate approval-gated release step.
 - No Vercel settings, domains, deployment state, or environment variables were changed during this review.
 
 
@@ -61,3 +61,10 @@ The script assumes the existing `game_cloud` schema `USAGE` grant remains in pla
 ### ACL catalog check
 
 A follow-up read-only query of `pg_attribute.attacl` confirmed that the current API role has no independent per-column ACL entries; the current effective column access comes from its table-level `arwd` grants. The proposed `REVOKE ALL PRIVILEGES ON TABLE` therefore removes the observed grants before the new column-scoped grants are added. The revised script grants SELECT on only the six save columns actually read by the API; `game_saves.created_at` is not needed by the handlers.
+
+
+## Vercel environment and domain readiness (metadata only)
+
+A non-decrypting Vercel metadata check confirmed both server-only Production variables are configured: `GAME_API_DATABASE_URL` and `GAME_API_RATE_LIMIT_PEPPER`. Their values were not decrypted or read. The custom API domain `api.ece-tycoon.sagaportal.online` is attached to the project and verified.
+
+The project still has a separate Root Directory blocker on `main`: the latest Production deployment was built from `a499003`, where the configured `backend/` root directory does not exist. PR #1 introduces that directory. No project settings, variables, domains, or deployments were changed during this check.
