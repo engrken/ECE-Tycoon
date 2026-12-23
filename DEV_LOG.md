@@ -6,8 +6,9 @@
 - Added an explicit `TEST` release channel and disabled Guest Cloud Save in the tester build. The Settings screen no longer reads or creates cloud sessions when the feature flag is off; it explains local-only save behavior and directs testers to export JSON before reinstall/reset.
 - Kept ad and billing adapters in mock mode, with an in-app disclosure that no real ads or payments are active.
 - Linked the Support / Feedback control to a structured GitHub tester-feedback issue form and added a manual QA checklist.
-- The EAS `preview` profile remains an internal-distribution APK profile. No EAS build, GitHub Actions workflow, deployment, Play Store submission, or Neon change has been run as part of source preparation.
-- APK generation, signing-key continuity, and physical Android device QA remain outstanding release steps.
+- Replaced the first-test APK path with a manual-only GitHub Actions Gradle build on the public repository's standard Ubuntu runner. The workflow validates the app, generates Android native code, builds and verifies a release-variant APK, and keeps the artifact for 3 days. It does not use EAS, deploy, submit to Google Play, or touch Neon.
+- The APK uses the Expo-generated debug/test signing configuration and is not suitable for Play Store publication. The public repository means the artifact is available to repository readers, not restricted to invited testers.
+- APK generation and physical Android device QA remain outstanding release steps. The test signing certificate must be kept consistent across tester builds; a production signing key remains a separate future requirement.
 
 
 ## 2026-12-23 — Initial playable source foundation

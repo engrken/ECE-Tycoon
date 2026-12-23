@@ -7,23 +7,21 @@
 
 ## Build and installation status
 
-The source is prepared for an EAS internal-distribution APK using the existing `preview` profile in `eas.json`:
+The first APK is produced by the manual-only GitHub Actions workflow **Build ECE Tycoon Test APK**. It runs the app typecheck and Expo Doctor, generates the Android native project, compiles the release APK with Gradle on the standard `ubuntu-24.04` runner, verifies the APK, and uploads the artifact for 3 days. The repository is public, so standard GitHub-hosted runners are free and unlimited. No EAS cloud build, paid runner, or Play Store submission is involved. <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
 
-```bash
-npm run build:apk
-```
+**One-time workflow activation:** PR [#3](https://github.com/engrken/ECE-Tycoon/pull/3) adds this manual-only workflow to the default branch. Once PR #3 is merged, open GitHub **Actions → Build ECE Tycoon Test APK**, choose branch `cloud-save-foundation`, tick `confirm_tester_build`, and click **Run workflow**. This is the one deliberate build trigger; pushes and pull requests do not run it.
 
-This command starts an Expo EAS cloud build. The app config has the owner and slug but does not yet include `extra.eas.projectId`. Before the first build, run `npm run eas:link` in the project environment and verify that it links to the existing `rupert2133s-team/ece-tycoon` project. Cancel if the CLI proposes creating a new project. Confirm that the available Free-plan Android build allowance is sufficient before running the build. Do not switch to paid workers or paid add-ons.
+**The APK is not yet available.** After the workflow succeeds, download the `bench-to-fab-v1.0.8-test-apk` artifact, extract the APK, and share the APK file with the internal testers. GitHub workflow artifacts require repository read access. Because this repository is public, they are not a private/invite-only distribution mechanism. <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts>
 
-**The APK is not yet available.** The repository currently contains source and assets only. After an approved build completes, share the EAS internal build/install link with testers. The APK can be installed directly on compatible Android devices; it is not installed through Google Play.
+The APK uses the Expo-generated Android debug/test signing configuration. It is suitable for internal device testing, not Google Play. A future production release needs a private production signing key; if the signing certificate changes, testers must uninstall the test build before installing that production release.
 
 On the Android device:
 1. Open the EAS install link and download the APK.
 2. Approve the Android “install unknown apps” prompt for the browser or file manager when asked.
 3. Install and launch **Bench to Fab: ECE Tycoon**.
-4. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON.
+4. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON. This protects local progress because the first tester build does not have cloud recovery.
 
-Use the same Android signing keystore for subsequent tester builds. If an update is signed with a different key, Android may refuse an in-place update; uninstalling can erase locally stored progress.
+Use the same generated debug/test keystore for subsequent v1.0.x tester builds. Production signing will use a different private key and is a separate release milestone. If an update is signed with a different key, Android may refuse an in-place update; uninstalling can erase locally stored progress.
 
 ## Tester scope and important limitations
 

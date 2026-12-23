@@ -25,16 +25,16 @@ This document distinguishes completed repository work from the proposed remainin
 - The playable offline game and optional cloud-save source are on the development branch. Cloud Save is disabled in the v1.0.8 tester build until database privileges and per-guest isolation are hardened.
 - Draft PR #1 is open against `main`; it is not merged.
 - The cloud API has not been deployed from this branch. No EAS build, production deployment, or store submission has been performed.
-- The Android package is `com.benchtofab.ecetycoon`; source version is `1.0.8`, Android `versionCode` is `4`. The EAS `preview` profile is configured for an internal APK. `app.json` has the existing owner/slug but no `extra.eas.projectId`; verify the existing Expo project link before the first build.
+- The Android package is `com.benchtofab.ecetycoon`; source version is `1.0.8`, Android `versionCode` is `4`. The manual-only GitHub Actions workflow compiles an installable APK directly with Gradle on a standard public Ubuntu runner; no EAS project link is required. The resulting artifact is short-lived and accessible to repository readers.
 - The source-validation workflow checks app/backend TypeScript, Expo Doctor, and the Android JavaScript bundle. It is manual-only; GitHub requires the workflow file to exist on the default branch before it can be dispatched from the Actions UI. PR #3 is still open and has not been merged, so the validation workflow is not yet dispatchable from the default branch. No validation run has been performed on the v1.0.8 source.
 
 ## Proposed remaining timeline
 
 | Cycle | Work and exit criteria |
 |---|---|
-| 1. Source validation · pending | Make the manual validation workflow available on the default branch through PR #3, then run one explicitly approved standard-runner validation pass against `cloud-save-foundation`. Confirm app/backend typechecks, Expo Doctor, and Android JS export. |
-| 2. Expo project linking · pending | Link the source to the already-existing `rupert2133s-team/ece-tycoon` EAS project; verify it does not create a duplicate project and confirm the Free-plan Android build allowance. |
-| 3. Initial Android test APK · pending | Use the existing `preview` internal-distribution profile and standard/free build worker. Do not use paid add-ons, paid workers, production AAB, or Play Store submission. Record the exact artifact URL and commit. |
+| 1. Source validation · pending | Merge workflow-only PR #3 so the manual Android APK workflow becomes available on the default branch, then run it once with the approval checkbox and `cloud-save-foundation` selected. The run validates the app, builds the installable APK, and uploads the 3-day artifact. |
+| 2. Expo project linking · pending | No EAS linking is required for the GitHub Actions Gradle build. Preserve the generated test signing certificate for tester updates. |
+| 3. Initial Android test APK · pending | Use the manual-only workflow on a standard public Ubuntu runner, compile a release-variant APK with the debug/test key, and download the artifact. Do not use EAS, paid add-ons, paid workers, production AAB, or Play Store submission. Record the exact artifact URL and commit. |
 | 4. Physical-device QA · pending | Install the APK on a physical Android device; check launch, portrait layout, offline production, progression, local save/restart, JSON import/export, audio/haptics, and tester feedback. Fix blocker defects before wider sharing. |
 | 5. Follow-on cloud-save milestone · deferred | Test the un-applied SQL functions and design database-enforced per-guest isolation before re-enabling cloud saves or deploying the API. |
 

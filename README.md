@@ -100,20 +100,25 @@ npm run typecheck
 npx expo start
 ```
 
-To create and run a local Android development build with the Android SDK:
+To compile an installable local release APK with the Android SDK:
 
 ```bash
-npx expo prebuild --platform android
-npx expo run:android
+npm run build:apk
 ```
 
-The local Android commands require Android Studio/SDK and a connected device or configured emulator. `npx expo start` starts the JavaScript development server; it does not itself produce a standalone APK.
+The same APK build is available through the manual-only GitHub Actions workflow for the first tester release. `npm run android` is for local debug development and requires a running Metro development server.
+
+The local Android build requires Android Studio/SDK and a JDK compatible with the generated Gradle project. The GitHub Actions APK workflow uses a standard Ubuntu runner, so no workstation is required.
 
 ### Android build and release status
 
-The `preview` profile in `eas.json` is configured for **internal Android APK distribution**. It is the intended profile for the first tester release; it does not publish to Google Play. Build command: `npm run build:apk`. This uses Expo EAS Build and consumes one Android build from the account's available plan quota. Check the account's remaining free build allowance before starting it. Expo authentication is required. The app config identifies the existing owner and slug, but does not yet contain an `extra.eas.projectId`; before building, use `npm run eas:link` and verify that it links to the existing `rupert2133s-team/ece-tycoon` project. Cancel if the CLI proposes creating a second project. Keep the Android signing keystore so future tester updates can install over the same app.
+The first tester APK is built through the manual-only GitHub Actions workflow **Build ECE Tycoon Test APK**. The workflow validates TypeScript and Expo Doctor, generates the Android project with Expo Prebuild, compiles a release-variant APK with Gradle, verifies its package/version/signature, and uploads a short-lived artifact. It uses the standard `ubuntu-24.04` runner. GitHub states that standard hosted runners are free and unlimited for public repositories; this repository is public. <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
 
-**Release status:** Source is prepared as version `1.0.8`, Android version code `4`, package `com.benchtofab.ecetycoon`. The APK has **not** yet been generated or device-tested. Do not treat this branch as a Play Store release.
+After workflow PR [#3](https://github.com/engrken/ECE-Tycoon/pull/3) is merged, open Actions, select **Build ECE Tycoon Test APK**, choose `cloud-save-foundation`, check the required approval box, and run it once. The APK artifact is retained for 3 days. Download it and share the APK file directly with the internal testers. Since this repository is public, workflow artifacts are available to repository readers; this is not an invite-only download portal. <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts>
+
+The APK is a test build signed with the Android debug/test signing configuration produced by Expo Prebuild. It is installable on Android devices but is **not a Play Store release** and must not be signed or submitted as a production app. A future production release needs its own private signing key. If the signing key changes, Android requires uninstalling the previous test app before installing the new one, so testers should export their JSON save before doing so.
+
+**Release status:** Source is prepared as version `1.0.8`, Android version code `4`, package `com.benchtofab.ecetycoon`. The APK has **not** yet been generated or device-tested.
 
 ## Offline and monetization boundaries
 
