@@ -35,7 +35,7 @@ function campaignProgress(overrides = {}) {
   };
 }
 
-let campaignModule, migrationModule, prestigeModule, economyModule, gachaModule, masteryModule, rewardsModule, progressionModule, countries;
+let campaignModule, migrationModule, prestigeModule, economyModule, gachaModule, masteryModule, rewardsModule, progressionModule, engineers, equipment, countries;
 function loadModules() {
   execFileSync(process.execPath, [
     compiler, '--target', 'ES2022', '--module', 'Node16', '--moduleResolution', 'Node16',
@@ -48,6 +48,8 @@ function loadModules() {
     path.join(root, 'src/engine/mastery.ts'),
     path.join(root, 'src/engine/rewards.ts'),
     path.join(root, 'src/engine/progression.ts'),
+    path.join(root, 'src/data/engineers.ts'),
+    path.join(root, 'src/data/equipment.ts'),
     path.join(root, 'src/lib/validation/migrations.ts')
   ], { cwd: root, stdio: 'inherit' });
   campaignModule = require(path.join(temp, 'engine/campaigns.js'));
@@ -58,6 +60,8 @@ function loadModules() {
   masteryModule = require(path.join(temp, 'engine/mastery.js'));
   rewardsModule = require(path.join(temp, 'engine/rewards.js'));
   progressionModule = require(path.join(temp, 'engine/progression.js'));
+  engineers = require(path.join(temp, 'data/engineers.js')).ENGINEERS;
+  equipment = require(path.join(temp, 'data/equipment.js')).EQUIPMENT;
   countries = require(path.join(temp, 'data/countries.js'));
 }
 function withSouthKoreaPlayable(run) {
@@ -330,6 +334,40 @@ test('engineer mastery cost and power scale monotonically', () => {
   assert.equal(masteryModule.engineerMasteryCost(5), 13);
   assert.ok(masteryModule.engineerPower(engineer, 5, 0) > masteryModule.engineerPower(engineer, 1, 0));
   assert.ok(masteryModule.engineerPower(engineer, 1, 10) > masteryModule.engineerPower(engineer, 1, 0));
+});
+
+
+test('every advertised gacha rarity has a real engineer and equipment pool', () => {
+  const rarities = ['Common', 'Rare', 'Epic', 'Legendary'];
+  const engineerCounts = Object.fromEntries(rarities.map(rarity => [
+    rarity, engineers.filter(item => item.rarity === rarity).length
+  ]));
+  const equipmentCounts = Object.fromEntries(rarities.map(rarity => [
+    rarity, equipment.filter(item => gachaModule.equipmentRarity(item.boost) === rarity).length
+  ]));
+  assert.deepEqual(engineerCounts, { Common: 3, Rare: 6, Epic: 4, Legendary: 3 });
+  assert.deepEqual(equipmentCounts, { Common: 7, Rare: 9, Epic: 6, Legendary: 2 });
+  for (const rarity of rarities) {
+    assert.equal(gachaModule.pickByRarity(engineers, rarity, item => item.rarity, () => 0).rarity, rarity);
+    assert.equal(gachaModule.equipmentRarity(
+      gachaModule.pickByRarity(equipment, rarity, item => gachaModule.equipmentRarity(item.boost), () => 0).boost
+    ), rarity);
+  }
+});
+
+test('gacha selection rejects missing rarity pools and invalid random sources', () => {
+  assert.throws(
+    () => gachaModule.pickByRarity([{ rarity: 'Common' }], 'Legendary', item => item.rarity),
+    /No items are configured/
+  );
+  assert.throws(
+    () => gachaModule.pickByRarity([{ rarity: 'Common' }], 'Common', item => item.rarity, () => 1),
+    /finite value in \\[0, 1\\)/
+  );
+  assert.throws(
+    () => gachaModule.pickByRarity([{ rarity: 'Common' }], 'Common', item => item.rarity, () => Number.NaN),
+    /finite value in \\[0, 1\\)/
+  );
 });
 
 test('daily login reward milestones and invalid inputs remain finite', () => {
