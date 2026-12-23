@@ -234,3 +234,9 @@
 - The load effect ignores late results after the Settings sheet unmounts.
 - Source-level review completed. Full dependency-backed TypeScript/Expo validation and Android device QA remain outstanding; no EAS build, Vercel deployment, or production release was run.
 
+## 2026-12-23 — Serialized local-save persistence
+
+- Routed AsyncStorage primary-save writes and explicit clears through one promise queue. Concurrent 15-second checkpoints can no longer interleave their read/backup/write sequence, and a pending checkpoint cannot recreate old progress after a reset has completed.
+- Cloud restore now updates the in-memory store before queuing the disk write. A checkpoint started after restore therefore observes the restored state instead of persisting the pre-restore state. If the restore write fails, the prior in-memory save is reinstated and a best-effort rollback write is queued.
+- Source-level review completed. Dependency-backed typecheck, Expo Doctor, Vercel runtime validation, and Android device QA remain outstanding. No deployment, EAS build, or Actions workflow was run.
+
