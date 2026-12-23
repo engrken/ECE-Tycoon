@@ -13,6 +13,7 @@ import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
 import { DAILY_TASKS } from '../data/tasks';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity } from '../engine/gacha';
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
+import { dailyLoginReward } from '../engine/rewards';
 
 type Store = {
   game: GameState; hydrated: boolean; offlineCredits: number; loadError: string | null;
@@ -198,8 +199,9 @@ export const useGameStore = create<Store>((set, get) => ({
     const yesterday = new Date(todayStart.getTime() - 24 * 60 * 60 * 1000).toDateString();
     const previousDay = game.lastDailyClaimAt ? new Date(game.lastDailyClaimAt).toDateString() : '';
     const streak = previousDay === yesterday ? game.dailyRewardStreak + 1 : 1;
-    const reward = streak === 7 ? 5 : streak === 15 ? 10 : streak === 30 ? 30 : [1, 1, 2, 2, 3, 3][(streak - 1) % 6];
-    return { game: { ...game, gems: game.gems + reward, dailyRewardStreak: streak, dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
+    const reward = dailyLoginReward(incomePerMinute(game, now), streak);
+    return { game: { ...game, credits: game.credits + reward.credits, gems: game.gems + reward.gems,
+      dailyRewardStreak: streak, dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
   }),
   updateSettings: (patch) => set(({ game }) => ({ game: { ...game, settings: { ...game.settings, ...patch } } })),
   setOfflineClaimed: () => set(({ game, offlineCredits }) => ({ game: {

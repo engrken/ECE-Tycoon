@@ -104,3 +104,10 @@
 - Added the 24-tool total counter, per-category owned/total counts, and a four-column equipment grid with stat labels and detail sheets.
 - Added the bottom Android safe-area inset so the dock sits above gesture and three-button navigation regions.
 - Expanded What's New v1.0.3 to describe the new progression, mastery, audio, and daily-task features.
+
+
+## 2026-12-23 — Income-scaled daily login rewards
+
+- Changed daily login days 1–6 to small credit shipments scaled to current Income/Min, with a larger 30-minute-income Day 7 crate reward.
+- Kept the 7/15/30-day Silicon Core milestones separate and aligned the preview values with the shared `dailyLoginReward()` calculation used by the store.
+- The Day 7 card now highlights both the scaled credit shipment and +5 Silicon Cores.
