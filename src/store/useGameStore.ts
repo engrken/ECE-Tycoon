@@ -18,7 +18,7 @@ import { dailyLoginReward } from '../engine/rewards';
 
 type Store = {
   game: GameState; hydrated: boolean; offlineCredits: number; offlineElapsedMs: number; loadError: string | null;
-  init: () => Promise<void>; tick: (seconds: number) => void; checkpoint: () => Promise<void>;
+  init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => boolean; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
   claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
@@ -108,6 +108,24 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     return { game: next };
   }); },
+  processStation: () => {
+    if (get().loadError) return false;
+    const g = get().game;
+    const capacity = batchCapacity(g);
+    let next: GameState = { ...g, batchProgress: g.batchProgress + capacity * 0.05 };
+    if (next.batchProgress >= capacity) {
+      const batches = Math.floor(next.batchProgress / capacity);
+      const boardCount = boardsPerBatch(next);
+      next = { ...next, batchProgress: next.batchProgress % capacity,
+        totalDispatches: next.totalDispatches + batches,
+        boardsInspected: next.boardsInspected + batches * boardCount,
+        dailyDispatches: next.dailyDispatches + batches,
+        dailyBoardsInspected: next.dailyBoardsInspected + batches * boardCount };
+      next = addXp(next, batches * 18);
+    }
+    set({ game: addXp(next, 2) });
+    return true;
+  },
   checkpoint: async () => { if (get().loadError) return; const g = { ...get().game, lastSavedAt: Date.now() }; set({ game: g }); await persistSave(g); },
   resumeFromBackground: () => {
     if (get().loadError) return;
