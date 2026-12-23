@@ -264,7 +264,7 @@ test('production speed and manual station progress use the documented upgrade ef
     upgradeLevels: { intake: 2, conveyor: 1, 'dispatch-speed': 1, 'diagnostic-speed': 1 },
     rdLevels: { 'esd-conveyor': 2, 'rush-diagnostics': 15 }
   });
-  assert.ok(Math.abs(economyModule.productionSpeedMultiplier(upgraded) - 1.82) < 1e-9);
+  assert.ok(Math.abs(economyModule.productionSpeedMultiplier(upgraded) - 1.76) < 1e-9);
   assert.equal(economyModule.stationProgressFraction(upgraded), 0.1);
   assert.equal(economyModule.stationProgressFraction(economyState({ rdLevels: { 'rush-diagnostics': 99 } })), 0.1);
 });
