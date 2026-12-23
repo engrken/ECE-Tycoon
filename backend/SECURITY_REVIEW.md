@@ -43,3 +43,16 @@ No Neon grants, rows, schemas, or branches were modified during this review.
 - This is a source-branch alignment issue, not evidence that `backend/api/cloud.ts` failed compilation. The `backend/` folder is present on PR #1's development branch, but no deployment has been created from that branch.
 - The Vercel project currently lists only its default `ece-tycoon` domains; the planned `api.ece-tycoon.sagaportal.online` domain is not yet assigned. Domain assignment and a Production deployment remain separate approval-gated release steps.
 - No Vercel settings, domains, deployment state, or environment variables were changed during this review.
+
+
+## Least-privilege grant proposal
+
+The read-only catalog review confirmed all four tables are owned by `neondb_owner`, and `ece_tycoon_api` has no inherited role memberships. The API role currently has table-wide DML privileges across all four tables.
+
+A reviewed-but-unapplied grant script is included at `backend/sql/least-privilege-api-role.sql`. It removes the broad direct grants and grants:
+- Accounts: select `id, created_at`, insert `id`, and delete accounts.
+- Sessions: select `guest_id, token_hash, revoked_at, expires_at`; insert `guest_id, token_hash, expires_at`; update `last_used_at, expires_at`.
+- Saves: select all save columns; insert the five columns used by the initial save insert; update only the save payload/version/revision/timestamp columns.
+- Rate limits: select the hash/window/attempt counters; insert the three rate-limit columns; update window/attempt counters; delete stale rate-limit rows.
+
+The script assumes the existing `game_cloud` schema `USAGE` grant remains in place. It is not called by CI or app runtime and has not been executed. Validate its column-level privilege requirements and the existing cascade behavior on an isolated disposable database before considering a production permission change.

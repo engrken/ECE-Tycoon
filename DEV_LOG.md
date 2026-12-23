@@ -346,3 +346,12 @@
 - The latest Production deployment was built from the current `main` baseline commit `a499003` and failed before build execution with `NOW_SANDBOX_WORKER_ROOTDIR_NOT_EXIST`: Vercel's configured Root Directory is `backend`, but that folder does not exist on `main` until the cloud-save branch is reviewed/merged.
 - The planned `api.ece-tycoon.sagaportal.online` domain is not yet assigned to the project. This is a release-configuration item, not a reason to deploy or change DNS now.
 - Recorded the findings in `backend/SECURITY_REVIEW.md`. No Vercel configuration, domain, environment variable, deployment, Neon data, or database grant was changed.
+
+
+## 2026-12-23 — Prepare least-privilege Neon API grants (not applied)
+
+- Reviewed the API's SQL statements against the live Neon schema using the existing `ece_tycoon_api` role, read-only. Confirmed tables are owned by `neondb_owner`; the API role is non-superuser, has no database/role creation privileges, has no role memberships, and lacks `game_cloud` CREATE.
+- Prepared `backend/sql/least-privilege-api-role.sql` to replace the four broad table-level DML grants with column-specific access and only the necessary table-level DELETE privileges for guest-account and rate-limit cleanup.
+- Changed guest-account creation to explicitly insert the generated `id` column, supporting the narrower column-level INSERT grant.
+- Added operator instructions and documented that this script must be reviewed and tested separately. It is not run by CI, application startup, or deployment.
+- No Neon SQL was executed for this privilege change. No grants, data, schema, or branches were modified.

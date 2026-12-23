@@ -38,3 +38,12 @@ npm run typecheck
 ```
 
 The Vercel project root directory must be `backend`. Production deployment is a separate reviewed step and is not part of this source change.
+
+
+## Database permission hardening (review only)
+
+The current `ece_tycoon_api` role was inspected read-only and found to have table-wide `SELECT`, `INSERT`, `UPDATE`, and `DELETE` grants on all four `game_cloud` tables. The account owner is `neondb_owner`; the API role is a non-superuser login with no role memberships and no `CREATE` privilege on `game_cloud`.
+
+A narrower grant script is provided at [`sql/least-privilege-api-role.sql`](./sql/least-privilege-api-role.sql). It retains only the column access and table operations used by the API. It is an operator-reviewed database permission change: **do not run it automatically**, from app startup, or in GitHub Actions. Review its SQL and verify the expected privileges on the target database before applying it with the owner/admin role. The app's `GAME_API_DATABASE_URL` credential must remain restricted to `ece_tycoon_api`.
+
+The account insert explicitly names its generated `id` column so it can use a column-level `INSERT` grant. No database privileges are changed by committing this file.

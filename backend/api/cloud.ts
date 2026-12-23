@@ -312,7 +312,7 @@ async function createGuestSession(db: Pool, request: Request): Promise<Response>
   try {
     await client.query('BEGIN');
     const account = await client.query<{ guestId: string }>(
-      'INSERT INTO game_cloud.guest_accounts DEFAULT VALUES RETURNING id::text AS "guestId"',
+      'INSERT INTO game_cloud.guest_accounts (id) VALUES (DEFAULT) RETURNING id::text AS "guestId"',
     );
     const guestId = account.rows[0].guestId;
 
