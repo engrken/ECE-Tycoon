@@ -1,5 +1,16 @@
 # Development Log
 
+## 2026-12-23 — Functional Floor and R&D upgrade mechanics
+
+- Replaced the generic all-upgrades income multiplier with effects tied to each upgrade's description.
+- Intake Rate, Conveyor Speed, Dispatch Speed, Diagnostic Speed, and ESD Conveyor Tech now affect production progress; Rush Diagnostics improves station work.
+- Batch Capacity increases the work threshold and board yield; Auto-Testing Jigs add inspected boards per batch; Instant Fix can add a bonus inspected board per dispatch.
+- Facility Revenue, Revenue / Unit, Component Sourcing, and ISO QA Standards now affect passive income.
+- Lot Bonus and Batch Yield Bonus now increase credit payouts on both idle and manually completed batches.
+- R&D Automation discounts R&D purchases (up to 50%); manual research, the displayed price, and automatic research purchases share the same cost calculation.
+- Kept the existing save schema and local-only tester scope. No dependencies, backend, native configuration, workflow, signing, Actions run, or APK build changes.
+
+
 ## 2026-12-23 — Active production station gameplay
 
 - Replaced the station-card XP-only interaction with a real production action that advances the current batch by 5%.
