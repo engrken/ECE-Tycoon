@@ -28,10 +28,11 @@ export function incomePerMinute(s: GameState, now = Date.now()): number {
     .reduce((sum, value) => sum + Math.max(0, value - 60), 0);
   const masteryBoost = masteryIncomeMultiplier(masteryRanks);
   const timed = s.boostEndsAt > now ? 2 : 1;
-
+  const permanentPurchaseMultiplier = (s.ownedPerks.includes('double-income') ? 2 : 1)
+    * (s.ownedPerks.includes('master-engineers') ? 1.42 : 1);
   return Math.max(1, facilityBase * facilityRevenue * unitRevenue * componentSourcing * qualityRevenue
     * patentYield * (1 + engineerBoost) * (1 + gearBoost) * (1 + patentBoost)
-    * timed * masteryBoost);
+    * timed * permanentPurchaseMultiplier * masteryBoost);
 }
 
 export type OfflineEarningsResult = { elapsedMs: number; credits: number };
@@ -66,12 +67,13 @@ export function calculateOfflineEarnings(
 }
 
 export function productionSpeedMultiplier(s: GameState): number {
-  return 1
+  const masterEngineersMultiplier = s.ownedPerks.includes('master-engineers') ? 1.195 : 1;
+  return (1
     + level(s.upgradeLevels, 'intake') * 0.12
     + level(s.upgradeLevels, 'conveyor') * 0.10
     + level(s.upgradeLevels, 'dispatch-speed') * 0.12
     + level(s.upgradeLevels, 'diagnostic-speed') * 0.14
-    + level(s.rdLevels, 'esd-conveyor') * 0.08;
+    + level(s.rdLevels, 'esd-conveyor') * 0.08) * masterEngineersMultiplier;
 }
 
 export function stationProgressFraction(s: GameState): number {

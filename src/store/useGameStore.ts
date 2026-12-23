@@ -47,7 +47,7 @@ type Store = {
   init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => StationActionResult | null; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
-  recordRewardedAd: (now: number) => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
+  recordRewardedAd: (now: number) => boolean; applyVerifiedEntitlements: (perks: string[]) => void; claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, premium?: boolean) => string;
   pullEquipment: (gemCost?: number, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
@@ -200,6 +200,13 @@ export const useGameStore = create<Store>((set, get) => ({
     }
   },
   selectFacility: (id) => set(({ game }) => game.unlockedFacilityIds.includes(id) ? ({ game: { ...game, activeFacilityId: id } }) : ({})),
+  applyVerifiedEntitlements: (perks) => {
+    const allowed = new Set(['no-forced-ads', 'double-income', 'master-engineers']);
+    const ownedPerks = [...new Set(perks.filter((perk) => allowed.has(perk)))];
+    const next = { ...get().game, ownedPerks };
+    set({ game: next });
+    save(next);
+  },
   recordRewardedAd: (now) => {
     const timestamp = monotonicRewardedAdTimestamp(get().game.lastRewardedAdAt, now);
     if (timestamp === null) return false;

@@ -8,7 +8,7 @@ export const ENABLE_GUEST_CLOUD_SAVE=false;
 export const ENABLE_LEADERBOARD=false;
 // Live providers remain fail-closed until real store/ad accounts, IDs, verification, and consent are configured.
 export const ENABLE_REWARDED_ADS=false;
-export const ENABLE_PLAY_BILLING=false;
+export const ENABLE_PLAY_BILLING=true;
 export const BASE_OFFLINE_CAP_MS=8*60*60*1000;
 // Synchronized with design/bench-to-fab-assets/design_tokens.json.
 export const DESIGN_COLORS={

@@ -36,8 +36,8 @@ export function rewardedAdCooldownRemainingMs(lastShownAt: number, now: number):
 
 // Local save JSON is editable and is never proof of a real purchase.
 // The backend must confirm Play ownership before an entitlement can become active.
-export function hasAdFreeEntitlement(_ownedPerks: readonly string[]): boolean {
-  return false;
+export function hasAdFreeEntitlement(ownedPerks: readonly string[]): boolean {
+  return ownedPerks.includes(NO_ADS_PRODUCT_ID);
 }
 
 export function canClaimAdFreeReward(claims: number): boolean {
