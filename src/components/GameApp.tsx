@@ -10,6 +10,7 @@ import { useGameStore } from '../store/useGameStore';
 import { COLORS, CONTENT_VERSION, ENABLE_GUEST_CLOUD_SAVE, RELEASE_CHANNEL } from '../lib/config';
 import { ARTWORK } from '../assets/artwork';
 import { FACILITIES, SECTORS, getSectorUnlockStatus } from '../data/facilities';
+import { PLANNED_COUNTRY_CAMPAIGNS, getCountryCampaign } from '../data/countries';
 import { FACILITY_PRODUCTION } from '../data/production';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
@@ -92,6 +93,7 @@ export function GameApp(){
   const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
   const active=FACILITIES.find(f=>f.id===game.activeFacilityId)||FACILITIES[0];
+  const activeCountry=getCountryCampaign(game.activeCountryId);
   const taskProgress=(id:string)=>id==='dispatch'?game.dailyDispatches:id==='inspect'?game.dailyBoardsInspected:id==='play'?Math.floor(game.dailyPlaySeconds/60):id==='upgrade'?game.dailyUpgradeCount:id==='research'?game.dailyResearchCount:game.dailyCollectionCount;
   const claimableCount=DAILY_TASKS.filter(task=>taskProgress(task.id)>=task.target&&!game.tasksClaimed.includes(task.id)).length+
     (!game.lastDailyClaimAt||new Date(game.lastDailyClaimAt).toDateString()!==new Date().toDateString()?1:0);
@@ -181,6 +183,27 @@ export function GameApp(){
     const slots=[{left:'3%',top:10},{left:'54%',top:10},{left:'3%',top:105},{left:'54%',top:105},{left:'3%',top:200},{left:'54%',top:200},{left:'29%',top:295}];
     return <ScrollView contentContainerStyle={S.content}>
       <View style={S.row}><Text style={S.title}>Facilities</Text><Text style={S.good}>{list.filter(f=>game.unlockedFacilityIds.includes(f.id)).length}/{list.length} OPEN</Text></View>
+      <Card>
+        <View style={S.row}>
+          <View style={{flex:1,gap:3}}>
+            <Text style={S.eyebrow}>NATIONAL CAMPAIGN · LAUNCH MARKET</Text>
+            <Text style={S.title}>{activeCountry.flag} {activeCountry.name}</Text>
+          </View>
+          <Text style={S.good}>● ACTIVE</Text>
+        </View>
+        <Text style={S.sub}>Build the Philippines from its first Garage Bench through the electronics and semiconductor sectors. Each future country will begin its own fresh industrial campaign using the same opening progression; your career and collected team remain player-wide.</Text>
+        <Text style={S.eyebrow}>PLANNED INTERNATIONAL EXPANSION</Text>
+        <View style={S.row}>
+          {PLANNED_COUNTRY_CAMPAIGNS.map(country=><View key={country.id} style={[S.pill,{flex:1,opacity:0.82}]}>
+            <Text style={{fontSize:18}}>{country.flag}</Text>
+            <View style={{flex:1}}>
+              <Text style={{fontSize:9,fontWeight:'900',color:C.ink}}>{country.name.toUpperCase()}</Text>
+              <Text style={S.tiny}>PLANNED</Text>
+            </View>
+          </View>)}
+        </View>
+        <Text style={S.tiny}>MORE COUNTRIES CAN BE ADDED AS THE GAME EXPANDS.</Text>
+      </Card>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7}}>{SECTORS.map(s=>{const status=getSectorUnlockStatus(s.id,game.unlockedFacilityIds);return <Pressable key={s.id} onPress={()=>{setSector(s.id);setSelectedFacilityId(FACILITIES.find(f=>f.sector===s.id)?.id||'');}} style={[S.pill,sector===s.id&&{backgroundColor:C.paleBlue,borderColor:C.blue},!status.unlocked&&{opacity:.72}]}><Image source={ARTWORK.sectors[s.id]} style={{width:28,height:28}} resizeMode="contain"/><Text style={S.pillText}>{s.id}{status.unlocked?'':' 🔒'}</Text></Pressable>;})}</ScrollView>
       <Card><View style={S.row}><Image source={ARTWORK.sectors[sector]} style={{width:76,height:76}} resizeMode="contain"/><View style={{flex:1,gap:4}}><Text style={S.eyebrow}>{SECTORS[sector-1].name}</Text><Text style={S.title}>{SECTORS[sector-1].subtitle}</Text><Text style={sectorStatus.unlocked?S.good:S.tiny}>{sectorStatus.unlocked?"SECTOR "+sector+" ACCESS OPEN":"LOCKED · COMPLETE SECTOR "+sectorStatus.requiredSector}</Text></View></View>{!sectorStatus.unlocked&&<Text style={S.sub}>Still required: {sectorStatus.remaining.map(f=>f.name).join(" · ")}</Text>}<Text style={S.tiny}>SELECT A NODE TO INSPECT ITS PRODUCTION FACILITY</Text></Card>
       <ImageBackground source={ARTWORK.backgrounds.campusMap} resizeMode="cover" imageStyle={{opacity:0.28}} style={{height:380,backgroundColor:'#E4F0F3',borderColor:'#C8DCE3',borderWidth:1,borderRadius:18,overflow:'hidden',position:'relative'}}>
