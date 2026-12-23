@@ -4,7 +4,7 @@
 
 - Replaced the generic all-upgrades income multiplier with effects tied to each upgrade's description.
 - Intake Rate, Conveyor Speed, Dispatch Speed, Diagnostic Speed, and ESD Conveyor Tech now affect production progress; Rush Diagnostics improves station work.
-- Batch Capacity increases the work threshold and board yield; Auto-Testing Jigs add inspected boards per batch; Instant Fix can add a bonus inspected board per dispatch.
+- Batch Capacity adds two work slots and one board per level so the larger batch keeps its per-board production pacing; Auto-Testing Jigs add inspected boards per batch; Instant Fix can add a bonus inspected board per dispatch.
 - Facility Revenue, Revenue / Unit, Component Sourcing, and ISO QA Standards now affect passive income.
 - Lot Bonus and Batch Yield Bonus now increase credit payouts on both idle and manually completed batches.
 - R&D Automation discounts R&D purchases (up to 50%); manual research, the displayed price, and automatic research purchases share the same cost calculation.
