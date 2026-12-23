@@ -14,7 +14,7 @@ const defaults: GameState = {
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
   totalPlaySeconds: 0, campaignPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
-  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0, dailyAdFreeClaims: 0;
+  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0, dailyAdFreeClaims: 0,
   dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0,
   dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
   totalResearchPurchased: 0, totalFacilityUnlocks: 0,

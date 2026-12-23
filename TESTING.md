@@ -126,17 +126,3 @@ The same local `npm run test:systems` command also validates deterministic econo
 
 
 - Verify that every displayed engineer/equipment rarity has a non-empty matching item pool; a missing pool must fail safely rather than returning an item of another rarity. Verify the deterministic random source remains within [0, 1).
-
-
-## Monetization acceptance
-
-- [ ] Confirm free-player reward actions are always optional and clearly say WATCH AD; there is no forced interstitial, banner, or launch ad.
-- [ ] Confirm the TEST rewarded placement is only a five-second simulation, not a real video or network request.
-- [ ] Confirm the No Ads shop offer is displayed as ₱149.00 one-time/lifetime, not a subscription, and the test purchase explicitly says no charge occurs.
-- [ ] Purchase the mock No Ads offer and confirm the legacy entitlement key `no-forced-ads` is retained in the save.
-- [ ] Confirm No Ads users see immediate reward claims without opening the ad modal or calling the ad adapter.
-- [ ] Confirm the five daily ad-free claims are shared across boosts, gems, free hire/crate, and doubled offline earnings; the sixth claim is blocked with a midnight reset explanation.
-- [ ] Confirm existing daily gem/hire/crate limits still apply and No Ads does not grant unlimited collection pulls.
-- [ ] Confirm a fresh save and a migrated schema-v8 save validate schema v9, preserve existing purchases, and reset the daily No Ads counter on the next local calendar day.
-
-The ₱149.00 figure is a proposed production price only. Do not configure live Play Billing or an ad SDK as part of this TEST acceptance.

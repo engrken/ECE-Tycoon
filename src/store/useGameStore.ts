@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { canClaimAdFreeReward } from '../engine/monetization';
+import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -214,6 +214,7 @@ export const useGameStore = create<Store>((set, get) => ({
   claimAdFreeReward: () => {
     const previous = get().game;
     const g = resetDaily(previous);
+    if (!g.ownedPerks.includes(NO_ADS_PRODUCT_ID)) return false;
     if (!canClaimAdFreeReward(g.dailyAdFreeClaims)) {
       if (g !== previous) set({ game: g });
       return false;
