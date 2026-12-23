@@ -70,7 +70,7 @@ function Meter({value,max,color=C.blue}:{value:number;max:number;color?:string})
 function Segments({items,value,onChange}:{items:string[];value:string;onChange:(v:string)=>void}){return <View style={S.segment}>{items.map(x=><Pressable key={x} onPress={()=>{gameAudio.play('ui_tab');onChange(x);}} style={[S.seg,value===x&&S.segActive]}><Text style={[S.segText,value===x&&S.segTextActive]}>{x}</Text></Pressable>)}</View>;}
 
 export function GameApp(){
-  const game=useGameStore(s=>s.game), hydrated=useGameStore(s=>s.hydrated), offline=useGameStore(s=>s.offlineCredits), loadError=useGameStore(s=>s.loadError);
+  const game=useGameStore(s=>s.game), hydrated=useGameStore(s=>s.hydrated), offline=useGameStore(s=>s.offlineCredits), offlineElapsedMs=useGameStore(s=>s.offlineElapsedMs), loadError=useGameStore(s=>s.loadError);
   const [tab,setTab]=useState<TabId>('floor'),[modal,setModal]=useState<string|null>(null);
   const [group,setGroup]=useState<UpgradeGroup>('FACILITY'),[sector,setSector]=useState(1),[selectedFacilityId,setSelectedFacilityId]=useState('garage-bench');
   const [teamMode,setTeamMode]=useState('ENGINEERS'),[category,setCategory]=useState('Bench');
@@ -109,7 +109,7 @@ export function GameApp(){
   useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(modal){if(modal==='ad')cancelled.current=true;setModal(null);return true;}if(tab!=='floor'){setTab('floor');return true;}Alert.alert('Exit Bench to Fab?','Progress is saved automatically.',[{text:'Stay',style:'cancel'},{text:'Exit',style:'destructive',onPress:()=>void persistSave(useGameStore.getState().game)}]);return true;});return()=>sub.remove();},[modal,tab]);
   useEffect(()=>{const animation=Animated.loop(Animated.timing(dot,{toValue:1,duration:4200,useNativeDriver:true}));animation.start();return()=>animation.stop();},[]);
 
-  const reward=async(kind:'income'|'speed'|'gem'|'engineer'|'equipment')=>{
+  const reward=async(kind:'income'|'speed'|'gem'|'engineer'|'equipment'|'offline')=>{
     if(busy)return;setBusy(true);cancelled.current=false;setAdSeconds(5);setModal('ad');
     let seconds=5;const timer=setInterval(()=>{seconds=Math.max(0,seconds-1);setAdSeconds(seconds);},1000);
     try{
@@ -119,7 +119,8 @@ export function GameApp(){
         if(kind==='income'||kind==='speed'){s.applyBoost(kind);notify(`${kind==='income'?'Income':'Speed'} x2 active for 2 minutes`);}
         else if(kind==='gem'){if(s.claimDailyGems()){gameAudio.play('coin_pop');notify('+5 Silicon Cores');}else{gameAudio.play('error_soft');notify('Daily gem claim limit reached');}}
         else if(kind==='engineer'){revealPull(s.pullEngineer(0,true),'engineer');}
-        else {revealPull(s.pullEquipment(0,true),'equipment');}
+        else if(kind==='equipment'){revealPull(s.pullEquipment(0,true),'equipment');}
+        else {s.setOfflineClaimed(2);gameAudio.play('coin_pop');notify('Offline earnings doubled');}
         void successHaptic(game.settings.haptics);
       }
     }finally{clearInterval(timer);setBusy(false);if(!cancelled.current)setModal(current=>current==='ad'?null:current);}
@@ -244,20 +245,21 @@ export function GameApp(){
     <View style={{flex:1}}>{hydrated?content:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><ActivityIndicator color={C.blue}/><Text style={S.sub}>Opening your workshop…</Text></View>}</View>
     <View style={S.dock}>{TABS.map(t=><Pressable key={t.id} onPress={()=>setTab(t.id)} style={[S.tab,tab===t.id&&S.tabActive]}><Text style={S.tabIcon}>{t.icon}</Text><Text style={[S.tabText,tab===t.id&&{color:C.blue}]}>{t.label}</Text></Pressable>)}</View>
     {!!notice&&<View style={{position:'absolute',bottom:72,alignSelf:'center',backgroundColor:C.ink,paddingHorizontal:16,paddingVertical:10,borderRadius:20}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{notice}</Text></View>}
-    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} reveal={reveal} notify={notify} adSeconds={adSeconds} cancelAd={()=>{cancelled.current=true;}}/>
+    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} offlineElapsedMs={offlineElapsedMs} reveal={reveal} notify={notify} adSeconds={adSeconds} cancelAd={()=>{cancelled.current=true;}}/>
   </View></SafeAreaView>;
 }
 
-function GameSheet({modal,setModal,game,offline,reveal,notify,adSeconds,cancelAd}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;reveal:string;notify:(v:string)=>void;adSeconds:number;cancelAd:()=>void}){
+function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,adSeconds,cancelAd}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;offlineElapsedMs:number;reveal:string;notify:(v:string)=>void;adSeconds:number;cancelAd:()=>void}){
   const [subtab,setSubtab]=useState('TASKS');const close=()=>setModal(null),store=useGameStore.getState();
   const claim=!!game.lastDailyClaimAt&&new Date(game.lastDailyClaimAt).toDateString()===new Date().toDateString();
   const expectedStreak=claim?game.dailyRewardStreak:(game.lastDailyClaimAt&&new Date(game.lastDailyClaimAt).toDateString()===new Date(Date.now()-86400000).toDateString()?game.dailyRewardStreak+1:1);
+  const offlineHours=Math.floor(offlineElapsedMs/3600000),offlineMinutes=Math.floor(offlineElapsedMs%3600000/60000);
   const resetAt=new Date();resetAt.setHours(24,0,0,0);
   const resetSeconds=Math.max(0,Math.floor((resetAt.getTime()-Date.now())/1000));
   const resetClock=[Math.floor(resetSeconds/3600),Math.floor((resetSeconds%3600)/60),resetSeconds%60].map(v=>String(v).padStart(2,'0')).join(':');
   const progress=(id:string)=>id==='dispatch'?game.dailyDispatches:id==='inspect'?game.dailyBoardsInspected:id==='play'?Math.floor(game.dailyPlaySeconds/60):id==='upgrade'?game.dailyUpgradeCount:id==='research'?game.dailyResearchCount:game.dailyCollectionCount;
   const body=()=>{
-    if(modal==='offline')return <><Text style={S.title}>Welcome back, Engineer!</Text><Card><Text style={S.eyebrow}>OFFLINE PRODUCTION</Text><Text style={{fontSize:28,fontWeight:'900',color:C.greenDeep}}>+{peso(offline)}</Text><Text style={S.sub}>Your facilities continued producing. Offline time is capped by your Patent Tree.</Text></Card><Btn title={`CLAIM ${peso(offline)}`} kind="green" onPress={()=>{store.setOfflineClaimed();gameAudio.play('coin_pop');close();}}/></>;
+    if(modal==='offline')return <><Text style={S.title}>Welcome back, Engineer!</Text><Card><Text style={S.eyebrow}>OFFLINE PRODUCTION</Text><Text style={S.title}>{offlineHours}h {offlineMinutes}m elapsed</Text><Text style={{fontSize:28,fontWeight:'900',color:C.greenDeep}}>+{peso(offline)}</Text><Text style={S.sub}>Your facilities continued producing. Offline time is capped at 8 hours, extendable to 24 hours with the Patent Tree.</Text></Card><Btn title={`CLAIM ${peso(offline)}`} kind="green" onPress={()=>{store.setOfflineClaimed();gameAudio.play('coin_pop');close();}}/><Btn title={`CLAIM ×2 · REWARDED AD · ${peso(offline*2)}`} kind="soft" onPress={()=>void reward('offline')}/></>;
     if(modal==='ad')return <><Text style={S.title}>Reward countdown</Text><Text style={S.sub}>Mock rewarded-ad mode. No video or internet connection is needed.</Text><View style={{padding:20,alignItems:'center'}}><ActivityIndicator color={C.blue}/><Text style={S.label}>Reward in {adSeconds}s</Text></View><Btn title="CANCEL" kind="soft" onPress={()=>{cancelAd();close();}}/></>;
     if(modal==='odds-engineer'||modal==='odds-equipment'){
       const rates=modal==='odds-engineer'?ENGINEER_GACHA_RATES:EQUIPMENT_GACHA_RATES;

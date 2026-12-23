@@ -111,3 +111,11 @@
 - Changed daily login days 1–6 to small credit shipments scaled to current Income/Min, with a larger 30-minute-income Day 7 crate reward.
 - Kept the 7/15/30-day Silicon Core milestones separate and aligned the preview values with the shared `dailyLoginReward()` calculation used by the store.
 - The Day 7 card now highlights both the scaled credit shipment and +5 Silicon Cores.
+
+
+## 2026-12-23 — Welcome Back offline reward
+
+- Added an ephemeral offline elapsed-time value to the local store so the Welcome Back sheet can show the actual capped duration without modifying the persisted save shape.
+- Added a shared x1/x2 offline claim action with a hard maximum multiplier of 2. Claim ×2 uses the existing mock rewarded-ad adapter; the No Forced Ads entitlement bypasses its five-second mock countdown.
+- The Welcome Back card now shows elapsed hours/minutes, the offline time cap (8h base / 24h with Patent Tree), the standard Claim action, and Claim ×2 with its simulated reward.
+- Reset/import clears stale offline elapsed state. No server, account, or cloud dependency was added.

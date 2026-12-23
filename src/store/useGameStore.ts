@@ -16,7 +16,7 @@ import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 
 type Store = {
-  game: GameState; hydrated: boolean; offlineCredits: number; loadError: string | null;
+  game: GameState; hydrated: boolean; offlineCredits: number; offlineElapsedMs: number; loadError: string | null;
   init: () => Promise<void>; tick: (seconds: number) => void; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
@@ -24,7 +24,7 @@ type Store = {
   pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
   pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean; buyMockProduct: (id: string) => void;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
-  updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: () => void;
+  updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: (multiplier?: number) => void;
   tapeOut: () => number; reset: () => Promise<void>; replace: (game: GameState) => void;
 };
 const initial = migrateSave(null);
@@ -42,7 +42,7 @@ function addXp(g: GameState, amount: number): GameState {
 const save = (g: GameState) => { void persistSave(g).catch(() => undefined); };
 
 export const useGameStore = create<Store>((set, get) => ({
-  game: initial, hydrated: false, offlineCredits: 0, loadError: null,
+  game: initial, hydrated: false, offlineCredits: 0, offlineElapsedMs: 0, loadError: null,
   init: async () => {
     let loaded: GameState | null;
     try { loaded = await loadSave(); }
@@ -53,7 +53,7 @@ export const useGameStore = create<Store>((set, get) => ({
     const now = Date.now();
     if (!loaded) {
       const fresh = { ...initial, lastSavedAt: now, dailyPullResetDate: today(), contentVersion: CONTENT_VERSION };
-      set({ game: fresh, hydrated: true, loadError: null });
+      set({ game: fresh, hydrated: true, offlineCredits: 0, offlineElapsedMs: 0, loadError: null });
       void persistSave(fresh).catch(() => undefined);
       return;
     }
@@ -62,7 +62,7 @@ export const useGameStore = create<Store>((set, get) => ({
     const elapsed = Math.min(cap, Math.max(0, now - g.lastSavedAt));
     const earned = elapsed >= 60000 ? Math.floor(incomePerMinute(g, now) * elapsed / 60000) : 0;
     const resumed = { ...g, lastSavedAt: now };
-    set({ game: resumed, offlineCredits: earned, hydrated: true, loadError: null });
+    set({ game: resumed, offlineCredits: earned, offlineElapsedMs: elapsed, hydrated: true, loadError: null });
     void persistSave(resumed).catch(() => undefined);
   },
   tick: (seconds) => { if (get().loadError) return; set(({ game }) => {
@@ -87,11 +87,11 @@ export const useGameStore = create<Store>((set, get) => ({
   checkpoint: async () => { if (get().loadError) return; const g = { ...get().game, lastSavedAt: Date.now() }; set({ game: g }); await persistSave(g); },
   resumeFromBackground: () => {
     if (get().loadError) return;
-    const { game, offlineCredits } = get(), now = Date.now();
+    const { game, offlineCredits, offlineElapsedMs } = get(), now = Date.now();
     const cap = game.patentNodes.includes('offline-cap') ? 24 * 3600000 : BASE_OFFLINE_CAP_MS;
     const elapsed = Math.min(cap, Math.max(0, now - game.lastSavedAt));
     const earned = elapsed >= 60000 ? Math.floor(incomePerMinute(game, now) * elapsed / 60000) : 0;
-    const g = { ...resetDaily(game), lastSavedAt: now }; set({ game: g, offlineCredits: offlineCredits + earned }); save(g);
+    const g = { ...resetDaily(game), lastSavedAt: now }; set({ game: g, offlineCredits: offlineCredits + earned, offlineElapsedMs: offlineElapsedMs + elapsed }); save(g);
   },
   buyUpgrade: (id) => {
     const g = get().game, config = Object.values(FLOOR_UPGRADES).flat().find(x => x.id === id), level = g.upgradeLevels[id] || 0;
@@ -204,9 +204,12 @@ export const useGameStore = create<Store>((set, get) => ({
       dailyRewardStreak: streak, dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
   }),
   updateSettings: (patch) => set(({ game }) => ({ game: { ...game, settings: { ...game.settings, ...patch } } })),
-  setOfflineClaimed: () => set(({ game, offlineCredits }) => ({ game: {
-    ...game, credits: game.credits + offlineCredits, runLifetimeCredits: game.runLifetimeCredits + offlineCredits
-  }, offlineCredits: 0 })),
+  setOfflineClaimed: (multiplier = 1) => set(({ game, offlineCredits }) => {
+    const factor = Math.max(1, Math.min(2, Number.isFinite(multiplier) ? multiplier : 1));
+    const reward = Math.floor(offlineCredits * factor);
+    return { game: { ...game, credits: game.credits + reward, runLifetimeCredits: game.runLifetimeCredits + reward },
+      offlineCredits: 0, offlineElapsedMs: 0 };
+  }),
   tapeOut: () => {
     const g = get().game, threshold = PRESTIGE_THRESHOLD * Math.pow(2.5, g.prestigeCount);
     if (g.runLifetimeCredits < threshold) return 0;
@@ -216,6 +219,6 @@ export const useGameStore = create<Store>((set, get) => ({
       upgradeLevels: {}, rdLevels: {}, batchProgress: 0, lastSavedAt: Date.now() };
     set({ game: next }); save(next); return patents;
   },
-  reset: async () => { await clearSave(); set({ game: { ...migrateSave(null), dailyPullResetDate: today(), lastSavedAt: Date.now() }, offlineCredits: 0, hydrated: true, loadError: null }); },
-  replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, offlineCredits: 0, loadError: null })
+  reset: async () => { await clearSave(); set({ game: { ...migrateSave(null), dailyPullResetDate: today(), lastSavedAt: Date.now() }, offlineCredits: 0, offlineElapsedMs: 0, hydrated: true, loadError: null }); },
+  replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, offlineCredits: 0, offlineElapsedMs: 0, loadError: null })
 }));
