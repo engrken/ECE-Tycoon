@@ -40,3 +40,14 @@
 - Added engineer detail sheets and direct role assignment; added equipment detail sheets and passive boost descriptions.
 - No new dependencies, native modules, Expo config changes, build-profile changes, or workflows.
 - No EAS cloud builds/updates/submissions/deploys and no GitHub Actions runs.
+
+
+## 2026-12-23 — Sector progression and engineer mastery foundation
+
+- Added sequential sector access: each sector remains inspectable, but facilities cannot be unlocked until every facility in the preceding sector is open.
+- Added an additive v2→v3 save migration and per-engineer mastery defaults, preserving the existing v0/v1/v2 migration path.
+- Added uncapped engineer mastery powered by Wildcard Shards. The first rank costs 3 shards, each later rank adds 2 to the cost, and each rank compounds the engineer stat by 1%.
+- Updated Best Team and passive-income calculations to account for engineer stars and mastery.
+- Expanded the engineer collection to 16 entries and standardized the equipment category to RF/Comms and Sector 3 to RF & Communications Systems.
+- Aligned the Android package ID with `com.benchtofab.ecetycoon` before the first store release; an installed app will require a fresh native build to use the new application ID.
+- Bumped the content version to 1.0.2. No new dependency, workflow, cloud build, update, submission, or deployment was introduced.

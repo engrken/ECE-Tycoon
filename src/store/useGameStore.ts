@@ -4,7 +4,7 @@ import { migrateSave } from '../lib/validation/migrations';
 import { loadSave, persistSave, clearSave } from '../lib/adapters/storage';
 import { incomePerMinute, upgradeCost } from '../engine/economy';
 import { xpForNextLevel } from '../engine/progression';
-import { FACILITIES } from '../data/facilities';
+import { FACILITIES, getSectorUnlockStatus } from '../data/facilities';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
@@ -12,6 +12,7 @@ import { PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
 import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
 import { DAILY_TASKS } from '../data/tasks';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity } from '../engine/gacha';
+import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 
 type Store = {
   game: GameState; hydrated: boolean; offlineCredits: number; loadError: string | null;
@@ -20,7 +21,7 @@ type Store = {
   buyRd: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
   claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
-  pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyMockProduct: (id: string) => void;
+  pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean; buyMockProduct: (id: string) => void;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
   updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: () => void;
   tapeOut: () => number; reset: () => Promise<void>; replace: (game: GameState) => void;
@@ -110,9 +111,10 @@ export const useGameStore = create<Store>((set, get) => ({
   unlockFacility: (id) => {
     const g = get().game, facility = FACILITIES.find(f => f.id === id);
     if (!facility || g.unlockedFacilityIds.includes(id) || g.credits < facility.unlockCost) return false;
+    if (!getSectorUnlockStatus(facility.sector, g.unlockedFacilityIds).unlocked) return false;
     set({ game: addXp({ ...g, credits: g.credits - facility.unlockCost, totalFacilityUnlocks: g.totalFacilityUnlocks + 1, unlockedFacilityIds: [...g.unlockedFacilityIds, id] }, 65) }); return true;
   },
-  selectFacility: (id) => set(({ game }) => ({ game: { ...game, activeFacilityId: id } })),
+  selectFacility: (id) => set(({ game }) => game.unlockedFacilityIds.includes(id) ? ({ game: { ...game, activeFacilityId: id } }) : ({})),
   claimGems: (amount) => set(({ game }) => ({ game: { ...game, gems: game.gems + Math.max(0, amount) } })),
   claimDailyGems: () => {
     const g = resetDaily(get().game); if (g.dailyGemClaims >= 3) return false;
@@ -136,7 +138,7 @@ export const useGameStore = create<Store>((set, get) => ({
   assignBest: () => set(({ game }) => {
     const team: Record<string,string> = {};
     for (const role of ['Lead','Diagnostics','Supply','QA']) {
-      const best = ENGINEERS.filter(e => e.role === role && game.engineerIds.includes(e.id)).sort((a,b) => b.boost-a.boost)[0];
+      const best = ENGINEERS.filter(e => e.role === role && game.engineerIds.includes(e.id)).sort((a,b) => engineerPower(b, game.engineerStars[b.id] || 1, game.engineerMastery[b.id] || 0) - engineerPower(a, game.engineerStars[a.id] || 1, game.engineerMastery[a.id] || 0))[0];
       if (best) team[role] = best.id;
     }
     return { game: { ...game, activeTeam: team } };
@@ -149,9 +151,22 @@ export const useGameStore = create<Store>((set, get) => ({
     const e = pickByRarity(ENGINEERS, rarity, item => item.rarity);
     const stars = g.engineerStars[e.id] || 0;
     const base = { ...g, gems: g.gems - cost, dailyEngineerPulls: g.dailyEngineerPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
-    if (stars >= 5) set({ game: { ...base, wildcardShards: base.wildcardShards + 1 } });
-    else set({ game: addXp({ ...base, engineerIds: [...new Set([...base.engineerIds, e.id])], engineerStars: { ...base.engineerStars, [e.id]: stars + 1 } }, 20) });
-    return e.name;
+    if (stars >= 5) {
+      set({ game: { ...base, wildcardShards: base.wildcardShards + 1 } });
+      return e.name + ' · +1 WILDCARD SHARD';
+    }
+    set({ game: addXp({ ...base, engineerIds: [...new Set([...base.engineerIds, e.id])], engineerStars: { ...base.engineerStars, [e.id]: stars + 1 } }, 20) });
+    return e.name + ' · ' + (stars + 1) + '/5★';
+  },
+  buyEngineerMastery: (id) => {
+    const g = get().game;
+    if (!g.engineerIds.includes(id)) return false;
+    const rank = g.engineerMastery[id] || 0;
+    const cost = engineerMasteryCost(rank);
+    if (g.wildcardShards < cost) return false;
+    set({ game: addXp({ ...g, wildcardShards: g.wildcardShards - cost,
+      engineerMastery: { ...g.engineerMastery, [id]: rank + 1 } }, 10) });
+    return true;
   },
   pullEquipment: (cost = 0, free = false, premium = false) => {
     const g = get().game;

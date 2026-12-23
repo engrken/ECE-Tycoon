@@ -9,7 +9,7 @@
     "scheme": "benchtofab",
     "newArchEnabled": true,
     "android": {
-      "package": "com.benchtofab.eetycoon",
+      "package": "com.benchtofab.ecetycoon",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

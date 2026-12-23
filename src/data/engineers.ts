@@ -11,5 +11,9 @@ export const ENGINEERS: Engineer[] = [
   { id: 'kit', name: 'Kit Mendoza', role: 'Lead', rarity: 'Rare', boost: 0.14 },
   { id: 'toni', name: 'Toni Flores', role: 'Diagnostics', rarity: 'Common', boost: 0.06 },
   { id: 'jules', name: 'Jules Aquino', role: 'Supply', rarity: 'Legendary', boost: 0.3 },
-  { id: 'rei', name: 'Rei Navarro', role: 'QA', rarity: 'Rare', boost: 0.12 }
+  { id: 'rei', name: 'Rei Navarro', role: 'QA', rarity: 'Rare', boost: 0.12 },
+  { id: 'camila', name: 'Camila Dela Cruz', role: 'Lead', rarity: 'Epic', boost: 0.22 },
+  { id: 'luis', name: 'Luis Mendoza', role: 'Diagnostics', rarity: 'Rare', boost: 0.15 },
+  { id: 'priya', name: 'Priya Villanueva', role: 'Supply', rarity: 'Legendary', boost: 0.33 },
+  { id: 'theo', name: 'Theo Ramirez', role: 'QA', rarity: 'Rare', boost: 0.16 }
 ];

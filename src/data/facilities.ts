@@ -2,7 +2,7 @@ import type { Facility } from '../types/game';
 export const SECTORS = [
   { id: 1, name: 'REPAIR & BENCH LAB', subtitle: 'Precision starts at the workbench', icon: '⌁' },
   { id: 2, name: 'PCB & EMS FACTORY', subtitle: 'From prototypes to production lines', icon: '▦' },
-  { id: 3, name: 'POWER & RF SYSTEMS', subtitle: 'High power, clean signals', icon: 'ϟ' },
+  { id: 3, name: 'RF & COMMUNICATIONS SYSTEMS', subtitle: 'Antennas, transceivers, repeaters, and power-conversion modules', icon: 'ϟ' },
   { id: 4, name: 'EMBEDDED & IoT PLANT', subtitle: 'Connect every device', icon: '⌘' },
   { id: 5, name: 'SEMICONDUCTOR FAB', subtitle: 'The crown of electronics engineering', icon: '◈' }
 ];
@@ -23,3 +23,10 @@ export const FACILITIES: Facility[] = [
   { id: 'sensor-foundry', name: 'SENSOR FOUNDRY', short: 'SENSORS', sector: 4, unlockCost: 120000000, income: 2800000, subtitle: 'Smart sensing modules' },
   { id: 'wafer-fab', name: 'WAFER FAB', short: 'FAB', sector: 5, unlockCost: 400000000, income: 9000000, subtitle: 'Advanced semiconductor process' }
 ];
+
+export function getSectorUnlockStatus(sector: number, unlockedFacilityIds: string[]) {
+  if (sector <= 1) return { unlocked: true, requiredSector: null as number | null, remaining: [] as Facility[] };
+  const requiredSector = sector - 1;
+  const remaining = FACILITIES.filter(f => f.sector === requiredSector && !unlockedFacilityIds.includes(f.id));
+  return { unlocked: remaining.length === 0, requiredSector, remaining };
+}

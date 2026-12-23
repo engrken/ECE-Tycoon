@@ -8,7 +8,7 @@ const defaults: GameState = {
   saveVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, credits: 420, gems: 3, patentCredits: 0,
   careerXp: 0, careerLevel: 1, totalCareerXpEarned: 0, prestigeCount: 0, wildcardShards: 0, runLifetimeCredits: 420,
   lastSavedAt: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
-  upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
+  upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
   totalPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
   dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyGemClaims: 0,
@@ -42,6 +42,9 @@ function migrateV1ToV2(source: Record<string, unknown>): Record<string, unknown>
     saveVersion: 2
   };
 }
+function migrateV2ToV3(source: Record<string, unknown>): Record<string, unknown> {
+  return { ...source, engineerMastery: asRecord(source.engineerMastery), saveVersion: 3 };
+}
 export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
@@ -54,6 +57,7 @@ export function migrateSave(raw: unknown): GameState {
   for (let version = sourceVersion; version < SAVE_SCHEMA_VERSION; version += 1) {
     if (version === 0) migrated = migrateV0ToV1(migrated);
     else if (version === 1) migrated = migrateV1ToV2(migrated);
+    else if (version === 2) migrated = migrateV2ToV3(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -63,7 +67,8 @@ export function migrateSave(raw: unknown): GameState {
   current.contentVersion = CONTENT_VERSION;
   current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...(current.upgradeLevels || {}) };
   current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...(current.rdLevels || {}) };
-  current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...(current.engineerStars || {}) };
+  current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asRecord(current.engineerStars) };
+  current.engineerMastery = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asRecord(current.engineerMastery) };
   if (!Array.isArray(current.unlockedFacilityIds)) throw new Error('Invalid unlocked facility list');
   current.unlockedFacilityIds = [...new Set(current.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
   if (!current.unlockedFacilityIds.includes('garage-bench')) current.unlockedFacilityIds.unshift('garage-bench');

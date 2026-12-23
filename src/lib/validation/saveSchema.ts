@@ -8,6 +8,7 @@ export const SaveSchema = z.object({
   unlockedFacilityIds: z.array(z.string()), activeFacilityId: z.string(),
   upgradeLevels: z.record(z.string(), counter), rdLevels: z.record(z.string(), counter),
   engineerIds: z.array(z.string()), engineerStars: z.record(z.string(), z.number().int().min(0).max(5)),
+  engineerMastery: z.record(z.string(), counter),
   activeTeam: z.record(z.string(), z.string()), equipmentIds: z.array(z.string()), ownedPerks: z.array(z.string()),
   boostEndsAt: finite, speedBoostEndsAt: finite, batchProgress: finite, totalDispatches: finite,
   boardsInspected: finite, totalPlaySeconds: finite, tasksClaimed: z.array(z.string()),
