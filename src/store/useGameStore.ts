@@ -47,9 +47,9 @@ type Store = {
   init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => StationActionResult | null; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
-  claimGems: (amount: number) => void; claimDailyGems: () => boolean; recordRewardedAd: (now: number) => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
-  pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
-  pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
+  recordRewardedAd: (now: number) => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
+  pullEngineer: (gemCost?: number, premium?: boolean) => string;
+  pullEquipment: (gemCost?: number, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
   updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: (multiplier?: number) => void;
   tapeOut: () => number; reset: () => Promise<void>; replace: (game: GameState) => void;
@@ -98,7 +98,7 @@ export const useGameStore = create<Store>((set, get) => ({
       campaignPlaySeconds: g.campaignPlaySeconds + elapsedSeconds,
       dailyPlaySeconds: g.dailyPlaySeconds + elapsedSeconds,
       batchProgress: g.batchProgress + elapsedSeconds * (g.speedBoostEndsAt > now ? 2 : 1)
-        * (g.ownedPerks.includes('master-engineers') ? 1.195 : 1) * productionSpeedMultiplier(g)
+        * productionSpeedMultiplier(g)
     };
     const capacity = batchCapacity(next);
     if (next.batchProgress >= capacity) {
@@ -202,11 +202,6 @@ export const useGameStore = create<Store>((set, get) => ({
     }
   },
   selectFacility: (id) => set(({ game }) => game.unlockedFacilityIds.includes(id) ? ({ game: { ...game, activeFacilityId: id } }) : ({})),
-  claimGems: (amount) => set(({ game }) => ({ game: { ...game, gems: game.gems + Math.max(0, amount) } })),
-  claimDailyGems: () => {
-    const g = resetDaily(get().game); if (g.dailyGemClaims >= 3) return false;
-    set({ game: { ...g, gems: g.gems + 5, dailyGemClaims: g.dailyGemClaims + 1 } }); return true;
-  },
   recordRewardedAd: (now) => {
     const timestamp = monotonicRewardedAdTimestamp(get().game.lastRewardedAdAt, now);
     if (timestamp === null) return false;
@@ -248,14 +243,14 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     return { game: { ...game, activeTeam: team } };
   }),
-  pullEngineer: (cost = 0, free = false, premium = false) => {
+  pullEngineer: (cost = 0, premium = false) => {
     const g = get().game;
-    if (g.gems < cost || (free && g.dailyEngineerPulls >= 3)) return 'No pull available';
+    if (g.gems < cost) return 'No pull available';
     const tier = premium ? 'premium' : 'basic';
     const rarity = rollRarity(withPatentDropBonus(ENGINEER_GACHA_RATES[tier], g.patentNodes.includes('drop-rates')));
     const e = pickByRarity(ENGINEERS, rarity, item => item.rarity);
     const stars = g.engineerStars[e.id] || 0;
-    const base = { ...g, gems: g.gems - cost, dailyEngineerPulls: g.dailyEngineerPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
+    const base = { ...g, gems: g.gems - cost, dailyCollectionCount: g.dailyCollectionCount + 1 };
     if (stars >= 5) {
       set({ game: { ...base, wildcardShards: base.wildcardShards + 1 } });
       return e.name + ' · +1 WILDCARD SHARD';
@@ -273,13 +268,13 @@ export const useGameStore = create<Store>((set, get) => ({
       engineerMastery: { ...g.engineerMastery, [id]: rank + 1 } }, 10) });
     return true;
   },
-  pullEquipment: (cost = 0, free = false, premium = false) => {
+  pullEquipment: (cost = 0, premium = false) => {
     const g = get().game;
-    if (g.gems < cost || (free && g.dailyEquipmentPulls >= 2)) return 'No crate available';
+    if (g.gems < cost) return 'No crate available';
     const tier = premium ? 'premium' : 'basic';
     const rarity = rollRarity(withPatentDropBonus(EQUIPMENT_GACHA_RATES[tier], g.patentNodes.includes('drop-rates')));
     const item = pickByRarity(EQUIPMENT, rarity, equipment => equipmentRarity(equipment.boost));
-    const base = { ...g, gems: g.gems - cost, dailyEquipmentPulls: g.dailyEquipmentPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
+    const base = { ...g, gems: g.gems - cost, dailyCollectionCount: g.dailyCollectionCount + 1 };
     if (g.equipmentIds.includes(item.id)) set({ game: { ...base, gems: base.gems + 1 } });
     else set({ game: addXp({ ...base, equipmentIds: [...base.equipmentIds, item.id] }, 20) });
     return item.name;
