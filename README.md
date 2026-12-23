@@ -53,7 +53,7 @@ The current repository does **not** include genuine screenshots captured from a 
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
 - Basic and Premium engineer/equipment recruitment with visible weighted rarity rates, locally bundled briefcase/crate artwork, and illustrated owned-card detail sheets.
 - Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster, a 24-tool collection, and mock store offers.
-- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 7), Zod import validation, JSON export/import, and reset confirmation.
+- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 8), Zod import validation, JSON export/import, and reset confirmation.
 - Guest Cloud Save is disabled in the first tester build. The cloud-save implementation remains in source for a later release after database hardening; local saves remain authoritative.
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
@@ -67,7 +67,7 @@ International expansion is designed as separate national campaigns, not as a con
 
 The source currently lists **South Korea** and **Taiwan** as planned markets. They are visible as roadmap entries but are not playable or selectable yet. Additional countries can be added to the catalog as the game expands.
 
-Each country stores its own factory progression, Patent Credits, Patent Tree, and Tape-Out state. Switching markets saves the active national campaign and restores the target country's independent progression; an unopened market starts with no country upgrades, research, or Patent Tree nodes. Player-wide career level and XP, Gems, engineers, equipment, account perks, and settings remain shared. Legacy schema-version-6 Patent Tree progress is assigned to the active campaign (the Philippines in the current release) during migration.
+Each country stores its own factory progression, Patent Credits, Patent Tree, Tape-Out state, and campaign playtime (including the cadence of country-specific automation). Switching markets saves the active national campaign and restores the target country's independent progression; an unopened market starts with no country upgrades, research, Patent Tree nodes, or automation time. Player-wide career level and XP, Gems, engineers, equipment, account perks, and settings remain shared. Legacy schema-version-6 Patent Tree progress is assigned to the active campaign (the Philippines in the current release) during migration. Schema-version-7 saves initialize the new country-specific automation timer at zero rather than inheriting player-wide playtime.
 
 ## Artwork and audio assets
 
