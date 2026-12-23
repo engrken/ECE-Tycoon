@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { GameState } from '../types/game';
 import { migrateSave } from '../lib/validation/migrations';
 import { loadSave, persistSave, clearSave } from '../lib/adapters/storage';
-import { batchPayout, incomePerMinute, productionSpeedMultiplier, researchCost, stationProgressFraction, upgradeCost } from '../engine/economy';
+import { batchPayout, calculateOfflineEarnings, incomePerMinute, productionSpeedMultiplier, researchCost, stationProgressFraction, upgradeCost } from '../engine/economy';
 import { applyCareerXp } from '../engine/progression';
 import { FACILITIES, getSectorUnlockStatus } from '../data/facilities';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
@@ -82,10 +82,9 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     const g = resetDaily(loaded);
     const cap = g.patentNodes.includes('offline-cap') ? 24 * 3600000 : BASE_OFFLINE_CAP_MS;
-    const elapsed = Math.min(cap, Math.max(0, now - g.lastSavedAt));
-    const earned = elapsed >= 60000 ? Math.floor(incomePerMinute(g, now) * elapsed / 60000) : 0;
+    const offline = calculateOfflineEarnings(g, g.lastSavedAt, now, cap);
     const resumed = { ...g, lastSavedAt: now };
-    set({ game: resumed, offlineCredits: earned, offlineElapsedMs: elapsed, hydrated: true, loadError: null });
+    set({ game: resumed, offlineCredits: offline.credits, offlineElapsedMs: offline.elapsedMs, hydrated: true, loadError: null });
     void persistSave(resumed).catch(() => undefined);
   },
   tick: (seconds) => { if (get().loadError) return; set(({ game }) => {
@@ -159,9 +158,8 @@ export const useGameStore = create<Store>((set, get) => ({
     if (get().loadError) return;
     const { game, offlineCredits, offlineElapsedMs } = get(), now = Date.now();
     const cap = game.patentNodes.includes('offline-cap') ? 24 * 3600000 : BASE_OFFLINE_CAP_MS;
-    const elapsed = Math.min(cap, Math.max(0, now - game.lastSavedAt));
-    const earned = elapsed >= 60000 ? Math.floor(incomePerMinute(game, now) * elapsed / 60000) : 0;
-    const g = { ...resetDaily(game), lastSavedAt: now }; set({ game: g, offlineCredits: offlineCredits + earned, offlineElapsedMs: offlineElapsedMs + elapsed }); save(g);
+    const offline = calculateOfflineEarnings(game, game.lastSavedAt, now, cap);
+    const g = { ...resetDaily(game), lastSavedAt: now }; set({ game: g, offlineCredits: offlineCredits + offline.credits, offlineElapsedMs: offlineElapsedMs + offline.elapsedMs }); save(g);
   },
   buyUpgrade: (id) => {
     const g = get().game, config = Object.values(FLOOR_UPGRADES).flat().find(x => x.id === id), level = g.upgradeLevels[id] || 0;

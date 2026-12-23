@@ -34,6 +34,37 @@ export function incomePerMinute(s: GameState, now = Date.now()): number {
     * timed * masteryBoost);
 }
 
+export type OfflineEarningsResult = { elapsedMs: number; credits: number };
+
+/**
+ * Calculate offline income over the capped interval. Timed income boosts only
+ * apply for the portion of that interval before boostEndsAt, even if the boost
+ * expires while the app is closed.
+ */
+export function calculateOfflineEarnings(
+  s: GameState,
+  savedAt: number,
+  now: number,
+  capMs: number
+): OfflineEarningsResult {
+  if (!Number.isFinite(savedAt) || savedAt < 0 ||
+      !Number.isFinite(now) || now < 0 ||
+      !Number.isFinite(capMs) || capMs < 0) {
+    return { elapsedMs: 0, credits: 0 };
+  }
+
+  const elapsedMs = Math.min(capMs, Math.max(0, now - savedAt));
+  if (elapsedMs < 60_000) return { elapsedMs, credits: 0 };
+
+  const intervalEnd = savedAt + elapsedMs;
+  const boostEndsAt = Number.isFinite(s.boostEndsAt) && s.boostEndsAt > 0 ? s.boostEndsAt : 0;
+  const boostedDurationMs = Math.max(0, Math.min(intervalEnd, boostEndsAt) - savedAt);
+  const baseIncomePerMinute = incomePerMinute(s, Number.POSITIVE_INFINITY);
+  const credits = Math.floor(baseIncomePerMinute * (elapsedMs + boostedDurationMs) / 60_000);
+
+  return { elapsedMs, credits: Number.isFinite(credits) ? Math.min(Number.MAX_SAFE_INTEGER, credits) : Number.MAX_SAFE_INTEGER };
+}
+
 export function productionSpeedMultiplier(s: GameState): number {
   return 1
     + level(s.upgradeLevels, 'intake') * 0.12

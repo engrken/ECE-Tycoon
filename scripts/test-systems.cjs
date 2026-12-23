@@ -283,6 +283,56 @@ test('timed income boosts expire at their exact deadline', () => {
   assert.equal(economyModule.incomePerMinute(boosted, 2000), 12);
 });
 
+test('offline earnings apply a boost only for the part of the absence it overlaps', () => {
+  const start = 1_000_000;
+  const twoHours = 2 * 60 * 60 * 1000;
+  const expiresAfterOneHour = start + 60 * 60 * 1000;
+  const game = economyState({ boostEndsAt: expiresAfterOneHour });
+  const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
+  assert.equal(result.elapsedMs, twoHours);
+  // One hour at 2x and one hour at 1x = 3 hours of base-rate income.
+  assert.equal(result.credits, 36 * 3);
+});
+
+test('offline earnings double only when the timed boost spans the full absence', () => {
+  const start = 2_000_000;
+  const twoHours = 2 * 60 * 60 * 1000;
+  const game = economyState({ boostEndsAt: start + twoHours + 1 });
+  const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
+  assert.equal(result.credits, 12 * 2 * 2);
+});
+
+test('offline earnings do not apply a timed boost that expired before the absence', () => {
+  const start = 3_000_000;
+  const twoHours = 2 * 60 * 60 * 1000;
+  const game = economyState({ boostEndsAt: start - 1 });
+  const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
+  assert.equal(result.credits, 12 * 2);
+});
+
+test('offline earnings respect the 8-hour or 24-hour cap before calculating production', () => {
+  const start = 4_000_000;
+  const requested = 30 * 60 * 60 * 1000;
+  const cap = 8 * 60 * 60 * 1000;
+  const result = economyModule.calculateOfflineEarnings(economyState(), start, start + requested, cap);
+  assert.equal(result.elapsedMs, cap);
+  assert.equal(result.credits, 12 * 8 * 60);
+});
+
+test('offline earnings require a full minute and reject invalid clock values safely', () => {
+  const start = 5_000_000;
+  const game = economyState({ boostEndsAt: start + 30_000 });
+  assert.deepEqual(economyModule.calculateOfflineEarnings(game, start, start + 59_999, 60_000), {
+    elapsedMs: 59_999, credits: 0
+  });
+  assert.deepEqual(economyModule.calculateOfflineEarnings(game, NaN, start + 10_000, 60_000), {
+    elapsedMs: 0, credits: 0
+  });
+  assert.deepEqual(economyModule.calculateOfflineEarnings(game, start, start - 1, 60_000), {
+    elapsedMs: 0, credits: 0
+  });
+});
+
 test('Patent Tree and Patent Credits income bonuses remain explicit multipliers', () => {
   const noPatent = economyState();
   const localYield = economyState({ patentNodes: ['base-yield'] });
