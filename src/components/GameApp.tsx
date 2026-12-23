@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIAP, getAvailablePurchases, type Purchase } from 'expo-iap';
 import {
   ActivityIndicator, Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable,
   Image, ImageBackground, ScrollView, StyleSheet, Text, View, type ImageSourcePropType
@@ -7,7 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useGameStore } from '../store/useGameStore';
-import { COLORS, CONTENT_VERSION, ENABLE_GUEST_CLOUD_SAVE, RELEASE_CHANNEL } from '../lib/config';
+import { COLORS, CONTENT_VERSION, ENABLE_GUEST_CLOUD_SAVE, ENABLE_PLAY_BILLING, RELEASE_CHANNEL } from '../lib/config';
 import { ARTWORK } from '../assets/artwork';
 import { FACILITIES, SECTORS, getSectorUnlockStatus } from '../data/facilities';
 import { PLANNED_COUNTRY_CAMPAIGNS, getCountryCampaign } from '../data/countries';
@@ -17,6 +18,8 @@ import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, withPatentDropBonus, type GachaTier } from '../engine/gacha';
 import { SHOP_OFFERS } from '../data/shop';
+import { PLAY_PRODUCT_IDS } from '../engine/monetization';
+import { checkGooglePlayBillingReady, verifyGooglePlayPurchase } from '../lib/adapters/billing';
 import { DAILY_TASKS } from '../data/tasks';
 import { PATENT_NODES, PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
 import { tapHaptic, successHaptic } from '../lib/adapters/haptics';
@@ -96,7 +99,123 @@ export function GameApp(){
   const claimableCount=DAILY_TASKS.filter(task=>taskProgress(task.id)>=task.target&&!game.tasksClaimed.includes(task.id)).length+
     (!game.lastDailyClaimAt||new Date(game.lastDailyClaimAt).toDateString()!==new Date().toDateString()?1:0);
   const pageTitle=tab==='floor'?active.name:tab==='facilities'?'FACILITIES':tab==='rd'?'R&D':tab==='team'?'MY TEAM':'SHOP';
-  const notify=(message:string)=>{setNotice(message);setTimeout(()=>setNotice(''),2200);};
+  const notify=useCallback((message:string)=>{setNotice(message);setTimeout(()=>setNotice(''),2200);},[]);
+  const [incomingPurchase,setIncomingPurchase]=useState<Purchase|null>(null);
+  const [iapBusy,setIapBusy]=useState(false),[iapRestoreBusy,setIapRestoreBusy]=useState(false);
+  const [iapBillingReady,setIapBillingReady]=useState(false),[iapStatus,setIapStatus]=useState('Connecting to Google Play…');
+  const processedPurchaseTokens=useRef(new Set<string>());
+  const initialRestoreStarted=useRef(false);
+  const {
+    connected:iapConnected,products:iapProducts,fetchProducts:iapFetchProducts,
+    requestPurchase:iapRequestPurchase,finishTransaction:iapFinishTransaction,
+  }=useIAP({
+    autoFinishTransactions:false,
+    onPurchaseSuccess:(purchase)=>setIncomingPurchase(purchase),
+    onPurchaseError:(error)=>{setIapBusy(false);notify(error.message||'Google Play purchase was cancelled or failed.');},
+    onError:(error)=>notify(error.message||'Google Play billing is unavailable.'),
+  });
+
+  const restorePlayPurchases=useCallback(async(announce=true)=>{
+    if(!iapConnected||!iapBillingReady){if(announce)notify('Google Play purchases are not ready on this build.');return;}
+    setIapRestoreBusy(true);
+    try{
+      const purchases=await getAvailablePurchases();
+      const verifiedPerks:string[]=[];
+      for(const purchase of purchases){
+        const supported=Object.values(PLAY_PRODUCT_IDS).includes(purchase.productId as typeof PLAY_PRODUCT_IDS[keyof typeof PLAY_PRODUCT_IDS]);
+        if(purchase.store!=='google'||!supported)continue;
+        const verification=await verifyGooglePlayPurchase(purchase);
+        if(!verification.verified)continue;
+        verifiedPerks.push(...verification.entitlements);
+        if(purchase.isAcknowledgedAndroid!==true){
+          await iapFinishTransaction({purchase,isConsumable:false});
+        }
+      }
+      if(verifiedPerks.length>0){
+        await useGameStore.getState().applyVerifiedEntitlements(verifiedPerks);
+      }
+      setIapStatus('Google Play ownership checked. Verified products are active.');
+      if(announce)notify(verifiedPerks.length>0?'Verified purchases restored.':'No active purchases were found for this Google Play account.');
+    }catch(error){
+      if(announce)notify(error instanceof Error?error.message:'Purchase restoration could not be verified.');
+    }finally{
+      setIapRestoreBusy(false);
+    }
+  },[iapConnected,iapBillingReady,iapFinishTransaction,notify]);
+
+  const startStorePurchase=(productId:string)=>{
+    if(!ENABLE_PLAY_BILLING||!iapConnected||!iapBillingReady||iapBusy||iapRestoreBusy)return;
+    setIapBusy(true);
+    void iapRequestPurchase({
+      request:{google:{skus:[productId]}},
+      type:'in-app',
+    }).catch(()=>{
+      setIapBusy(false);
+      notify('Google Play could not start this purchase. No entitlement was granted.');
+    });
+  };
+
+  useEffect(()=>{
+    if(!ENABLE_PLAY_BILLING){setIapStatus('Google Play Billing is disabled in this build.');return;}
+    if(!iapConnected){setIapBillingReady(false);setIapStatus('Google Play Store is not connected.');return;}
+    let active=true;
+    setIapStatus('Checking store products and server verification…');
+    void Promise.all([
+      iapFetchProducts({skus:Object.values(PLAY_PRODUCT_IDS),type:'in-app'}),
+      checkGooglePlayBillingReady(),
+    ]).then(([,ready])=>{
+      if(!active)return;
+      setIapBillingReady(ready);
+      setIapStatus(ready?'Google Play billing is ready.':'Play products or server verification are not configured.');
+    }).catch(()=>{
+      if(!active)return;
+      setIapBillingReady(false);
+      setIapStatus('Google Play billing could not be initialized.');
+    });
+    return()=>{active=false;};
+  },[iapConnected,iapFetchProducts]);
+
+  useEffect(()=>{
+    if(!iapConnected||!iapBillingReady||initialRestoreStarted.current)return;
+    initialRestoreStarted.current=true;
+    void restorePlayPurchases(false);
+  },[iapConnected,iapBillingReady,restorePlayPurchases]);
+
+  useEffect(()=>{
+    if(!incomingPurchase||!iapConnected)return;
+    const purchaseToken=incomingPurchase.purchaseToken||'';
+    if(!purchaseToken){setIapBusy(false);setIncomingPurchase(null);notify('Google Play did not return a purchase token.');return;}
+    const lockKey=incomingPurchase.productId+':'+purchaseToken;
+    if(processedPurchaseTokens.current.has(lockKey))return;
+    processedPurchaseTokens.current.add(lockKey);
+    let active=true,entitlementSaved=false;
+    setIapBusy(true);
+    void (async()=>{
+      try{
+        const verification=await verifyGooglePlayPurchase(incomingPurchase);
+        if(!verification.verified){
+          notify(verification.purchaseState==='pending'
+            ? 'Payment is pending in Google Play. No item has been granted yet.'
+            : 'Google Play has not confirmed this purchase. No item has been granted.');
+          return;
+        }
+        await useGameStore.getState().applyVerifiedEntitlements(verification.entitlements);
+        entitlementSaved=true;
+        if(incomingPurchase.isAcknowledgedAndroid!==true){
+          await iapFinishTransaction({purchase:incomingPurchase,isConsumable:false});
+        }
+        if(active)notify('Purchase verified and activated.');
+      }catch(error){
+        if(active)notify(entitlementSaved
+          ? 'Purchase verified and saved. Google Play transaction completion needs retry.'
+          : error instanceof Error?error.message:'Purchase verification failed. No entitlement was granted.');
+      }finally{
+        processedPurchaseTokens.current.delete(lockKey);
+        if(active){setIapBusy(false);setIncomingPurchase(null);}
+      }
+    })();
+    return()=>{active=false;};
+  },[incomingPurchase,iapConnected,iapFinishTransaction,notify]);
   const revealPull=(name:string,kind:'engineer'|'equipment')=>{
     gameAudio.play('gacha_open');
     const engineer=ENGINEERS.find(item=>name.startsWith(item.name));
@@ -253,24 +372,27 @@ export function GameApp(){
   const shop=()=> <ScrollView contentContainerStyle={S.content}>
     <Text style={S.title}>Shop</Text>
     <Card>
-      <Text style={S.eyebrow}>GOOGLE PLAY STORE · NOT CONNECTED</Text>
-      <Text style={S.label}>Real purchases will appear here once the Play products and server verification are configured.</Text>
-      <Text style={S.sub}>No local test grants, placeholder prices, or imported purchase entitlements are accepted.</Text>
-      {SHOP_OFFERS.map(offer=><View key={offer.id} style={{gap:6}}>
-        <Image source={ARTWORK.banners[offer.id]} style={{width:'100%',height:96,borderRadius:12}} resizeMode="cover"/>
-        <View style={S.row}><View style={{flex:1}}><Text style={S.label}>{offer.title}</Text><Text style={S.sub}>{offer.detail}</Text><Text style={S.tiny}>{offer.purchaseType}</Text></View><Text style={S.good}>NOT AVAILABLE</Text></View>
-        <Btn title="NOT AVAILABLE YET" disabled={true} kind="soft" onPress={()=>notify('Google Play Billing is not configured. No purchase was opened.')}/>
-      </View>)}
+      <Text style={S.eyebrow}>GOOGLE PLAY · ONE-TIME PURCHASES</Text>
+      <Text style={S.label}>{iapStatus}</Text>
+      <Text style={S.sub}>Prices come directly from Google Play for this account and region. Purchases activate only after server verification.</Text>
+      {SHOP_OFFERS.map(offer=>{
+        const product=iapProducts.find(item=>item.id===offer.productId&&item.store==='google');
+        const owned=game.ownedPerks.includes(offer.id);
+        const price=product?.displayPrice;
+        const enabled=ENABLE_PLAY_BILLING&&iapConnected&&iapBillingReady&&Boolean(product)&&!iapBusy&&!iapRestoreBusy&&!owned;
+        return <View key={offer.id} style={{gap:6}}>
+          <Image source={ARTWORK.banners[offer.id]} style={{width:'100%',height:96,borderRadius:12}} resizeMode="cover"/>
+          <View style={S.row}><View style={{flex:1}}><Text style={S.label}>{offer.title}</Text><Text style={S.sub}>{offer.detail}</Text><Text style={S.tiny}>LIFETIME · ONE-TIME · NON-CONSUMABLE</Text></View><Text style={S.good}>{owned?'OWNED':price||'NOT AVAILABLE IN PLAY'}</Text></View>
+          <Btn title={owned?'PURCHASED':enabled?'BUY · '+price:iapBusy?'PURCHASE IN PROGRESS':'NOT AVAILABLE YET'} disabled={!enabled} kind="soft" onPress={()=>startStorePurchase(offer.productId)}/>
+        </View>;
+      })}
     </Card>
     <Card>
-      <Text style={S.eyebrow}>OPTIONAL STORE ITEMS</Text>
-      <Text style={S.sub}>Gem and credit bundles will be listed only when fixed Google Play product IDs and verified delivery are ready.</Text>
-      <Btn title="IN-APP PURCHASES NOT CONFIGURED" disabled={true} kind="soft" onPress={()=>notify('No purchase was opened.')}/>
+      <Text style={S.eyebrow}>CONSUMABLE ITEMS</Text>
+      <Text style={S.sub}>Gem and credit packs will be added only after verified one-time delivery and duplicate-purchase protection are ready.</Text>
     </Card>
     <Text style={S.tiny}>{rewardPolicyLabel}</Text>
-  </ScrollView>;
-
-  const content=loadError
+  </ScrollView>;  const content=loadError
     ? <View style={[S.content,{flex:1,justifyContent:'center'}]}><Card>
         <Text style={S.title}>Saved progress needs recovery</Text>
         <Text style={S.sub}>{loadError}</Text>
@@ -489,7 +611,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,r
 <Text style={S.tiny}>Cloud sync never runs automatically. Upload and restore require confirmation. Local AsyncStorage remains the offline source of truth.</Text>
 {!!cloudNote&&<Text style={S.good}>{cloudNote}</Text>}
 </Card>
-</> : <><Text style={S.eyebrow}>INTERNAL BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL GAMEPLAY · LIVE SERVICES NOT CONNECTED</Text><Text style={S.sub}>Progress is saved on this device. Export your JSON save before reinstalling or resetting progress.</Text><Text style={S.sub}>Cloud Save remains disabled until database-enforced player isolation is implemented and reviewed.</Text><Text style={S.sub}>No simulated videos, fake purchase grants, or local No Ads entitlements are available. Real rewarded ads and Google Play purchases remain disabled until their production providers, consent, store products, and server-side verification are configured.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){store.replace(imported);replaced=true;await persistSave(useGameStore.getState().game);notify('Save imported successfully');}}catch(error){if(replaced){store.replace(previous);await persistSave(useGameStore.getState().game).catch(()=>undefined);}Alert.alert('Import rejected',error instanceof Error?error.message:'This save could not be imported. Your current progress was preserved.');}finally{setCloudBusy(false);}}}/><Btn title="RESTORE PURCHASES · NOT CONFIGURED" kind="soft" disabled={true} onPress={()=>notify('Purchase restoration is unavailable until Google Play ownership verification is configured.')}/><Btn title="RESET PROGRESS" disabled={cloudBusy} onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Export your save as JSON first if you may want to restore it later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset().then(close).catch(()=>Alert.alert('Reset incomplete','The game was reset in memory, but the local storage update could not be confirmed. Keep the app open and try again.'));}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · {RELEASE_CHANNEL} BUILD · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','This internal build stores game progress locally on this device. Cloud Save, rewarded advertising, and Google Play purchases are not active. No simulated ad videos or fake purchase grants are used. Export your save as JSON before uninstalling or resetting the app. Review the published privacy policy before any future online services are enabled.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
+</> : <><Text style={S.eyebrow}>INTERNAL BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL GAMEPLAY · LIVE SERVICES NOT CONNECTED</Text><Text style={S.sub}>Progress is saved on this device. Export your JSON save before reinstalling or resetting progress.</Text><Text style={S.sub}>Cloud Save remains disabled until database-enforced player isolation is implemented and reviewed.</Text><Text style={S.sub}>No simulated videos, fake purchase grants, or local No Ads entitlements are available. Real rewarded ads and Google Play purchases remain disabled until their production providers, consent, store products, and server-side verification are configured.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){store.replace(imported);replaced=true;await persistSave(useGameStore.getState().game);notify('Save imported successfully');}}catch(error){if(replaced){store.replace(previous);await persistSave(useGameStore.getState().game).catch(()=>undefined);}Alert.alert('Import rejected',error instanceof Error?error.message:'This save could not be imported. Your current progress was preserved.');}finally{setCloudBusy(false);}}}/><Btn title={iapRestoreBusy?'CHECKING GOOGLE PLAY…':'RESTORE GOOGLE PLAY PURCHASES'} kind="soft" disabled={!iapConnected||!iapBillingReady||iapRestoreBusy||iapBusy} onPress={()=>void restorePlayPurchases(true)}/><Text style={S.tiny}>{iapStatus}</Text><Btn title="RESET PROGRESS" disabled={cloudBusy} onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Export your save as JSON first if you may want to restore it later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset().then(close).catch(()=>Alert.alert('Reset incomplete','The game was reset in memory, but the local storage update could not be confirmed. Keep the app open and try again.'));}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · {RELEASE_CHANNEL} BUILD · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','This internal build stores game progress locally on this device. Cloud Save, rewarded advertising, and Google Play purchases are not active. No simulated ad videos or fake purchase grants are used. Export your save as JSON before uninstalling or resetting the app. Review the published privacy policy before any future online services are enabled.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
     if(modal==='whatsnew')return <><Text style={S.title}>What’s New · v{CONTENT_VERSION}</Text><Card><Text style={S.label}>New ECE production progression</Text><Text style={S.sub}>Sectors unlock in order, and each facility has its own engineering station flow.</Text><Text style={S.label}>Expanded engineer mastery</Text><Text style={S.sub}>The 16-engineer roster, Wildcard Shards, and uncapped post-star mastery feed the income model.</Text><Text style={S.label}>Offline audio and daily tasks</Text><Text style={S.sub}>Locally generated sound effects and a 48-second ambient loop are bundled with the game. Daily tasks now show icons, pluralized progress, a midnight reset, and a 10-gem reward cap.</Text><Text style={S.label}>Patent Tree effects</Text><Text style={S.sub}>Faster Start, extra batch capacity, base yield, improved drop rates, automatic upgrades, and the 24-hour offline cap now have functional effects.</Text><Text style={S.label}>New visual asset library</Text><Text style={S.sub}>ECE engineer portraits, role badges, equipment illustrations, sector art, shop banners, currency icons, and tactile hardware UI artwork are now bundled locally for offline use.</Text><Text style={S.label}>Production integrations in progress</Text><Text style={S.sub}>The internal build keeps core gameplay and local saves available while real rewarded advertising, Google Play purchases, and Cloud Save are completed. Simulated ad videos, fake purchase grants, and local paid entitlements are not available. Export a JSON backup before reinstalling or resetting the app.</Text></Card><Btn title="LET'S BUILD" onPress={()=>{store.replace({...game,lastSeenContentVersion:CONTENT_VERSION});close();}}/></>;
     return <><Text style={S.title}>Bench to Fab</Text><Btn title="CLOSE" onPress={close}/></>;
   };

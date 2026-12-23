@@ -176,3 +176,16 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Import a valid exported JSON save under 2 MB and confirm it replaces the active save.
 - [ ] Attempt to import a JSON file larger than 2 MB and confirm the app rejects it before parsing, leaving current progress unchanged.
 - [ ] Confirm empty, unreadable, and malformed JSON files are rejected without overwriting the current save or its last-known-good backup.
+
+
+## Google Play Billing implementation checks
+
+- [ ] Confirm Expo IAP is compiled into a new Android custom build; Expo Go is not sufficient.
+- [ ] Confirm `autoFinishTransactions: false` prevents automatic acknowledgement before server verification.
+- [ ] Confirm the Shop displays only Google Play `displayPrice` and disables offers absent from the connected store catalog.
+- [ ] Confirm pending and cancelled purchases grant no item and are not acknowledged.
+- [ ] Confirm a PURCHASED token is verified against ProductPurchaseV2 for the fixed app package and exact SKU before its entitlement is saved.
+- [ ] Confirm non-consumable acknowledgement happens only after local entitlement persistence.
+- [ ] Confirm startup and Settings restoration verify each owned non-consumable before restoring its effect.
+- [ ] Confirm network/Play/server failures preserve previous verified ownership and leave unverified purchases unfinished for retry.
+- [ ] Test purchase, reinstall, restore, acknowledgement, refunds, and duplicate callbacks on a physical Android device using a Play license tester account.

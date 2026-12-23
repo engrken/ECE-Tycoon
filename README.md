@@ -160,3 +160,6 @@ Planned monetization is opt-in rewarded video only, with a ceiling of three impr
 
 
 **Production monetization gap:** Prior local mock ownership has been removed through save schema v11. Imported JSON cannot establish a purchase entitlement. Real purchase restoration, Play purchase-token verification, refund/revocation handling, and consent/age review are not implemented. Do not ship real ads or accept payments until the requirements in [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) are completed.
+
+
+**Google Play Billing source integration:** The Android app now uses `expo-iap` for product discovery, localized pricing, purchase callbacks, server verification, acknowledgement after entitlement persistence, and ownership restoration. This is a native dependency and requires a fresh Android build. The billing UI remains gated until Play Console products, service-account credentials, the review-only purchase table, and the backend deployment are ready. No build or deploy was triggered.

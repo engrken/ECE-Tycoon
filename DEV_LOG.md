@@ -590,3 +590,13 @@
 - Added fixed product ID mappings in the app catalog; no prices were invented and no live purchase UI was enabled.
 - Play Console product setup, Developer API permissions, purchase restoration, refund/voided-purchase and RTDN reconciliation, native `expo-iap` integration, and physical-device QA remain pending.
 - No secrets, Play Console products, Neon changes, Vercel deployments, or GitHub Actions workflows were created or changed.
+
+
+## 2026-12-23 — Android Play Billing client and ProductPurchaseV2 alignment
+
+- Added the native `expo-iap` client flow: connect to Google Play, fetch fixed one-time products, show live localized `displayPrice`, listen for purchase callbacks, verify each token with the backend, persist the verified entitlement, then acknowledge through `finishTransaction`.
+- Explicitly set `autoFinishTransactions: false` so the SDK cannot acknowledge an unverified purchase automatically.
+- Added startup restoration and a manual Restore Google Play Purchases action. A temporary store/backend error does not clear prior verified ownership.
+- Updated the backend to Google Play ProductPurchaseV2, plus a status endpoint that checks server OAuth access and the purchase-token table.
+- Requires Play Console SKUs, service-account access, review-only SQL application, backend deployment, and a fresh Android build. Refund/voided-purchase/RTDN reconciliation remains incomplete.
+- No build, GitHub Actions workflow, Neon change, Vercel deployment, Play Console setup, or paid service was triggered.

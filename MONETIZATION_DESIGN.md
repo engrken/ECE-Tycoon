@@ -67,3 +67,10 @@ No live ad or billing credentials, store configuration, database mutation, deplo
 ## Server source foundation
 
 The backend now contains a source-only `billing/verify` route. It signs a short-lived server-side JWT with a Google Play service-account key, queries the Android Publisher products purchase endpoint for the app's fixed package/product/token, accepts only PURCHASED state, records only a SHA-256 token hash, and acknowledges the non-consumable purchase before returning the mapped entitlement. The required `play_purchase_tokens` SQL is review-only and has not been applied. This endpoint is not live until the Play Console SKUs, service account, server secrets, and database table exist. The mobile native billing listener/restore path and refund/voided-purchase/RTDN reconciliation are still missing.
+
+
+## Android Google Play Billing client
+
+The Android app uses `expo-iap` / OpenIAP for one-time products. It queries localized product metadata and `displayPrice` from Google Play; no local price is authoritative. Purchase callbacks send the Play purchase token to the ProductPurchaseV2 backend verifier. Only an exact product in PURCHASED state returns an entitlement. The app persists that entitlement, then calls `finishTransaction({ isConsumable: false })` to acknowledge the non-consumable. `autoFinishTransactions` is disabled so the native module cannot acknowledge before server verification.
+
+On launch and from Settings, the app queries products still owned by the Google Play account and re-verifies each. A temporary store/backend failure does not clear existing local ownership. Refund/voided-purchase reconciliation remains a release blocker; startup restoration does not replace RTDN or the Voided Purchases API.
