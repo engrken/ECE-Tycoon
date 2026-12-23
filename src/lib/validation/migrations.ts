@@ -23,7 +23,7 @@ const defaults: GameState = {
   dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
   totalResearchPurchased: 0, totalFacilityUnlocks: 0,
   patentNodes: [], settings: { music: 55, sounds: 75, mute: false, haptics: true, unitPaths: true },
-  lastSeenContentVersion: ''
+  lastSeenContentVersion: '', tutorialCompleted: false
 };
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -182,7 +182,14 @@ function migrateV10ToV11(source: Record<string, unknown>): Record<string, unknow
     saveVersion: 11
   };
 }
+function migrateV11ToV12(source: Record<string, unknown>): Record<string, unknown> {
+  // Existing players have already passed the first-run flow; do not interrupt
+  // their established saves with a mandatory tutorial after updating.
+  return { ...source, tutorialCompleted: true, saveVersion: 12 };
+}
+
 export function migrateSave(raw: unknown): GameState {
+  const isFreshSave = raw == null || (typeof raw === 'object' && !Array.isArray(raw) && Object.keys(raw).length === 0);
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
   if (old.saveVersion !== undefined && (typeof old.saveVersion !== 'number' || !Number.isInteger(old.saveVersion) || old.saveVersion < 0)) {
@@ -203,6 +210,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 8) migrated = migrateV8ToV9(migrated);
     else if (version === 9) migrated = migrateV9ToV10(migrated);
     else if (version === 10) migrated = migrateV10ToV11(migrated);
+    else if (version === 11) migrated = migrateV11ToV12(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -210,6 +218,8 @@ export function migrateSave(raw: unknown): GameState {
   const current = { ...defaults, ...migrated } as GameState;
   current.saveVersion = SAVE_SCHEMA_VERSION;
   current.contentVersion = CONTENT_VERSION;
+  current.tutorialCompleted = isFreshSave ? false
+    : typeof old.tutorialCompleted === 'boolean' ? old.tutorialCompleted : true;
   if (typeof current.activeCountryId !== 'string' || !COUNTRY_CAMPAIGNS.some(country => country.id === current.activeCountryId && country.status === 'active')) current.activeCountryId = INITIAL_COUNTRY_ID;
   current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.upgradeLevels) };
   current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.rdLevels) };
