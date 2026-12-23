@@ -70,8 +70,8 @@ export function GameApp(){
   const [group,setGroup]=useState<UpgradeGroup>('FACILITY'),[sector,setSector]=useState(1);
   const [teamMode,setTeamMode]=useState('ENGINEERS'),[category,setCategory]=useState('Bench');
   const [reveal,setReveal]=useState(''),[notice,setNotice]=useState(''),[adSeconds,setAdSeconds]=useState(5);
-  const [busy,setBusy]=useState(false),[cancelled,setCancelled]=useState(false);
-  const dot=new Animated.Value(0),saveTimer=useRef<ReturnType<typeof setTimeout>|null>(null),previousLevel=useRef(1);
+  const [busy,setBusy]=useState(false),cancelled=useRef(false);
+  const dot=useRef(new Animated.Value(0)).current,saveTimer=useRef<ReturnType<typeof setTimeout>|null>(null),previousLevel=useRef(1);
   const income=useMemo(()=>incomePerMinute(game),[game]);
   const active=FACILITIES.find(f=>f.id===game.activeFacilityId)||FACILITIES[0];
   const notify=(message:string)=>{setNotice(message);setTimeout(()=>setNotice(''),2200);};
@@ -86,11 +86,11 @@ export function GameApp(){
   useEffect(()=>{const animation=Animated.loop(Animated.timing(dot,{toValue:1,duration:4200,useNativeDriver:true}));animation.start();return()=>animation.stop();},[]);
 
   const reward=async(kind:'income'|'speed'|'gem'|'engineer'|'equipment')=>{
-    if(busy)return;setBusy(true);setCancelled(false);setAdSeconds(5);setModal('ad');
+    if(busy)return;setBusy(true);cancelled.current=false;setAdSeconds(5);setModal('ad');
     let seconds=5;const timer=setInterval(()=>{seconds=Math.max(0,seconds-1);setAdSeconds(seconds);},1000);
     try{
       const result=game.ownedPerks.includes('no-forced-ads')?{completed:true}:await adService.showRewarded();
-      if(result.completed&&!cancelled){
+      if(result.completed&&!cancelled.current){
         const s=useGameStore.getState();
         if(kind==='income'||kind==='speed'){s.applyBoost(kind);notify(`${kind==='income'?'Income':'Speed'} x2 active for 2 minutes`);}
         else if(kind==='gem')notify(s.claimDailyGems()?'+5 Silicon Cores':'Daily gem claim limit reached');
@@ -98,7 +98,7 @@ export function GameApp(){
         else {setReveal(s.pullEquipment(0,true));setModal('reveal');}
         void successHaptic(game.settings.haptics);
       }
-    }finally{clearInterval(timer);setBusy(false);if(!cancelled)setModal(current=>current==='ad'?null:current);}
+    }finally{clearInterval(timer);setBusy(false);if(!cancelled.current)setModal(current=>current==='ad'?null:current);}
   };
   const purchase=(id:string,title:string)=>Alert.alert('Test Purchase',`Simulated mode only. ${title} will be granted locally; no payment is made.`,[{text:'Cancel',style:'cancel'},{text:'Confirm',onPress:()=>{useGameStore.getState().buyMockProduct(id);notify(`${title} added`);}}]);
 
@@ -173,7 +173,7 @@ export function GameApp(){
     <View style={{flex:1}}>{hydrated?content:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><ActivityIndicator color={C.blue}/><Text style={S.sub}>Opening your workshop…</Text></View>}</View>
     <View style={S.dock}>{TABS.map(t=><Pressable key={t.id} onPress={()=>setTab(t.id)} style={[S.tab,tab===t.id&&S.tabActive]}><Text style={S.tabIcon}>{t.icon}</Text><Text style={[S.tabText,tab===t.id&&{color:C.blue}]}>{t.label}</Text></Pressable>)}</View>
     {!!notice&&<View style={{position:'absolute',bottom:72,alignSelf:'center',backgroundColor:C.ink,paddingHorizontal:16,paddingVertical:10,borderRadius:20}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{notice}</Text></View>}
-    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} reveal={reveal} notify={notify} adSeconds={adSeconds} cancelAd={()=>setCancelled(true)}/>
+    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} reveal={reveal} notify={notify} adSeconds={adSeconds} cancelAd={()=>{cancelled.current=true;}}/>
   </View></SafeAreaView>;
 }
 
