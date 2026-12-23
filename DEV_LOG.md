@@ -1,3 +1,10 @@
+## 2026-12-23 — Gacha pool integrity
+
+- Hardened rarity selection so a requested rarity with no configured items now fails explicitly rather than silently awarding an item from a different rarity.
+- Validated the current catalog distribution: engineers have 3 Common / 6 Rare / 4 Epic / 3 Legendary; equipment has 7 Common / 9 Rare / 6 Epic / 2 Legendary entries.
+- Added regression coverage confirming all displayed rarity pools resolve to matching items and invalid random-source values are rejected before a reward is selected.
+- No gacha percentages, item stats, drop weights, gem prices, or existing player balances were changed. Test execution remains pending; no Actions workflow was triggered.
+
 ## 2026-12-23 — Testable Tape-Out prestige calculation
 
 - Extracted Tape-Out threshold, Patent Credit award, Faster Start opening balance, and national factory reset into the pure game-engine function calculateTapeOut.
