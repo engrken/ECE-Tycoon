@@ -7,7 +7,17 @@ import { validateSave } from '../validation/saveSchema';
 import type { GameState } from '../../types/game';
 
 const KEY = '@bench-to-fab/save';
+
 const BACKUP_KEY = '@bench-to-fab/save:last-known-good';
+
+// Serialize primary-save writes and clears so a delayed checkpoint cannot
+// overwrite a newer restore or recreate a save after an explicit reset.
+let saveWriteQueue: Promise<void> = Promise.resolve();
+function enqueueSaveWrite(operation: () => Promise<void>): Promise<void> {
+  const next = saveWriteQueue.then(operation, operation);
+  saveWriteQueue = next.catch(() => undefined);
+  return next;
+}
 function decodeSave(raw: string): GameState { return validateSave(migrateSave(JSON.parse(raw))); }
 
 export async function loadSave(): Promise<GameState | null> {
@@ -38,13 +48,16 @@ export async function loadSave(): Promise<GameState | null> {
     }
   }
 }
-export async function persistSave(state: GameState) {
-  const current = await AsyncStorage.getItem(KEY);
-  if (current) {
-    try { decodeSave(current); await AsyncStorage.setItem(BACKUP_KEY, current); }
-    catch { /* Do not replace a known-good recovery copy with a corrupted primary save. */ }
-  }
-  await AsyncStorage.setItem(KEY, JSON.stringify({ ...state, lastSavedAt: Date.now() }));
+export function persistSave(state: GameState): Promise<void> {
+  const snapshot = { ...state, lastSavedAt: Date.now() };
+  return enqueueSaveWrite(async () => {
+    const current = await AsyncStorage.getItem(KEY);
+    if (current) {
+      try { decodeSave(current); await AsyncStorage.setItem(BACKUP_KEY, current); }
+      catch { /* Do not replace a known-good recovery copy with a corrupted primary save. */ }
+    }
+    await AsyncStorage.setItem(KEY, JSON.stringify(snapshot));
+  });
 }
 export async function exportSave(state: GameState) {
   if (!FileSystem.documentDirectory) throw new Error('Local documents storage is unavailable.');
@@ -58,4 +71,6 @@ export async function importSave(): Promise<GameState | null> {
   if (picked.canceled || !picked.assets?.[0]) return null;
   return decodeSave(await FileSystem.readAsStringAsync(picked.assets[0].uri));
 }
-export async function clearSave() { await AsyncStorage.multiRemove([KEY, BACKUP_KEY]); }
+export function clearSave(): Promise<void> {
+  return enqueueSaveWrite(() => AsyncStorage.multiRemove([KEY, BACKUP_KEY]));
+}
