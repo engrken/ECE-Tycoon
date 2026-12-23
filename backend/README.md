@@ -15,7 +15,7 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 - `GET /api/cloud/health` — database connectivity check; returns no database details.
 - `POST /api/cloud/session` — creates an anonymous guest identity and returns a one-time opaque device token.
 - `GET /api/cloud/session` — validates the current device token.
-- `DELETE /api/cloud/session` — revokes the current token. The first app milestone does not expose a sign-out control.
+- `DELETE /api/cloud/session` — permanently deletes the guest account, all its sessions, and its cloud save. Requires a currently valid, non-revoked session token; expired or revoked tokens receive HTTP 401.
 - `GET /api/cloud/save` — retrieves the current guest save, if one exists.
 - `PUT /api/cloud/save` — creates or updates a save with an expected revision. A stale revision returns HTTP 409 instead of overwriting a newer copy.
 
@@ -23,8 +23,8 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 
 - Guest accounts do not require an email address, phone number, or profile.
 - Only SHA-256 token hashes are stored in Neon. The raw token is returned once and kept in Expo SecureStore on the device.
-- Guest tokens expire after 365 days of inactivity and are renewed whenever a valid cloud-save API operation is used.
-- Guest creation is limited to 50 attempts per hour per network address to accommodate shared school and campus networks. The rate-limit table stores only a keyed HMAC-SHA-256 fingerprint of the client address, not the address itself. The HMAC pepper is the Production-only Vercel Secret `GAME_API_RATE_LIMIT_PEPPER`.
+- Guest tokens expire after 365 days of inactivity and are renewed whenever a valid cloud-save API operation is used. After a session expires, its cloud data remains stored for at least 30 days but is no longer accessible with that expired token. A bounded cleanup runs at most once per hour when a new guest session is successfully requested, removing at most 50 expired guest accounts and 100 old rate-limit fingerprints per pass. Cleanup is opportunistic and can happen later than the 30-day minimum.
+- Guest creation is limited to 50 attempts per hour per network address to accommodate shared school and campus networks. Rejected attempts do not trigger data-cleanup queries. The cleanup uses a reserved maintenance marker in the rate-limit table and an index on `window_started_at`. The API uses Vercel's platform-provided `x-forwarded-for` / `x-real-ip` client-IP headers (Vercel documents that it overwrites `x-forwarded-for` to prevent spoofing). The rate-limit table stores only a keyed HMAC-SHA-256 fingerprint, not the address itself. The HMAC pepper is the Production-only Vercel Secret `GAME_API_RATE_LIMIT_PEPPER`.
 - Save upload is limited to 256 KiB and accepts the current game save schema version 4.
 - Database access remains server-side. The app never connects directly to Postgres.
 - Cloud save is manual and optional. It never runs in the background and never replaces the local save automatically. Players can permanently delete their guest account and remote save from Settings; this does not affect the local save.

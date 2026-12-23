@@ -205,6 +205,67 @@ async function findGuestId(db: Pool, request: Request): Promise<string | null> {
   return session?.guestId ?? null;
 }
 
+async function pruneExpiredCloudData(db: Pool): Promise<void> {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+
+    // The reserved marker claims a global maintenance slot at most once per hour.
+    const maintenance = await client.query<{ clientHash: string }>(
+      `INSERT INTO game_cloud.guest_session_limits AS maintenance_slot
+         (client_hash, window_started_at, attempts)
+       VALUES ($1, now(), 1)
+       ON CONFLICT (client_hash) DO UPDATE
+         SET window_started_at = now(), attempts = 1
+       WHERE maintenance_slot.window_started_at <= now() - interval '1 hour'
+       RETURNING client_hash AS "clientHash"`,
+      ['ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'],
+    );
+
+    if (maintenance.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return;
+    }
+
+    // Retain inaccessible expired guest data for at least 30 days after expiry.
+    await client.query(
+      `DELETE FROM game_cloud.guest_accounts AS account
+        WHERE account.id IN (
+          SELECT candidate.id
+            FROM game_cloud.guest_accounts AS candidate
+           WHERE NOT EXISTS (
+             SELECT 1
+               FROM game_cloud.guest_sessions AS session
+              WHERE session.guest_id = candidate.id
+                AND session.revoked_at IS NULL
+                AND session.expires_at > now() - interval '30 days'
+           )
+           ORDER BY candidate.created_at ASC
+           LIMIT 50
+        )`,
+    );
+
+    // Rate-limit fingerprints are no longer useful after the one-hour window.
+    await client.query(
+      `DELETE FROM game_cloud.guest_session_limits AS rate_limit
+        WHERE rate_limit.client_hash IN (
+          SELECT stale.client_hash
+            FROM game_cloud.guest_session_limits AS stale
+           WHERE stale.window_started_at < now() - interval '48 hours'
+           ORDER BY stale.window_started_at ASC
+           LIMIT 100
+        )`,
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function createGuestSession(db: Pool, request: Request): Promise<Response> {
   const clientAddress =
     request.headers.get('x-forwarded-for')?.trim() ||
@@ -239,6 +300,11 @@ async function createGuestSession(db: Pool, request: Request): Promise<Response>
     return json(429, { error: 'guest_creation_rate_limited', message: 'Too many guest accounts were requested from this network. Try again later.' });
   }
 
+  try {
+    await pruneExpiredCloudData(db);
+  } catch (cleanupError) {
+    console.error('[ece-tycoon-cloud-api] cleanup failed', cleanupError instanceof Error ? cleanupError.name : 'unknown_error');
+  }
   const token = randomBytes(32).toString('base64url');
   const tokenHash = sha256(token);
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
@@ -284,17 +350,22 @@ async function sessionRoute(db: Pool, request: Request): Promise<Response> {
   const tokenHash = sha256(token);
 
   if (request.method === 'DELETE') {
-    await db.query(
+    const deleted = await db.query<{ id: string }>(
       `DELETE FROM game_cloud.guest_accounts
         WHERE id = (
           SELECT guest_id
             FROM game_cloud.guest_sessions
            WHERE token_hash = $1
+             AND revoked_at IS NULL
+             AND expires_at > now()
            LIMIT 1
-        )`,
+        )
+        RETURNING id::text AS id`,
       [tokenHash],
     );
-    return empty(204);
+    return deleted.rows.length
+      ? empty(204)
+      : json(401, { error: 'session_expired_or_revoked' });
   }
 
   const session = await findGuestSession(db, token);

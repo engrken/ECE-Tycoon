@@ -210,10 +210,17 @@
 - Corrected optimistic concurrency: revision 0 now uses insert-if-absent, while positive revisions use update-only-if-current-revision-matches. Stale creation and stale updates now return HTTP 409.
 - Added a streaming request-body limit so chunked requests cannot bypass the 264 KiB request cap by omitting `Content-Length`.
 - Reduced the Vercel Postgres pool to one connection per function instance and added safe idle-client error logging.
-- Active guest API requests now refresh the 180-day expiry and `last_used_at`; expired sessions are cleared from SecureStore and the Settings panel returns to the enable-session state.
+- Active guest API requests now refresh the 365-day inactivity expiry and `last_used_at`; expired sessions are cleared from SecureStore and the Settings panel returns to the enable-session state.
 - Added explicit `@types/node` and backend Zod dependencies to make the backend TypeScript environment self-contained.
 - Regenerated the Production rate-limit HMAC pepper using a cryptographically secure random source. No secret value is written to the repository or app bundle.
 - TypeScript/package-install/runtime/device validation remains pending because this environment cannot reach GitHub/npm from the container. No GitHub Actions, Android build, or Vercel deployment was initiated.
 
 
 - Added an explicit destructive cloud-data deletion control. It removes the guest account and cascaded sessions/save, while retaining local AsyncStorage progress. Reset Progress now clarifies that the cloud copy remains unaffected.
+
+- Added bounded cleanup for expired guest accounts and stale rate-limit fingerprints. Expired guest data remains stored for a 30-day retention period but is not accessible after token expiry. Cleanup is limited to one transactional pass per hour, removing at most 50 expired guest accounts and 100 stale rate-limit rows per pass, using a reserved maintenance marker. Cleanup failures are logged without blocking guest-session creation. Added an index on the rate-limit window timestamp to support the cleanup scan. Requests rejected by the guest rate limit do not trigger cleanup.
+- Restricted guest-account deletion to a currently valid, non-revoked session. Expired/revoked bearer tokens receive HTTP 401 rather than deleting retained cloud data.
+
+- Validated the cleanup and active-token deletion SQL with Neon EXPLAIN (without executing the mutations) and verified the `ece_tycoon_api` role has the required DELETE/UPSERT privileges.
+
+- Added the `guest_session_limits_window_idx` index on `window_started_at` to support bounded cleanup of old rate-limit fingerprints. The DDL completed on the existing Neon main branch; the API role's delete and upsert privileges were verified.
