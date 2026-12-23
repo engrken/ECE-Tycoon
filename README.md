@@ -53,7 +53,7 @@ For a Play Store AAB:
 npm run build:aab
 ```
 
-Before the first EAS build, sign in to the `rupert2133s-team` Expo account and run `npm run eas:link` to link this local config to the existing `ece-tycoon` EAS project. This command links by account and slug; it should not create a second project when the supplied project exists. The Android package ID is `com.benchtofab.ecetycoon` and is intended as an editable placeholder. Configure the final app identity, signing ownership, privacy policy, support contact, store listing, and real billing/ad SDKs only after those decisions are confirmed.
+Before the first EAS build, sign in to the `rupert2133s-team` Expo account and run `npm run eas:link` to link this local config to the existing `ece-tycoon` EAS project. This command links by account and slug; it should not create a second project when the supplied project exists. The Android package ID is `com.benchtofab.ecetycoon`. Current source/content version: 1.0.4. Configure the final app identity, signing ownership, privacy policy, support contact, store listing, and real billing/ad SDKs only after those decisions are confirmed.
 
 ## Offline and monetization boundaries
 

@@ -119,3 +119,10 @@
 - Added a shared x1/x2 offline claim action with a hard maximum multiplier of 2. Claim ×2 uses the existing mock rewarded-ad adapter; the No Forced Ads entitlement bypasses its five-second mock countdown.
 - The Welcome Back card now shows elapsed hours/minutes, the offline time cap (8h base / 24h with Patent Tree), the standard Claim action, and Claim ×2 with its simulated reward.
 - Reset/import clears stale offline elapsed state. No server, account, or cloud dependency was added.
+
+
+## 2026-12-23 — Shop offer balance and v1.0.4 metadata
+
+- Master Engineers Pack grants four unique Rare/Epic engineer IDs (Mika, Aya, Bea, and Sam), applies +42% permanent global income, and applies the advertised +19.5% production service speed to batch throughput.
+- Credit bundles are dynamic: Workshop Starter = 10 minutes of current Income/Min, Factory Crate = 60 minutes, and Fab Capital = 280 minutes. Preview and mock grant use the same amount encoded in the product ID.
+- Updated the Master Engineers Pack description with its exact bonuses and synchronized Expo app, npm package, and content versions at 1.0.4.

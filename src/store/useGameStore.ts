@@ -71,7 +71,7 @@ export const useGameStore = create<Store>((set, get) => ({
     let next: GameState = {
       ...g, credits: g.credits + earned, runLifetimeCredits: g.runLifetimeCredits + earned,
       totalPlaySeconds: g.totalPlaySeconds + seconds, dailyPlaySeconds: g.dailyPlaySeconds + seconds,
-      batchProgress: g.batchProgress + seconds * (g.speedBoostEndsAt > now ? 2 : 1) *
+      batchProgress: g.batchProgress + seconds * (g.speedBoostEndsAt > now ? 2 : 1) * (g.ownedPerks.includes('master-engineers') ? 1.195 : 1) *
         (1 + (g.upgradeLevels.intake || 0) * .03 + (g.upgradeLevels.conveyor || 0) * .02 +
         (g.upgradeLevels['dispatch-speed'] || 0) * .12)
     };
@@ -184,7 +184,7 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   buyMockProduct: (id) => set(({ game }) => {
     let g = { ...game, ownedPerks: [...new Set([...game.ownedPerks, id])] };
-    if (id === 'master-engineers') g = { ...g, engineerIds: [...new Set([...g.engineerIds, 'mika','aya','raf','sam'])] };
+    if (id === 'master-engineers') g = { ...g, engineerIds: [...new Set([...g.engineerIds, 'mika','aya','bea','sam'])] };
     if (id.startsWith('gems-')) g = { ...g, gems: g.gems + Number(id.slice(5)) };
     if (id.startsWith('coins-')) g = { ...g, credits: g.credits + Number(id.slice(6)) };
     return { game: g };
