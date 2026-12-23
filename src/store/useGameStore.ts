@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { GameState } from '../types/game';
 import { migrateSave } from '../lib/validation/migrations';
 import { loadSave, persistSave, clearSave } from '../lib/adapters/storage';
-import { incomePerMinute, upgradeCost } from '../engine/economy';
+import { batchPayout, incomePerMinute, productionSpeedMultiplier, researchCost, stationProgressFraction, upgradeCost } from '../engine/economy';
 import { xpForNextLevel } from '../engine/progression';
 import { FACILITIES, getSectorUnlockStatus } from '../data/facilities';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
@@ -16,9 +16,33 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 
+type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
+
+function applyBatchCompletions(game: GameState, batches: number, now: number) {
+  const chance = Math.min(1, Math.max(0, game.upgradeLevels['instant-fix'] || 0) * 0.02);
+  let bonusBoards = 0;
+  for (let index = 0; index < batches; index += 1) {
+    if (Math.random() < chance) bonusBoards += 1;
+  }
+  const boards = batches * boardsPerBatch(game) + bonusBoards;
+  const payout = batchPayout(game, batches, now);
+  return {
+    bonusBoards,
+    game: {
+      ...game,
+      credits: game.credits + payout,
+      runLifetimeCredits: game.runLifetimeCredits + payout,
+      totalDispatches: game.totalDispatches + batches,
+      boardsInspected: game.boardsInspected + boards,
+      dailyDispatches: game.dailyDispatches + batches,
+      dailyBoardsInspected: game.dailyBoardsInspected + boards
+    }
+  };
+}
+
 type Store = {
   game: GameState; hydrated: boolean; offlineCredits: number; offlineElapsedMs: number; loadError: string | null;
-  init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => boolean; checkpoint: () => Promise<void>;
+  init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => StationActionResult | null; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
   claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
@@ -72,29 +96,30 @@ export const useGameStore = create<Store>((set, get) => ({
     let next: GameState = {
       ...g, credits: g.credits + earned, runLifetimeCredits: g.runLifetimeCredits + earned,
       totalPlaySeconds: g.totalPlaySeconds + seconds, dailyPlaySeconds: g.dailyPlaySeconds + seconds,
-      batchProgress: g.batchProgress + seconds * (g.speedBoostEndsAt > now ? 2 : 1) * (g.ownedPerks.includes('master-engineers') ? 1.195 : 1) *
-        (1 + (g.upgradeLevels.intake || 0) * .03 + (g.upgradeLevels.conveyor || 0) * .02 +
-        (g.upgradeLevels['dispatch-speed'] || 0) * .12)
+      batchProgress: g.batchProgress + seconds * (g.speedBoostEndsAt > now ? 2 : 1)
+        * (g.ownedPerks.includes('master-engineers') ? 1.195 : 1) * productionSpeedMultiplier(g)
     };
     const capacity = batchCapacity(next);
     if (next.batchProgress >= capacity) {
-      const batches = Math.floor(next.batchProgress / capacity), boardCount = boardsPerBatch(next);
-      next = { ...next, batchProgress: next.batchProgress % capacity, totalDispatches: next.totalDispatches + batches,
-        boardsInspected: next.boardsInspected + batches * boardCount, dailyDispatches: next.dailyDispatches + batches,
-        dailyBoardsInspected: next.dailyBoardsInspected + batches * boardCount };
-      next = addXp(next, batches * 18);
+      const batches = Math.floor(next.batchProgress / capacity);
+      const completion = applyBatchCompletions({ ...next, batchProgress: next.batchProgress % capacity }, batches, now);
+      next = addXp(completion.game, batches * 18);
     }
     if (next.patentNodes.includes('auto-upgrades') && next.totalPlaySeconds % 15 === 0) {
       const candidates = [
-        ...Object.values(FLOOR_UPGRADES).flat().map(item => ({ ...item, kind: 'floor' as const, level: next.upgradeLevels[item.id] || 0 })),
-        ...RD_UPGRADES.filter(item => next.unlockedFacilityIds.includes(item.unlock))
-          .map(item => ({ ...item, kind: 'rd' as const, level: next.rdLevels[item.id] || 0 }))
-      ].filter(item => (item.level < 60 || next.prestigeCount >= 1) &&
-        upgradeCost(item.baseCost, item.growth, item.level) <= next.credits)
-       .sort((a,b) => upgradeCost(a.baseCost,a.growth,a.level)-upgradeCost(b.baseCost,b.growth,b.level));
+        ...Object.values(FLOOR_UPGRADES).flat().map(item => {
+          const level = next.upgradeLevels[item.id] || 0;
+          return { ...item, kind: 'floor' as const, level, cost: upgradeCost(item.baseCost, item.growth, level) };
+        }),
+        ...RD_UPGRADES.filter(item => next.unlockedFacilityIds.includes(item.unlock)).map(item => {
+          const level = next.rdLevels[item.id] || 0;
+          return { ...item, kind: 'rd' as const, level, cost: researchCost(item.baseCost, item.growth, level, next) };
+        })
+      ].filter(item => (item.level < 60 || next.prestigeCount >= 1) && item.cost <= next.credits)
+        .sort((a, b) => a.cost - b.cost);
       const choice = candidates[0];
       if (choice) {
-        const cost = upgradeCost(choice.baseCost, choice.growth, choice.level);
+        const cost = choice.cost;
         if (choice.kind === 'floor') {
           next = addXp({ ...next, credits: next.credits - cost,
             dailyUpgradeCount: next.dailyUpgradeCount + 1, totalUpgradesPurchased: next.totalUpgradesPurchased + 1,
@@ -109,22 +134,21 @@ export const useGameStore = create<Store>((set, get) => ({
     return { game: next };
   }); },
   processStation: () => {
-    if (get().loadError) return false;
-    const g = get().game;
+    if (get().loadError) return null;
+    const g = get().game, now = Date.now();
     const capacity = batchCapacity(g);
-    let next: GameState = { ...g, batchProgress: g.batchProgress + capacity * 0.05 };
+    const progressFraction = stationProgressFraction(g);
+    let next: GameState = { ...g, batchProgress: g.batchProgress + capacity * progressFraction };
+    let completedBatches = 0, bonusBoards = 0;
     if (next.batchProgress >= capacity) {
-      const batches = Math.floor(next.batchProgress / capacity);
-      const boardCount = boardsPerBatch(next);
-      next = { ...next, batchProgress: next.batchProgress % capacity,
-        totalDispatches: next.totalDispatches + batches,
-        boardsInspected: next.boardsInspected + batches * boardCount,
-        dailyDispatches: next.dailyDispatches + batches,
-        dailyBoardsInspected: next.dailyBoardsInspected + batches * boardCount };
-      next = addXp(next, batches * 18);
+      completedBatches = Math.floor(next.batchProgress / capacity);
+      const completion = applyBatchCompletions({ ...next, batchProgress: next.batchProgress % capacity }, completedBatches, now);
+      next = completion.game;
+      bonusBoards = completion.bonusBoards;
+      next = addXp(next, completedBatches * 18);
     }
     set({ game: addXp(next, 2) });
-    return true;
+    return { progressPercent: progressFraction * 100, completedBatches, bonusBoards };
   },
   checkpoint: async () => { if (get().loadError) return; const g = { ...get().game, lastSavedAt: Date.now() }; set({ game: g }); await persistSave(g); },
   resumeFromBackground: () => {
@@ -152,7 +176,7 @@ export const useGameStore = create<Store>((set, get) => ({
   buyRd: (id) => {
     const g = get().game, config = RD_UPGRADES.find(x => x.id === id), level = g.rdLevels[id] || 0;
     if (!config || !g.unlockedFacilityIds.includes(config.unlock) || (level >= 60 && g.prestigeCount < 1)) return false;
-    const cost = upgradeCost(config.baseCost, config.growth, level); if (g.credits < cost) return false;
+    const cost = researchCost(config.baseCost, config.growth, level, g); if (g.credits < cost) return false;
     set({ game: addXp({ ...g, credits: g.credits - cost, dailyResearchCount: g.dailyResearchCount + 1,
       totalResearchPurchased: g.totalResearchPurchased + 1,
       rdLevels: { ...g.rdLevels, [id]: level + 1 } }, 25) }); return true;
