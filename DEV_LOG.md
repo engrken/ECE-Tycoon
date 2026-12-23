@@ -1,3 +1,10 @@
+## 2026-12-23 — Core economy and reward regression coverage
+
+- Expanded the local systems suite to cover base facility income, assigned engineer/equipment boosts, timed-income expiry, national Patent Tree yield, production and station upgrades, R&D discount caps, batch payouts, gacha probability totals/boundaries, equipment rarity, engineer mastery, daily-login milestones, and rank thresholds.
+- Corrected the legacy save-v6 regression expectation to account for the complete sequential migration path through schema v8.
+- Hardened daily-login reward calculation against non-finite income/streak inputs and huge finite credit products. Reward output now remains a finite, safe integer and keeps the minimum one-credit grant.
+- No balance values, gacha weights, package dependencies, native configuration, backend, workflows, deployments, or release versions were changed. The expanded local suite has not yet been executed; no GitHub Actions workflow was run.
+
 ## 2026-12-23 — Country-specific automation cadence and save schema v8
 
 - Fixed the Auto-Unlock Upgrades Patent Tree timer to use the active country's campaign playtime instead of the player-wide playtime counter. Switching countries no longer advances or phase-shifts another country's automation cadence.
