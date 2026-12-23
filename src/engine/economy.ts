@@ -53,8 +53,8 @@ export function batchPayout(s: GameState, batches: number, now = Date.now()): nu
   if (batches <= 0) return 0;
   const lotBonus = 1 + level(s.upgradeLevels, 'lot-bonus') * 0.20;
   const researchYield = 1 + level(s.rdLevels, 'batch-yield') * 0.10;
-  const perBatch = Math.max(1, Math.floor(incomePerMinute(s, now) / 12));
-  return Math.max(0, Math.floor(perBatch * batches * lotBonus * researchYield));
+  const perBatch = Math.max(0.25, incomePerMinute(s, now) / 24);
+  return perBatch * batches * lotBonus * researchYield;
 }
 
 export function upgradeCost(base: number, growth: number, level: number) {
