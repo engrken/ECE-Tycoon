@@ -6,9 +6,8 @@ import { COUNTRY_CAMPAIGNS, INITIAL_COUNTRY_ID } from '../../data/countries';
 import type { CountryCampaignProgress, GameState } from '../../types/game';
 import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT } from '../../engine/monetization';
 import { batchCapacity } from '../../engine/prestige';
-import { xpForNextLevel } from '../../engine/progression';
+import { MAX_CAREER_LEVEL, xpForNextLevel } from '../../engine/progression';
 
-const MAX_CAREER_LEVEL = 10_000;
 const MAX_PROGRESSION_LEVEL = 5_000;
 
 const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 'garage-bench' };

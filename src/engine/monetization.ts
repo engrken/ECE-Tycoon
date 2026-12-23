@@ -11,6 +11,12 @@ export function canStartRewardedAd(dailyCount: number, lastShownAt: number, now:
   return now >= lastShownAt && now - lastShownAt >= REWARDED_AD_COOLDOWN_MS;
 }
 
+export function monotonicRewardedAdTimestamp(previousShownAt: number, shownAt: number): number | null {
+  if (!Number.isSafeInteger(shownAt) || shownAt <= 0) return null;
+  const previous = Number.isSafeInteger(previousShownAt) && previousShownAt >= 0 ? previousShownAt : 0;
+  return Math.max(previous, shownAt);
+}
+
 export function rewardedAdsRemaining(dailyCount: number): number {
   if (!Number.isSafeInteger(dailyCount) || dailyCount < 0) return FREE_REWARDED_AD_DAILY_LIMIT;
   return Math.max(0, FREE_REWARDED_AD_DAILY_LIMIT - Math.min(FREE_REWARDED_AD_DAILY_LIMIT, dailyCount));

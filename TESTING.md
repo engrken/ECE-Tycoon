@@ -135,6 +135,7 @@ The same local `npm run test:systems` command also validates deterministic econo
 - [ ] Free players can complete no more than three rewarded placements per local day across all reward types; a fourth completed ad is blocked until midnight.
 - [ ] A ten-minute cooldown is enforced between shown rewarded placements, including across midnight; a backwards device-clock change cannot shorten it.
 - [ ] A shown ad that is cancelled still consumes one daily slot/cooldown but grants no reward; an ad that fails to load before display consumes no slot.
+- [ ] If the wall clock moves backwards while an ad is loading, the recorded impression timestamp never moves backwards.
 - [ ] Rewarded ads never appear automatically, interrupt production, launch at startup, or use banner/interstitial/pop-up placements.
 - [ ] The frequency/cooldown status is visible on the Floor, Team, Shop, and Welcome Back reward screens; buttons are consistently blocked during cooldown or after the daily cap.
 - [ ] The No Ads shop offer is displayed as ₱149.00 one-time/lifetime, not a subscription, and the test purchase explicitly says no charge occurs.
@@ -147,6 +148,13 @@ The same local `npm run test:systems` command also validates deterministic econo
 
 The ₱149.00 amount is a proposed production price only. Do not configure live Play Billing or an ad SDK as part of this TEST acceptance.
 
+
+## Progression and numeric-boundary acceptance
+
+- [ ] Career XP never advances beyond level 10,000; capped XP remains below the next threshold and saves successfully.
+- [ ] Career-level rewards are unchanged below the ceiling: +1 Gem and 80 Credits multiplied by the newly reached level for each level gained.
+- [ ] Imported finite numeric values above Number.MAX_SAFE_INTEGER and integer counters beyond the safe range are rejected.
+- [ ] The compounding mastery-income multiplier remains finite at the maximum allowed imported upgrade/research levels, while normal ranks retain the existing 1.01× formula.
 
 ## Additional monetization gap checks
 

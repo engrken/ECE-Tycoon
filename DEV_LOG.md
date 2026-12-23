@@ -561,3 +561,12 @@
 - Follow-up UI audit found the income boost and secondary reward screens needed consistent disabled-state/status messaging. The shared frequency state is now displayed on Floor, Team, Shop, and Welcome Back screens, and all ad-backed buttons use the same cap/cooldown gate.
 
 - Strengthened the adapter contract to report the actual impression moment. The three-per-day limit now counts shown ads even when cancelled, while pre-display load failures do not consume a slot. Reward credit still requires completion. Corrected the displayed cooldown timer at minute boundaries.
+
+## 2026-12-23 — Career ceiling and numeric-stability audit
+
+- Fixed a save-compatibility defect: runtime XP progression could exceed career level 10,000 even though save validation rejects levels above 10,000. The new pure progression transition shares the same maximum as the save schema, stops level rewards at the ceiling, and keeps stored XP below the next threshold.
+- Preserved the existing per-level reward rule below the cap: +1 Gem and +80 Credits multiplied by the newly reached level.
+- Bounded imported finite game numbers and integer counters at Number.MAX_SAFE_INTEGER, preventing extreme editable JSON values from entering currency, prestige, timestamp, and statistics calculations.
+- Capped only the exponent input for the compounding mastery-income multiplier at 20,000 ranks. Normal progression retains the exact existing 1.01× per-rank formula; maximum schema-allowed upgrade/research levels can no longer make passive income infinite.
+- Made rewarded-ad impression timestamps monotonic across a device-clock rollback that occurs while the placement is loading.
+- Added deterministic tests for career ceiling behavior, normal level-up rewards, invalid XP, finite mastery scaling, and monotonic ad timestamps. Test harness execution, app typecheck, Expo Doctor, APK build, and physical-device QA remain pending.

@@ -292,6 +292,20 @@ test('Patent Tree and Patent Credits income bonuses remain explicit multipliers'
   assert.equal(economyModule.incomePerMinute(noPatent, 1000), 12);
 });
 
+test('mastery income compounding stays finite at the maximum imported progression levels', () => {
+  const maxUpgrades = ['intake','conveyor','facility-revenue','batch-capacity','dispatch-speed','lot-bonus','diagnostic-speed','instant-fix','revenue-unit'];
+  const maxResearch = ['batch-yield','component-sourcing','esd-conveyor','rush-diagnostics','auto-jigs','rd-automation','iso-qa'];
+  const maxState = economyState({
+    patentCredits: Number.MAX_SAFE_INTEGER,
+    upgradeLevels: Object.fromEntries(maxUpgrades.map(id => [id, 5000])),
+    rdLevels: Object.fromEntries(maxResearch.map(id => [id, 5000]))
+  });
+  assert.equal(economyModule.masteryIncomeMultiplier(10), Math.pow(1.01, 10));
+  assert.ok(Number.isFinite(economyModule.masteryIncomeMultiplier(80_000)));
+  assert.equal(economyModule.masteryIncomeMultiplier(80_000), Math.pow(1.01, 20_000));
+  assert.ok(Number.isFinite(economyModule.incomePerMinute(maxState, 1000)));
+});
+
 test('production speed and manual station progress use the documented upgrade effects', () => {
   const upgraded = economyState({
     upgradeLevels: { intake: 2, conveyor: 1, 'dispatch-speed': 1, 'diagnostic-speed': 1 },
@@ -418,6 +432,31 @@ test('career XP thresholds and professional rank labels stay aligned', () => {
   assert.equal(progressionModule.rankForLevel(20), 'Licensed ECE');
   assert.equal(progressionModule.rankForLevel(60), 'Distinguished Fellow I');
   assert.equal(progressionModule.rankForLevel(70), 'Distinguished Fellow II');
+  assert.equal(progressionModule.MAX_CAREER_LEVEL, 10_000);
+});
+
+test('career XP cannot level beyond the save-supported career ceiling', () => {
+  const levelUp = progressionModule.applyCareerXp({
+    careerXp: progressionModule.xpForNextLevel(1) - 1,
+    careerLevel: 1, gems: 0, credits: 0, totalCareerXpEarned: 0
+  }, 1);
+  assert.equal(levelUp.careerLevel, 2);
+  assert.equal(levelUp.careerXp, 0);
+  assert.equal(levelUp.gems, 1);
+  assert.equal(levelUp.credits, 160);
+
+  const threshold = progressionModule.xpForNextLevel(progressionModule.MAX_CAREER_LEVEL);
+  const capped = progressionModule.applyCareerXp({
+    careerXp: threshold - 1, careerLevel: progressionModule.MAX_CAREER_LEVEL,
+    gems: 10, credits: 100, totalCareerXpEarned: 50
+  }, 1000);
+  assert.equal(capped.careerLevel, progressionModule.MAX_CAREER_LEVEL);
+  assert.equal(capped.careerXp, threshold - 1);
+  assert.equal(capped.gems, 10);
+  assert.equal(capped.credits, 100);
+  assert.equal(capped.totalCareerXpEarned, 1050);
+  assert.ok(capped.careerXp < progressionModule.xpForNextLevel(capped.careerLevel));
+  assert.equal(progressionModule.applyCareerXp(capped, Number.NaN), capped);
 });
 
 
@@ -581,6 +620,13 @@ test('invalid rewarded-ad counters and timestamps fail closed', () => {
   assert.equal(monetizationModule.canStartRewardedAd(1.5, 0, 1000), false);
   assert.equal(monetizationModule.canStartRewardedAd(1, -1, 1000), false);
   assert.equal(monetizationModule.canStartRewardedAd(1, 1000, NaN), false);
+});
+
+test('rewarded-ad impression timestamps never move backwards', () => {
+  assert.equal(monetizationModule.monotonicRewardedAdTimestamp(2_000_000, 1_999_000), 2_000_000);
+  assert.equal(monetizationModule.monotonicRewardedAdTimestamp(2_000_000, 2_001_000), 2_001_000);
+  assert.equal(monetizationModule.monotonicRewardedAdTimestamp(0, 2_001_000), 2_001_000);
+  assert.equal(monetizationModule.monotonicRewardedAdTimestamp(2_000_000, NaN), null);
 });
 
 test('mock billing product IDs are restricted to the known tester catalog', () => {

@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import { batchCapacity } from '../../engine/prestige';
-import { xpForNextLevel } from '../../engine/progression';
+import { MAX_CAREER_LEVEL, xpForNextLevel } from '../../engine/progression';
 
-const MAX_CAREER_LEVEL = 10_000;
 const MAX_PROGRESSION_LEVEL = 5_000;
 const progressionLevel = z.number().int().nonnegative().max(MAX_PROGRESSION_LEVEL);
-const finite = z.number().finite().nonnegative();
-const counter = z.number().int().nonnegative();
+const finite = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const counter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const countryCampaignProgress = z.object({
   credits: finite,
   patentCredits: finite,

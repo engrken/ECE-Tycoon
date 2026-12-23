@@ -3,7 +3,7 @@ import type { GameState } from '../types/game';
 import { migrateSave } from '../lib/validation/migrations';
 import { loadSave, persistSave, clearSave } from '../lib/adapters/storage';
 import { batchPayout, incomePerMinute, productionSpeedMultiplier, researchCost, stationProgressFraction, upgradeCost } from '../engine/economy';
-import { xpForNextLevel } from '../engine/progression';
+import { applyCareerXp } from '../engine/progression';
 import { FACILITIES, getSectorUnlockStatus } from '../data/facilities';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward, canGrantMockProduct, FREE_REWARDED_AD_DAILY_LIMIT } from '../engine/monetization';
+import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward, canGrantMockProduct, FREE_REWARDED_AD_DAILY_LIMIT, monotonicRewardedAdTimestamp } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -61,11 +61,7 @@ const resetDaily = (g: GameState): GameState => g.dailyPullResetDate === today()
   dailyGemClaims: 0, dailyAdFreeClaims: 0, dailyRewardedAdsShown: 0, dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
   dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, tasksClaimed: []
 };
-function addXp(g: GameState, amount: number): GameState {
-  let xp = g.careerXp + amount, level = g.careerLevel, gems = g.gems, credits = g.credits;
-  while (xp >= xpForNextLevel(level)) { xp -= xpForNextLevel(level); level += 1; gems += 1; credits += 80 * level; }
-  return { ...g, careerXp: xp, careerLevel: level, gems, credits, totalCareerXpEarned: g.totalCareerXpEarned + amount };
-}
+const addXp = (g: GameState, amount: number): GameState => applyCareerXp(g, amount);
 const save = (g: GameState) => { void persistSave(g).catch(() => undefined); };
 
 export const useGameStore = create<Store>((set, get) => ({
@@ -224,7 +220,8 @@ export const useGameStore = create<Store>((set, get) => ({
     return true;
   },
   recordRewardedAd: (now) => {
-    if (!Number.isSafeInteger(now) || now <= 0) return false;
+    const timestamp = monotonicRewardedAdTimestamp(get().game.lastRewardedAdAt, now);
+    if (timestamp === null) return false;
     const previous = get().game;
     const g = resetDaily(previous);
     // Eligibility is checked before opening the placement. Once the adapter
@@ -235,7 +232,7 @@ export const useGameStore = create<Store>((set, get) => ({
       if (g !== previous) set({ game: g });
       return false;
     }
-    set({ game: { ...g, dailyRewardedAdsShown: g.dailyRewardedAdsShown + 1, lastRewardedAdAt: now } });
+    set({ game: { ...g, dailyRewardedAdsShown: g.dailyRewardedAdsShown + 1, lastRewardedAdAt: timestamp } });
     return true;
   },
   claimTask: (taskId) => {

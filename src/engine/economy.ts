@@ -6,6 +6,11 @@ import { engineerPower } from './mastery';
 import { boardsPerBatch } from './prestige';
 
 const level = (record: Record<string, number>, id: string) => Math.max(0, record[id] || 0);
+export const MAX_MASTERY_INCOME_RANKS = 20_000;
+export function masteryIncomeMultiplier(ranks: number): number {
+  const safeRanks = Number.isFinite(ranks) ? Math.max(0, ranks) : 0;
+  return Math.pow(1.01, Math.min(MAX_MASTERY_INCOME_RANKS, safeRanks));
+}
 
 export function incomePerMinute(s: GameState, now = Date.now()): number {
   const facilityBase = FACILITIES.filter(f => s.unlockedFacilityIds.includes(f.id)).reduce((sum, f) => sum + f.income, 0);
@@ -21,7 +26,7 @@ export function incomePerMinute(s: GameState, now = Date.now()): number {
   const qualityRevenue = 1 + level(s.rdLevels, 'iso-qa') * 0.10;
   const masteryRanks = [...Object.values(s.upgradeLevels), ...Object.values(s.rdLevels)]
     .reduce((sum, value) => sum + Math.max(0, value - 60), 0);
-  const masteryBoost = Math.pow(1.01, masteryRanks);
+  const masteryBoost = masteryIncomeMultiplier(masteryRanks);
   const timed = s.boostEndsAt > now ? 2 : 1;
   const permanent = (s.ownedPerks.includes('double-income') ? 2 : 1)
     * (s.ownedPerks.includes('master-engineers') ? 1.42 : 1);
