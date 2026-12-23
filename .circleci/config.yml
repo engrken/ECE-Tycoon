@@ -1,4 +1,5 @@
-# Runs on pushes to this branch; this workflow validates the app and does not deploy it.
+# Runs on pushes to this branch; validates the app and backend without deploying.
+# Use the Linux VM executor: medium.gen2 Docker is restricted to paid plans.
 version: 2.1
 
 functions:
@@ -6,24 +7,19 @@ functions:
 
 jobs:
   build-and-test:
-    docker:
-      - image: cimg/base:current
+    machine:
+      image: ubuntu-2604:current
     resource_class: medium.gen2
     steps:
       - checkout
       - node:
           with:
             node-version: "22"
+      - node/install-packages:
+          with:
+            override-command: npm install --no-package-lock --no-audit --no-fund
       - run:
-          name: Install dependencies
-          command: |
-            if [ -f package-lock.json ]; then
-              npm ci
-            else
-              npm install --no-package-lock
-            fi
-      - run:
-          name: TypeScript typecheck
+          name: App TypeScript typecheck
           command: npm run typecheck
       - run:
           name: Expo Doctor
@@ -31,6 +27,16 @@ jobs:
       - run:
           name: Export Android JavaScript bundle
           command: npx expo export --platform android
+      - node:
+          with:
+            node-version: "26"
+      - node/install-packages:
+          with:
+            app-dir: backend
+            override-command: npm install --no-package-lock --no-audit --no-fund
+      - run:
+          name: Backend TypeScript typecheck
+          command: cd backend && npm run typecheck
       - run:
           name: Smarter Testing (when a test suite exists)
           command: |
