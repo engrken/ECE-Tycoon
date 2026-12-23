@@ -447,3 +447,11 @@
 - Country activation now restores that country's Patent Tree; a fresh campaign starts with no Patent Tree nodes. Local save normalization and Zod validation include the country-scoped node list.
 - Fixed a missing comma in the changelog array that made the file syntactically invalid, and updated README/tester acceptance notes.
 - Source changes were committed to `cloud-save-foundation`. No dependency installation, typecheck, Expo Doctor, GitHub Actions run, APK build, device QA, EAS operation, deployment, Neon mutation, or PR merge was performed.
+
+
+## 2026-12-23 — Surface country-specific Patent Tree ownership in the UI
+
+- Updated the Facilities campaign explanation to state that Credits, facilities, Patent Credits, Patent Tree unlocks, and Tape-Out progress are country-specific while player career and collection progress remain shared.
+- Renamed the Career Profile's Patent Tree section to include the active country's name, avoiding the impression that its nodes apply globally.
+- This is a presentation-only source change on top of save schema version 7. No app version or Android version code was bumped while the release remains unvalidated.
+- No dependency install, TypeScript/Expo validation, GitHub Actions run, APK build, device QA, EAS operation, deployment, Neon mutation, or PR merge was performed.
