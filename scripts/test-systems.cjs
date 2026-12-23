@@ -172,7 +172,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
     patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
     countryCampaigns: { 'south-korea': legacyKorea }
   });
-  assert.equal(migrated.saveVersion, 9);
+  assert.equal(migrated.saveVersion, 11);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.activeCountryId, 'philippines');
   assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
@@ -529,57 +529,43 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
 });
 
 test('future save versions fail closed instead of being overwritten', () => {
-  assert.throws(() => migrationModule.migrateSave({ saveVersion: 10 }), /newer game version/);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 11 }), /newer game version/);
 });
-test('schema v8 through v10 migration adds both daily ad counters without losing ownership', () => {
+test('schema v10 migration clears all unverified local mock purchases and rewarded claims', () => {
   const migrated = migrationModule.migrateSave({
-    saveVersion: 8, activeCountryId: 'philippines', credits: 900, gems: 11,
-    ownedPerks: ['no-forced-ads', 'double-income'], dailyAdFreeClaims: 3
+    saveVersion: 10, activeCountryId: 'philippines', credits: 900, gems: 11,
+    ownedPerks: ['no-forced-ads', 'double-income', 'master-engineers'],
+    dailyAdFreeClaims: 3, dailyRewardedAdsShown: 2, lastRewardedAdAt: 123456789,
+    dailyGemClaims: 2, dailyEngineerPulls: 1, dailyEquipmentPulls: 1
   });
-  assert.equal(migrated.saveVersion, 10);
-  assert.equal(migrated.dailyAdFreeClaims, 3);
+  assert.equal(migrated.saveVersion, 11);
+  assert.equal(migrated.credits, 900);
+  assert.equal(migrated.gems, 11);
+  assert.deepEqual(migrated.ownedPerks, []);
+  assert.equal(migrated.dailyAdFreeClaims, 0);
   assert.equal(migrated.dailyRewardedAdsShown, 0);
   assert.equal(migrated.lastRewardedAdAt, 0);
-  assert.deepEqual(migrated.ownedPerks, ['no-forced-ads', 'double-income']);
-});
-test('schema v8 through v10 clamps or resets malformed daily ad counters', () => {
-  assert.equal(migrationModule.migrateSave({ saveVersion: 8, dailyAdFreeClaims: 99 }).dailyAdFreeClaims, 5);
-  assert.equal(migrationModule.migrateSave({ saveVersion: 8, dailyAdFreeClaims: 1.5 }).dailyAdFreeClaims, 0);
+  assert.equal(migrated.dailyGemClaims, 0);
+  assert.equal(migrated.dailyEngineerPulls, 0);
+  assert.equal(migrated.dailyEquipmentPulls, 0);
 });
 
-test('schema v9 to v10 migration preserves a valid rewarded-ad cooldown', () => {
+test('schema v11 JSON import cannot reintroduce locally forged purchase perks', () => {
   const migrated = migrationModule.migrateSave({
-    saveVersion: 9, activeCountryId: 'philippines', dailyAdFreeClaims: 2,
-    dailyRewardedAdsShown: 2, lastRewardedAdAt: 123456789
+    saveVersion: 11, ownedPerks: ['no-forced-ads', 'double-income']
   });
-  assert.equal(migrated.saveVersion, 10);
-  assert.equal(migrated.dailyAdFreeClaims, 2);
-  assert.equal(migrated.dailyRewardedAdsShown, 2);
-  assert.equal(migrated.lastRewardedAdAt, 123456789);
+  assert.deepEqual(migrated.ownedPerks, []);
 });
 
-test('schema v9 to v10 migration bounds malformed rewarded-ad counters and timestamps', () => {
-  const high = migrationModule.migrateSave({ saveVersion: 9, dailyRewardedAdsShown: 99, lastRewardedAdAt: Infinity });
-  assert.equal(high.dailyRewardedAdsShown, 3);
-  assert.equal(high.lastRewardedAdAt, 0);
-  const malformed = migrationModule.migrateSave({ saveVersion: 9, dailyRewardedAdsShown: 1.5, lastRewardedAdAt: -5 });
-  assert.equal(malformed.dailyRewardedAdsShown, 0);
-  assert.equal(malformed.lastRewardedAdAt, 0);
-});
-test('No Ads is a one-time lifetime offer with five daily replacement rewards', () => {
+test('No Ads remains a planned Play product and local save flags never grant ownership', () => {
   const offer = shopOffers.find(item => item.id === 'no-forced-ads');
   assert.ok(offer);
   assert.equal(offer.title, 'NO ADS · LIFETIME');
-  assert.equal(offer.price, '₱149.00');
-  assert.match(offer.purchaseType, /ONE-TIME/);
-  assert.match(offer.purchaseType, /NOT A SUBSCRIPTION/);
-  assert.match(offer.detail, /5 instant ad-free reward claims per day/);
-  assert.equal(monetizationModule.hasAdFreeEntitlement(['no-forced-ads']), true);
+  assert.equal(offer.price, 'NOT AVAILABLE');
+  assert.match(offer.purchaseType, /PLANNED/);
+  assert.match(offer.detail, /server-side ownership verification/);
+  assert.equal(monetizationModule.hasAdFreeEntitlement(['no-forced-ads']), false);
   assert.equal(monetizationModule.hasAdFreeEntitlement(['double-income']), false);
-  assert.equal(monetizationModule.canGrantMockProduct('no-forced-ads', []), true);
-  assert.equal(monetizationModule.canGrantMockProduct('no-forced-ads', ['no-forced-ads']), false);
-  assert.equal(monetizationModule.canGrantMockProduct('coins-500', []), true);
-  assert.equal(monetizationModule.canGrantMockProduct('not-a-product', []), false);
 });
 test('No Ads replacement rewards have a five-claim daily cap', () => {
   assert.equal(monetizationModule.canClaimAdFreeReward(0), true);
@@ -629,12 +615,9 @@ test('rewarded-ad impression timestamps never move backwards', () => {
   assert.equal(monetizationModule.monotonicRewardedAdTimestamp(2_000_000, NaN), null);
 });
 
-test('mock billing product IDs are restricted to the known tester catalog', () => {
-  for (const id of ['no-forced-ads', 'double-income', 'master-engineers', 'gems-50', 'gems-125', 'coins-420']) {
-    assert.equal(monetizationModule.isKnownMockProductId(id), true, id);
-  }
-  for (const id of ['', 'unknown-product', 'gems-999', 'gems-50.5', 'coins-0', 'coins--5', 'coins-9007199254740992']) {
-    assert.equal(monetizationModule.isKnownMockProductId(id), false, id);
+test('unverified local save perks never grant permanent purchase ownership', () => {
+  for (const perks of [['no-forced-ads'], ['double-income', 'master-engineers'], ['unknown']]) {
+    assert.equal(monetizationModule.hasAdFreeEntitlement(perks), false);
   }
 });
 
