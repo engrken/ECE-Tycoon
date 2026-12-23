@@ -10,13 +10,14 @@ import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
 import { PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
 import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
+import { DAILY_TASKS } from '../data/tasks';
 
 type Store = {
   game: GameState; hydrated: boolean; offlineCredits: number; loadError: string | null;
   init: () => Promise<void>; tick: (seconds: number) => void; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
-  claimGems: (amount: number) => void; claimDailyGems: () => boolean; assignBest: () => void;
+  claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, freeRewarded?: boolean) => string;
   pullEquipment: (gemCost?: number, freeRewarded?: boolean) => string; buyMockProduct: (id: string) => void;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
@@ -113,8 +114,23 @@ export const useGameStore = create<Store>((set, get) => ({
   selectFacility: (id) => set(({ game }) => ({ game: { ...game, activeFacilityId: id } })),
   claimGems: (amount) => set(({ game }) => ({ game: { ...game, gems: game.gems + Math.max(0, amount) } })),
   claimDailyGems: () => {
-    const g = get().game; if (g.dailyGemClaims >= 3) return false;
+    const g = resetDaily(get().game); if (g.dailyGemClaims >= 3) return false;
     set({ game: { ...g, gems: g.gems + 5, dailyGemClaims: g.dailyGemClaims + 1 } }); return true;
+  },
+  claimTask: (taskId) => {
+    const g = resetDaily(get().game);
+    const task = DAILY_TASKS.find(item => item.id === taskId);
+    if (!task || g.tasksClaimed.includes(taskId)) return false;
+    const current = taskId === 'dispatch' ? g.dailyDispatches
+      : taskId === 'inspect' ? g.dailyBoardsInspected
+      : taskId === 'play' ? Math.floor(g.dailyPlaySeconds / 60)
+      : taskId === 'upgrade' ? g.dailyUpgradeCount
+      : taskId === 'research' ? g.dailyResearchCount
+      : g.dailyCollectionCount;
+    if (current < task.target) return false;
+    const rewarded = { ...g, gems: g.gems + task.reward, tasksClaimed: [...g.tasksClaimed, taskId] };
+    set({ game: addXp(rewarded, 25) });
+    return true;
   },
   assignBest: () => set(({ game }) => {
     const team: Record<string,string> = {};

@@ -21,3 +21,13 @@
 - Added .easignore to exclude repository metadata, generated/native outputs, docs, fixtures, logs, and build archives from EAS uploads. No workflow files or EAS build settings changed.
 - Audit snapshot: approximately 87.7 KB tracked content; no large files, no Git LFS, and no GitHub workflow files.
 - No EAS build/update/deploy/submit or GitHub Actions workflow was run. TypeScript, Expo, and device verification remain pending a local diagnostics pass.
+
+
+## 2026-12-23 — Daily reward and task claim milestone
+
+- Added atomic daily task claiming: progress is rechecked and duplicate claims are rejected in the game store; gem rewards and XP are applied together.
+- Added the six-day reward grid and day-7/day-15/day-30 streak milestone cards.
+- Routed the Shop's free daily gem pack through the mock rewarded-ad adapter, following the same countdown/No Forced Ads behavior as other rewarded actions.
+- Corrected the package doctor script to invoke Expo Doctor through npx.
+- Extended .easignore to exclude Markdown documentation from EAS uploads while retaining runtime source and required artwork.
+- No cloud builds, updates, submissions, deploys, workflows, or CI runs were triggered.
