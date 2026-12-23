@@ -13,7 +13,7 @@ The source is prepared for an EAS internal-distribution APK using the existing `
 npm run build:apk
 ```
 
-This command starts an Expo EAS cloud build. It requires access to the existing Expo project `rupert2133s-team/ece-tycoon`, and it uses available EAS Android build quota. Confirm that the project is already linked and that the available Free-plan allowance is sufficient before running it. Do not switch to paid workers or paid add-ons.
+This command starts an Expo EAS cloud build. The app config has the owner and slug but does not yet include `extra.eas.projectId`. Before the first build, run `npm run eas:link` in the project environment and verify that it links to the existing `rupert2133s-team/ece-tycoon` project. Cancel if the CLI proposes creating a new project. Confirm that the available Free-plan Android build allowance is sufficient before running the build. Do not switch to paid workers or paid add-ons.
 
 **The APK is not yet available.** The repository currently contains source and assets only. After an approved build completes, share the EAS internal build/install link with testers. The APK can be installed directly on compatible Android devices; it is not installed through Google Play.
 

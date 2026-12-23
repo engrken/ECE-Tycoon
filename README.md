@@ -111,7 +111,9 @@ The local Android commands require Android Studio/SDK and a connected device or 
 
 ### Android build and release status
 
-The `preview` profile in `eas.json` is configured for **internal Android APK distribution**. It is the intended profile for the first tester release; it does not publish to Google Play. Build command: `npm run build:apk`. This uses Expo EAS Build and consumes one Android build from the account's available plan quota. Check the account's remaining free build allowance before starting it. Expo authentication and the existing `rupert2133s-team/ece-tycoon` project link must be available. Keep the Android signing keystore so future tester updates can install over the same app.\n\n**Release status:** Source is prepared as version `1.0.8`, Android version code `4`, package `com.benchtofab.ecetycoon`. The APK has **not** yet been generated or device-tested. Do not treat this branch as a Play Store release.
+The `preview` profile in `eas.json` is configured for **internal Android APK distribution**. It is the intended profile for the first tester release; it does not publish to Google Play. Build command: `npm run build:apk`. This uses Expo EAS Build and consumes one Android build from the account's available plan quota. Check the account's remaining free build allowance before starting it. Expo authentication is required. The app config identifies the existing owner and slug, but does not yet contain an `extra.eas.projectId`; before building, use `npm run eas:link` and verify that it links to the existing `rupert2133s-team/ece-tycoon` project. Cancel if the CLI proposes creating a second project. Keep the Android signing keystore so future tester updates can install over the same app.
+
+**Release status:** Source is prepared as version `1.0.8`, Android version code `4`, package `com.benchtofab.ecetycoon`. The APK has **not** yet been generated or device-tested. Do not treat this branch as a Play Store release.
 
 ## Offline and monetization boundaries
 
