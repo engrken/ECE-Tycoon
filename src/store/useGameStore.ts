@@ -9,7 +9,7 @@ import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
 import { PATENT_NODES, PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
-import { batchCapacity, boardsPerBatch } from '../engine/prestige';
+import { batchCapacity, boardsPerBatch, countElapsedIntervals } from '../engine/prestige';
 import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
 import { DAILY_TASKS } from '../data/tasks';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity, withPatentDropBonus } from '../engine/gacha';
@@ -93,11 +93,14 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   tick: (seconds) => { if (get().loadError) return; set(({ game }) => {
     const g = resetDaily(game), now = Date.now();
-    const earned = incomePerMinute(g, now) * seconds / 60;
+    const elapsedSeconds = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+    const earned = incomePerMinute(g, now) * elapsedSeconds / 60;
     let next: GameState = {
       ...g, credits: g.credits + earned, runLifetimeCredits: g.runLifetimeCredits + earned,
-      totalPlaySeconds: g.totalPlaySeconds + seconds, dailyPlaySeconds: g.dailyPlaySeconds + seconds,
-      batchProgress: g.batchProgress + seconds * (g.speedBoostEndsAt > now ? 2 : 1)
+      totalPlaySeconds: g.totalPlaySeconds + elapsedSeconds,
+      campaignPlaySeconds: g.campaignPlaySeconds + elapsedSeconds,
+      dailyPlaySeconds: g.dailyPlaySeconds + elapsedSeconds,
+      batchProgress: g.batchProgress + elapsedSeconds * (g.speedBoostEndsAt > now ? 2 : 1)
         * (g.ownedPerks.includes('master-engineers') ? 1.195 : 1) * productionSpeedMultiplier(g)
     };
     const capacity = batchCapacity(next);
@@ -106,7 +109,11 @@ export const useGameStore = create<Store>((set, get) => ({
       const completion = applyBatchCompletions({ ...next, batchProgress: next.batchProgress % capacity }, batches, now);
       next = addXp(completion.game, batches * 18);
     }
-    if (next.patentNodes.includes('auto-upgrades') && next.totalPlaySeconds % 15 === 0) {
+    // Automation cadence belongs to the current country's campaign, not player-wide playtime.
+    const automationIntervals = next.patentNodes.includes('auto-upgrades')
+      ? countElapsedIntervals(g.campaignPlaySeconds, next.campaignPlaySeconds, 15)
+      : 0;
+    for (let interval = 0; interval < automationIntervals; interval += 1) {
       const candidates = [
         ...Object.values(FLOOR_UPGRADES).flat().map(item => {
           const level = next.upgradeLevels[item.id] || 0;
@@ -119,17 +126,16 @@ export const useGameStore = create<Store>((set, get) => ({
       ].filter(item => (item.level < 60 || next.prestigeCount >= 1) && item.cost <= next.credits)
         .sort((a, b) => a.cost - b.cost);
       const choice = candidates[0];
-      if (choice) {
-        const cost = choice.cost;
-        if (choice.kind === 'floor') {
-          next = addXp({ ...next, credits: next.credits - cost,
-            dailyUpgradeCount: next.dailyUpgradeCount + 1, totalUpgradesPurchased: next.totalUpgradesPurchased + 1,
-            upgradeLevels: { ...next.upgradeLevels, [choice.id]: choice.level + 1 } }, 12);
-        } else {
-          next = addXp({ ...next, credits: next.credits - cost,
-            dailyResearchCount: next.dailyResearchCount + 1, totalResearchPurchased: next.totalResearchPurchased + 1,
-            rdLevels: { ...next.rdLevels, [choice.id]: choice.level + 1 } }, 25);
-        }
+      if (!choice) break;
+      const cost = choice.cost;
+      if (choice.kind === 'floor') {
+        next = addXp({ ...next, credits: next.credits - cost,
+          dailyUpgradeCount: next.dailyUpgradeCount + 1, totalUpgradesPurchased: next.totalUpgradesPurchased + 1,
+          upgradeLevels: { ...next.upgradeLevels, [choice.id]: choice.level + 1 } }, 12);
+      } else {
+        next = addXp({ ...next, credits: next.credits - cost,
+          dailyResearchCount: next.dailyResearchCount + 1, totalResearchPurchased: next.totalResearchPurchased + 1,
+          rdLevels: { ...next.rdLevels, [choice.id]: choice.level + 1 } }, 25);
       }
     }
     return { game: next };
