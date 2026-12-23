@@ -1,5 +1,18 @@
 # Development Log
 
+## 2026-12-23 — Philippines-first national campaign foundation
+
+- Established the Philippines as the only active country in the current game build.
+- Added a country campaign catalog for the Philippines, South Korea, and Taiwan. South Korea and Taiwan are roadmap entries only and cannot be selected or played yet.
+- Defined the standard new-country opening: 420 Credits, Garage Bench, zero local facility upgrades/R&D, and the same five-sector industrial progression as the Philippines.
+- Added independent country campaign snapshots for local credits, facilities, facility selection, Floor/R&D upgrades, boosts, batch progress, and Tape-Out state. Local saves and JSON exports now include the active country's latest snapshot.
+- Added guarded country activation logic that saves the current country's progression, resumes a saved campaign when available, and starts an unplayed active country from the standard Garage Bench baseline.
+- Kept career level, Gems, engineer/equipment collections, perks, settings, and career lifetime records player-wide.
+- Advanced the local save schema to version 6. Existing v1.0.8 saves migrate into the Philippines campaign without resetting the existing Philippine factory progress.
+- Added the Philippines national-campaign card and planned South Korea/Taiwan roadmap entries to the Facilities screen.
+- No package dependencies, native configuration, backend, billing, Ads, EAS, deployment, GitHub Actions workflow runs, or APK builds were changed or triggered. APK generation and physical-device QA remain pending.
+
+
 ## 2026-12-23 — Functional Floor and R&D upgrade mechanics
 
 - Replaced the generic all-upgrades income multiplier with effects tied to each upgrade's description.
