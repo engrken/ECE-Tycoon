@@ -9,13 +9,13 @@ A standalone, offline-first Android idle tycoon built with React Native, Expo SD
 - Live passive income, upgrades, facility unlocks, XP/rank progression, and Tape-Out prestige loop.
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
 - Basic and Premium engineer/equipment gacha with visible weighted rarity rates and owned-card detail sheets.
-- Seven global R&D upgrades, recruit and equipment collections, and mocked store offers.
+- Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster, a 24-tool collection, and mocked store offers.
 - Local-only AsyncStorage save, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation.
-- Offline earnings with an eight-hour base cap and a Patent Tree extension hook.
+- Offline earnings with an eight-hour base cap, a functional 24-hour Patent Tree extension, and a Welcome Back Claim / rewarded Claim ×2 flow.
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
 
-The project includes periodic foreground checkpoints and a last-known-good local backup. If both local save copies fail validation, the simulation pauses instead of overwriting the original data. Save migrations run sequentially through v3, reject future-version saves, and additively merge new engineer mastery fields. Each of the 15 facilities has its own ECE production-station labels; sector gates, weighted gacha odds, Wildcard Shards, and post-max Mastery progression are implemented. All game audio is generated locally with the Python standard library and bundled as WAV assets; no audio URLs or third-party sound files are used. TypeScript, Expo Doctor, APK/AAB, and physical-device QA still require a separate local verification pass.
+The project includes periodic foreground checkpoints and a last-known-good local backup. If both local save copies fail validation, the simulation pauses instead of overwriting the original data. Save migrations run sequentially through v4, reject future-version saves, and additively merge new engineer mastery and daily-task reward fields. Each of the 15 facilities has its own ECE production-station labels; sector gates, weighted gacha odds, Wildcard Shards, and post-max Mastery progression are implemented. All game audio is generated locally with the Python standard library and bundled as WAV assets; no audio URLs or third-party sound files are used. TypeScript, Expo Doctor, APK/AAB, and physical-device QA still require a separate local verification pass.
 
 ## Requirements
 

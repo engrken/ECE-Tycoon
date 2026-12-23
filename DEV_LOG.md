@@ -173,3 +173,9 @@
 ## 2026-12-23 — Daily task cap preview accuracy
 
 - Daily task reward badges now show the actual remaining gem amount under the 10-gem cap (including 0 after the cap is reached), while preserving the +25 XP claim value.
+
+
+## 2026-12-23 — Final source documentation reconciliation
+
+- Updated README feature and save-migration descriptions to reflect schema v4, all functional Patent Tree effects, the offline Claim ×2 flow, and current implemented progression systems.
+- Clarified that TypeScript/Expo Doctor, native Android package build, visual device QA, and Play Store acceptance remain outstanding rather than implying release readiness has been verified.
