@@ -8,9 +8,9 @@ Bench to Fab: ECE Tycoon is a portrait-oriented, offline-first Android idle tyco
   <img src="store/playstore_feature_graphic_1024x500.png" alt="Bench to Fab: ECE Tycoon feature artwork" width="100%" />
 </p>
 
-> **Source status — version 1.0.7 / Android version code 3:** The repository contains the app source and its artwork. It does not currently contain a signed APK/AAB or verified physical-device screenshots. The images below show the actual configured launcher and splash artwork; the feature graphic above is promotional artwork, not a captured gameplay screen.
+> **Source status — version 1.0.8 / Android version code 4:** The repository contains the app source and its artwork. It does not currently contain a signed APK/AAB or verified physical-device screenshots. The images below show the actual configured launcher and splash artwork; the feature graphic above is promotional artwork, not a captured gameplay screen.
 
-See [DEVELOPMENT_TIMELINE.md](./DEVELOPMENT_TIMELINE.md) for milestone history and [backend/README.md](./backend/README.md) for the cloud-save API contract.
+See [TESTING.md](./TESTING.md) for the tester checklist, [DEVELOPMENT_TIMELINE.md](./DEVELOPMENT_TIMELINE.md) for milestone history, and [backend/README.md](./backend/README.md) for the deferred cloud-save API contract.
 
 ## How it looks when installed
 
@@ -51,7 +51,7 @@ The current repository does **not** include genuine screenshots captured from a 
 - Basic and Premium engineer/equipment recruitment with visible weighted rarity rates, locally bundled briefcase/crate artwork, and illustrated owned-card detail sheets.
 - Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster, a 24-tool collection, and mock store offers.
 - Offline-first AsyncStorage saves, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation.
-- Optional manual guest cloud saves using an encrypted SecureStore session. Local saves remain authoritative; no cloud overwrite or restore happens automatically.
+- Guest Cloud Save is disabled in the first tester build. The cloud-save implementation remains in source for a later release after database hardening; local saves remain authoritative.
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
@@ -111,21 +111,21 @@ The local Android commands require Android Studio/SDK and a connected device or 
 
 ### Android build and release status
 
-The package retains EAS configuration and build scripts for a future release, but **no EAS Build, Update, Submit, or deployment is part of the current $0.00 workflow**. Do not invoke the cloud build scripts without explicit authorization. No signed APK/AAB or Play Store release is currently published from this repository. The Android package ID is `com.benchtofab.ecetycoon`; app version is `1.0.7`, and Android version code is `3`.
+The `preview` profile in `eas.json` is configured for **internal Android APK distribution**. It is the intended profile for the first tester release; it does not publish to Google Play. Build command: `npm run build:apk`. This uses Expo EAS Build and consumes one Android build from the account's available plan quota. Check the account's remaining free build allowance before starting it. Expo authentication and the existing `rupert2133s-team/ece-tycoon` project link must be available. Keep the Android signing keystore so future tester updates can install over the same app.\n\n**Release status:** Source is prepared as version `1.0.8`, Android version code `4`, package `com.benchtofab.ecetycoon`. The APK has **not** yet been generated or device-tested. Do not treat this branch as a Play Store release.
 
 ## Offline and monetization boundaries
 
-The game can be played offline without a login or network connection. Optional cloud saving requires an internet connection and a device-bound anonymous guest session; no email or phone number is collected. Clearing app data or allowing a session to expire after 365 days of inactivity can permanently remove access to that guest save; cross-device recovery is not part of this milestone. Expired data remains in the database for at least 30 days and is then eligible for opportunistic cleanup when later guest sessions are created.
+The first tester build is designed for offline play without a login or network connection. Game progress is stored locally on the device. Guest Cloud Save is disabled in this build while database privileges and per-guest isolation are hardened. Export the save as JSON before uninstalling or resetting the app.
 
 `MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store-compliance checks.
 
-## Optional cloud-save service
+## Cloud-save follow-up (disabled in the tester build)
 
-The source API is in `backend/` and is configured for the Vercel project root `backend`, with the intended API origin `https://api.ece-tycoon.sagaportal.online`. The source implements guest-session creation, session validation, permanent guest-data deletion, and revision-checked save upload/restore. Guest tokens are hashed in the database and stored on-device in Android SecureStore. Cloud upload/restore is manual, with confirmation and optimistic revision checks; no automatic background sync is performed. The API rate-limits guest creation to 50 attempts per hour per network using a keyed HMAC-SHA-256 fingerprint of Vercel's client-IP header.
+The optional API source remains in `backend/` and is configured for the Vercel project root `backend`, with the intended API origin `https://api.ece-tycoon.sagaportal.online`. The current tester build does not call this API or expose cloud-save controls. The source implements guest-session creation, session validation, permanent guest-data deletion, and revision-checked save upload/restore. Guest tokens are hashed in the database and stored on-device in Android SecureStore. Cloud upload/restore is manual, with confirmation and optimistic revision checks; no automatic background sync is performed. The API rate-limits guest creation to 50 attempts per hour per network using a keyed HMAC-SHA-256 fingerprint of Vercel's client-IP header.
 
 **Cloud-save release caveat:** The least-privilege SQL and database helper functions in `backend/sql/` are review-only and have not been applied to Neon. The current database tables also have Row-Level Security disabled, and the existing API role still has table-level CRUD grants. Application code scopes guest operations by the validated device token, but the database does not yet independently enforce per-guest row isolation. Do not treat this backend as production-hardened or expose it for broad public use until the database privilege/isolation work has been tested, approved, and applied. The database change is not performed by this repository's GitHub Actions workflow.
 
-Adding Expo SecureStore is a native dependency. A new Android binary is required before guest cloud saving can run on a device; no EAS build is started by this source change.
+Expo SecureStore is retained as a native dependency for the later cloud-save milestone. It is not used by the first tester build because Guest Cloud Save is disabled.
 
 ## Save behavior
 

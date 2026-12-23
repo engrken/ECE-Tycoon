@@ -3,13 +3,13 @@
     "name": "Bench to Fab: ECE Tycoon",
     "slug": "ece-tycoon",
     "owner": "rupert2133s-team",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "benchtofab",
     "android": {
       "package": "com.benchtofab.ecetycoon",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/launcher/ic_launcher_foreground.png",
         "backgroundImage": "./assets/launcher/ic_launcher_background.png",

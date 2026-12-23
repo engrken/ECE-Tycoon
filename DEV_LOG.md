@@ -1,5 +1,15 @@
 # Development Log
 
+## 2026-12-23 — First offline tester release preparation (v1.0.8)
+
+- Bumped the Expo app/package version to `1.0.8` and Android `versionCode` to `4` for a new tester APK while keeping the existing Android application ID unchanged.
+- Added an explicit `TEST` release channel and disabled Guest Cloud Save in the tester build. The Settings screen no longer reads or creates cloud sessions when the feature flag is off; it explains local-only save behavior and directs testers to export JSON before reinstall/reset.
+- Kept ad and billing adapters in mock mode, with an in-app disclosure that no real ads or payments are active.
+- Linked the Support / Feedback control to a structured GitHub tester-feedback issue form and added a manual QA checklist.
+- The EAS `preview` profile remains an internal-distribution APK profile. No EAS build, GitHub Actions workflow, deployment, Play Store submission, or Neon change has been run as part of source preparation.
+- APK generation, signing-key continuity, and physical Android device QA remain outstanding release steps.
+
+
 ## 2026-12-23 — Initial playable source foundation
 
 - Created a standalone Expo/React Native Android project, separate from all portal projects. Initial source release version is 1.0.0.
