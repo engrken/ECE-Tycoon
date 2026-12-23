@@ -1,3 +1,9 @@
+## 2026-12-23 — Finalize gacha regression assertions
+
+- Updated the pre-existing deterministic rarity-selection test to expect an explicit error for an unavailable rarity pool instead of the old cross-rarity fallback.
+- Corrected the RNG-boundary assertion regex so it matches the new finite [0, 1) validation error text.
+- The 29 test scenarios now consistently reflect the hardened gacha selection contract.
+
 ## 2026-12-23 — Gacha pool integrity
 
 - Hardened rarity selection so a requested rarity with no configured items now fails explicitly rather than silently awarding an item from a different rarity.
