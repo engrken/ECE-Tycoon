@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { attachDatabasePool } from '@vercel/functions';
 import { Pool } from 'pg';
 
 const DATABASE_URL = process.env.GAME_API_DATABASE_URL;
+const RATE_LIMIT_PEPPER = process.env.GAME_API_RATE_LIMIT_PEPPER;
 const pool = DATABASE_URL
   ? new Pool({
       connectionString: DATABASE_URL,
@@ -68,6 +69,11 @@ function sha256(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+function addressFingerprint(value: string): string {
+  if (!RATE_LIMIT_PEPPER) throw new Error('rate_limit_pepper_missing');
+  return createHmac('sha256', RATE_LIMIT_PEPPER).update(value, 'utf8').digest('hex');
+}
+
 function bearerToken(request: Request): string | null {
   const header = request.headers.get('authorization') || '';
   if (!header.startsWith('Bearer ')) return null;
@@ -101,7 +107,8 @@ async function createGuestSession(db: Pool, request: Request): Promise<Response>
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     request.headers.get('x-real-ip')?.trim() ||
     'unknown';
-  const clientHash = sha256(clientAddress);
+  if (!RATE_LIMIT_PEPPER) return json(503, { error: 'cloud_api_not_configured' });
+  const clientHash = addressFingerprint(clientAddress);
   const rate = await db.query<{ attempts: number }>(
     `INSERT INTO game_cloud.guest_session_limits AS rate_limit
        (client_hash, window_started_at, attempts)
@@ -307,7 +314,8 @@ async function saveRoute(db: Pool, request: Request): Promise<Response> {
   const saved = await db.query<{ revision: string; updatedAt: Date | string }>(
     `INSERT INTO game_cloud.game_saves AS current_save
        (guest_id, save_schema_version, content_version, save_data, revision)
-     VALUES ($1::uuid, $2, $3, $4::jsonb, 1)
+     SELECT $1::uuid, $2, $3, $4::jsonb, 1
+      WHERE $5 = 0
      ON CONFLICT (guest_id) DO UPDATE
        SET save_schema_version = EXCLUDED.save_schema_version,
            content_version = EXCLUDED.content_version,

@@ -24,7 +24,7 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 - Guest accounts do not require an email address, phone number, or profile.
 - Only SHA-256 token hashes are stored in Neon. The raw token is returned once and kept in Expo SecureStore on the device.
 - Guest tokens expire after 180 days.
-- Guest creation is limited to five attempts per hour per network address. The rate-limit table stores only a SHA-256 hash of the client address, not the address itself.
+- Guest creation is limited to five attempts per hour per network address. The rate-limit table stores only a keyed HMAC-SHA-256 fingerprint of the client address, not the address itself. The HMAC pepper is the Production-only Vercel Secret `GAME_API_RATE_LIMIT_PEPPER`.
 - Save upload is limited to 256 KiB and accepts the current game save schema version 4.
 - Database access remains server-side. The app never connects directly to Postgres.
 - Cloud save is manual and optional. It never runs in the background and never replaces the local save automatically.

@@ -196,7 +196,7 @@
 
 - Added a standalone Vercel Functions backend under `backend/`, configured as the Vercel project root, with one shared Node.js handler for health, guest session, and cloud-save routes.
 - Added a module-scoped, two-connection PostgreSQL pool using Vercel's `attachDatabasePool` and the Production-only `GAME_API_DATABASE_URL` secret. The secret uses the least-privilege `ece_tycoon_api` role and is never shipped to the Android app.
-- Added anonymous device-bound guest sessions with 256-bit opaque tokens, SHA-256 token hashes at rest, 180-day expiry, and a five-per-hour guest-creation limit using a one-way hash of the client network address.
+- Added anonymous device-bound guest sessions with 256-bit opaque tokens, SHA-256 token hashes at rest, 180-day expiry, and a five-per-hour guest-creation limit using a keyed HMAC-SHA-256 fingerprint of the client network address.
 - Added version-4 JSONB cloud saves with a 256 KiB limit, save-shape validation, revision-based optimistic concurrency, and HTTP 409 conflict responses.
 - Added optional Settings controls for creating a guest session, manually uploading local progress, and restoring a cloud copy. Replacing an existing cloud copy or local save requires explicit confirmation; restore retains the current local save as the last-known-good backup.
 - Added Expo SecureStore `~58.0.4`; this native dependency requires a fresh Android binary. Local AsyncStorage remains the offline source of truth and cloud sync is never automatic.

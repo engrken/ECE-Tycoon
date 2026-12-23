@@ -61,7 +61,7 @@ The game can be played offline without a login or network connection. Optional c
 
 ## Optional cloud-save service
 
-The Vercel project uses `backend/` as its root directory and serves the API at `https://api.ece-tycoon.sagaportal.online`. Its Neon connection is held only in the Production Secret `GAME_API_DATABASE_URL` and uses a restricted database role. The API supports guest-session creation, session validation/revocation, and revision-checked save upload/restore. Guest tokens are hashed in the database and stored in Android SecureStore. Cloud upload/restore is manual, with confirmation and optimistic revision checks; no automatic background sync is performed. The API rate-limits guest creation using a SHA-256 hash of the client network address. The `backend/README.md` documents the API contract and local type-check command.
+The Vercel project uses `backend/` as its root directory and serves the API at `https://api.ece-tycoon.sagaportal.online`. Its Neon connection is held only in the Production Secret `GAME_API_DATABASE_URL` and uses a restricted database role. The API supports guest-session creation, session validation/revocation, and revision-checked save upload/restore. Guest tokens are hashed in the database and stored in Android SecureStore. Cloud upload/restore is manual, with confirmation and optimistic revision checks; no automatic background sync is performed. The API rate-limits guest creation using a keyed HMAC-SHA-256 fingerprint of the client network address. The `backend/README.md` documents the API contract and local type-check command.
 
 Adding Expo SecureStore is a native dependency. A new Android binary is required before guest cloud saving can run on a device; no EAS build is started by this source change.
 
