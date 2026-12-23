@@ -224,3 +224,5 @@
 - Validated the cleanup and active-token deletion SQL with Neon EXPLAIN (without executing the mutations) and verified the `ece_tycoon_api` role has the required DELETE/UPSERT privileges.
 
 - Added the `guest_session_limits_window_idx` index on `window_started_at` to support bounded cleanup of old rate-limit fingerprints. The DDL completed on the existing Neon main branch; the API role's delete and upsert privileges were verified.
+
+- Added a SecureStore preflight before guest creation and a best-effort guest-account deletion if the device cannot persist the returned bearer token, avoiding inaccessible guest accounts when secure storage is unavailable.

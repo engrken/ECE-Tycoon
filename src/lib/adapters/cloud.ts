@@ -108,6 +108,11 @@ async function authorizedRequest<T>(
 }
 
 export async function createGuestCloudSession(): Promise<CloudSessionInfo> {
+  const secureStoreAvailable = await SecureStore.isAvailableAsync();
+  if (!secureStoreAvailable) {
+    throw new CloudSaveApiError('Secure device storage is not available on this device. Guest Cloud Save was not created.', 503, 'secure_store_unavailable');
+  }
+
   const response = await fetch(API_BASE_URL + '/api/cloud/session', {
     method: 'POST',
     headers: { Accept: 'application/json' },
@@ -146,7 +151,21 @@ export async function createGuestCloudSession(): Promise<CloudSessionInfo> {
     expiresAt: result.expiresAt,
   };
 
-  await SecureStore.setItemAsync(SECURE_STORE_KEY, JSON.stringify(stored));
+  try {
+    await SecureStore.setItemAsync(SECURE_STORE_KEY, JSON.stringify(stored));
+  } catch {
+    // Do not leave an account the player cannot authenticate to from this device.
+    await fetch(API_BASE_URL + '/api/cloud/session', {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + stored.token },
+    }).catch(() => undefined);
+    await SecureStore.deleteItemAsync(SECURE_STORE_KEY).catch(() => undefined);
+    throw new CloudSaveApiError(
+      'The guest account was created but this device could not store its token securely. A cleanup request was attempted but its completion could not be confirmed; retry only after checking the connection. Any unused account will also qualify for the server's later expiry cleanup.',
+      503,
+      'secure_store_write_failed',
+    );
+  }
   return { guestId: stored.guestId, expiresAt: stored.expiresAt };
 }
 
