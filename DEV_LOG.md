@@ -547,3 +547,13 @@
 - Added a 2 MB limit to the user-selected JSON import path. The app checks file metadata before reading and enforces a second text-length guard before JSON parsing, protecting the import path from oversized local files.
 - Missing/unavailable files and oversized files now fail with explicit errors; the existing import rollback and last-known-good save behavior remains in place.
 - Added tester acceptance checks for valid, oversized, empty, unreadable, and malformed save files. This is a source-only import-path hardening change; no build/test workflow or device QA was run.
+
+## 2026-12-23 — Non-intrusive rewarded-ad frequency controls
+
+- Set a strict free-player ceiling of **3 completed optional rewarded ads per local calendar day**, shared across boosts, Silicon Cores, free engineer hire, free equipment crate, and doubled offline earnings.
+- Added a **10-minute cooldown** between completed rewarded placements. The cooldown timestamp carries across midnight; moving the device clock backwards cannot shorten the wait.
+- The game never auto-opens ads and has no forced interstitial, launch/app-open, banner, pop-up, auto-play, or ad-wall placements. Players only enter a rewarded flow by tapping its button. Three is a maximum, not a target.
+- Cancelled or unavailable rewarded placements do not count as completed views and do not grant rewards. The count increments only after the adapter reports completion.
+- The lifetime No Ads entitlement continues to disable every ad placement and provides up to **5 instant ad-free reward claims per day**, shared across eligible reward actions. Existing gem/hire/crate limits remain intact.
+- Added save schema v10 with safe migration for the rewarded-ad daily count and last-completed timestamp. The daily count resets with existing local-day counters; the cooldown timestamp is retained.
+- Added deterministic coverage for the three-per-day cap, ten-minute cooldown boundaries, clock rollback, malformed counter/timestamp values, and v9→v10 migration. The test harness has not been run; TypeScript, Expo Doctor, APK build, and physical-device QA remain pending. No Actions run, EAS operation, deployment, Neon mutation, paid service, or merge was initiated.

@@ -490,20 +490,42 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
 });
 
 test('future save versions fail closed instead of being overwritten', () => {
-  assert.throws(() => migrationModule.migrateSave({ saveVersion: 9 }), /newer game version/);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 10 }), /newer game version/);
 });
-test('schema v8 to v9 migration adds the ad-free daily claim counter without losing ownership', () => {
+test('schema v8 through v10 migration adds both daily ad counters without losing ownership', () => {
   const migrated = migrationModule.migrateSave({
     saveVersion: 8, activeCountryId: 'philippines', credits: 900, gems: 11,
     ownedPerks: ['no-forced-ads', 'double-income'], dailyAdFreeClaims: 3
   });
-  assert.equal(migrated.saveVersion, 9);
+  assert.equal(migrated.saveVersion, 10);
   assert.equal(migrated.dailyAdFreeClaims, 3);
+  assert.equal(migrated.dailyRewardedAdsShown, 0);
+  assert.equal(migrated.lastRewardedAdAt, 0);
   assert.deepEqual(migrated.ownedPerks, ['no-forced-ads', 'double-income']);
 });
-test('schema v8 to v9 clamps or resets malformed ad-free daily claim counters', () => {
+test('schema v8 through v10 clamps or resets malformed daily ad counters', () => {
   assert.equal(migrationModule.migrateSave({ saveVersion: 8, dailyAdFreeClaims: 99 }).dailyAdFreeClaims, 5);
   assert.equal(migrationModule.migrateSave({ saveVersion: 8, dailyAdFreeClaims: 1.5 }).dailyAdFreeClaims, 0);
+});
+
+test('schema v9 to v10 migration preserves a valid rewarded-ad cooldown', () => {
+  const migrated = migrationModule.migrateSave({
+    saveVersion: 9, activeCountryId: 'philippines', dailyAdFreeClaims: 2,
+    dailyRewardedAdsShown: 2, lastRewardedAdAt: 123456789
+  });
+  assert.equal(migrated.saveVersion, 10);
+  assert.equal(migrated.dailyAdFreeClaims, 2);
+  assert.equal(migrated.dailyRewardedAdsShown, 2);
+  assert.equal(migrated.lastRewardedAdAt, 123456789);
+});
+
+test('schema v9 to v10 migration bounds malformed rewarded-ad counters and timestamps', () => {
+  const high = migrationModule.migrateSave({ saveVersion: 9, dailyRewardedAdsShown: 99, lastRewardedAdAt: Infinity });
+  assert.equal(high.dailyRewardedAdsShown, 3);
+  assert.equal(high.lastRewardedAdAt, 0);
+  const malformed = migrationModule.migrateSave({ saveVersion: 9, dailyRewardedAdsShown: 1.5, lastRewardedAdAt: -5 });
+  assert.equal(malformed.dailyRewardedAdsShown, 0);
+  assert.equal(malformed.lastRewardedAdAt, 0);
 });
 test('No Ads is a one-time lifetime offer with five daily replacement rewards', () => {
   const offer = shopOffers.find(item => item.id === 'no-forced-ads');
@@ -529,6 +551,38 @@ test('No Ads replacement rewards have a five-claim daily cap', () => {
   assert.equal(monetizationModule.adFreeRewardsRemaining(2), 3);
   assert.equal(monetizationModule.adFreeRewardsRemaining(5), 0);
 });
+test('free rewarded ads are capped at three completed views per local day', () => {
+  assert.equal(monetizationModule.FREE_REWARDED_AD_DAILY_LIMIT, 3);
+  assert.equal(monetizationModule.rewardedAdsRemaining(0), 3);
+  assert.equal(monetizationModule.rewardedAdsRemaining(2), 1);
+  assert.equal(monetizationModule.rewardedAdsRemaining(3), 0);
+  assert.equal(monetizationModule.canStartRewardedAd(0, 0, 1000), true);
+  assert.equal(monetizationModule.canStartRewardedAd(2, 0, 1000), true);
+  assert.equal(monetizationModule.canStartRewardedAd(3, 0, 1000), false);
+});
+
+test('free rewarded ads require a full ten-minute cooldown', () => {
+  const last = 1_000_000;
+  assert.equal(monetizationModule.REWARDED_AD_COOLDOWN_MS, 600_000);
+  assert.equal(monetizationModule.canStartRewardedAd(1, last, last + 599_999), false);
+  assert.equal(monetizationModule.canStartRewardedAd(1, last, last + 600_000), true);
+  assert.equal(monetizationModule.rewardedAdCooldownRemainingMs(last, last + 300_000), 300_000);
+  assert.equal(monetizationModule.rewardedAdCooldownRemainingMs(last, last + 600_000), 0);
+});
+
+test('moving the device clock backwards cannot bypass the rewarded-ad cooldown', () => {
+  const last = 2_000_000;
+  assert.equal(monetizationModule.canStartRewardedAd(1, last, last - 1), false);
+  assert.ok(monetizationModule.rewardedAdCooldownRemainingMs(last, last - 1) > 600_000);
+});
+
+test('invalid rewarded-ad counters and timestamps fail closed', () => {
+  assert.equal(monetizationModule.canStartRewardedAd(-1, 0, 1000), false);
+  assert.equal(monetizationModule.canStartRewardedAd(1.5, 0, 1000), false);
+  assert.equal(monetizationModule.canStartRewardedAd(1, -1, 1000), false);
+  assert.equal(monetizationModule.canStartRewardedAd(1, 1000, NaN), false);
+});
+
 test('mock billing product IDs are restricted to the known tester catalog', () => {
   for (const id of ['no-forced-ads', 'double-income', 'master-engineers', 'gems-50', 'gems-125', 'coins-420']) {
     assert.equal(monetizationModule.isKnownMockProductId(id), true, id);

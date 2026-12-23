@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward, canGrantMockProduct } from '../engine/monetization';
+import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward, canGrantMockProduct, canStartRewardedAd } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -47,7 +47,7 @@ type Store = {
   init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => StationActionResult | null; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
-  claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimAdFreeReward: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
+  claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimAdFreeReward: () => boolean; recordRewardedAd: (now: number) => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
   pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean; buyMockProduct: (id: string) => boolean;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
@@ -58,7 +58,7 @@ const initial = migrateSave(null);
 const today = () => new Date().toDateString();
 const resetDaily = (g: GameState): GameState => g.dailyPullResetDate === today() ? g : {
   ...g, dailyPullResetDate: today(), dailyEngineerPulls: 0, dailyEquipmentPulls: 0,
-  dailyGemClaims: 0, dailyAdFreeClaims: 0, dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
+  dailyGemClaims: 0, dailyAdFreeClaims: 0, dailyRewardedAdsShown: 0, dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
   dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, tasksClaimed: []
 };
 function addXp(g: GameState, amount: number): GameState {
@@ -221,6 +221,17 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     const next = { ...g, dailyAdFreeClaims: g.dailyAdFreeClaims + 1 };
     set({ game: next });
+    return true;
+  },
+  recordRewardedAd: (now) => {
+    if (!Number.isSafeInteger(now) || now <= 0) return false;
+    const previous = get().game;
+    const g = resetDaily(previous);
+    if (!canStartRewardedAd(g.dailyRewardedAdsShown, g.lastRewardedAdAt, now)) {
+      if (g !== previous) set({ game: g });
+      return false;
+    }
+    set({ game: { ...g, dailyRewardedAdsShown: g.dailyRewardedAdsShown + 1, lastRewardedAdAt: now } });
     return true;
   },
   claimTask: (taskId) => {

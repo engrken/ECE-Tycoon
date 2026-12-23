@@ -53,7 +53,7 @@ The current repository does **not** include genuine screenshots captured from a 
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
 - Basic and Premium engineer/equipment recruitment with visible weighted rarity rates, locally bundled briefcase/crate artwork, and illustrated owned-card detail sheets.
 - Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster, a 24-tool collection, and mock store offers.
-- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 9), Zod import validation, JSON export/import, and reset confirmation.
+- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 10), Zod import validation, JSON export/import, and reset confirmation.
 - Guest Cloud Save is disabled in the first tester build. The cloud-save implementation remains in source for a later release after database hardening; local saves remain authoritative.
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
@@ -156,7 +156,7 @@ Save schema version and content version are separate. `migrateSave(raw)` normali
 
 ## Ads and No Ads
 
-The monetization design uses **optional rewarded placements only**; there are no forced interstitial or banner ads. The lifetime **NO ADS · LIFETIME** offer has a proposed Philippine display price of **₱149.00 one-time** (not a subscription). It disables all ad placements and replaces optional rewarded-video opportunities with five instant ad-free reward claims per calendar day. The TEST build remains mock-only: no live ads are requested and no payment is taken. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release boundary.
+The monetization design uses **optional rewarded placements only**; there are no forced, launch, interstitial, banner, pop-up, or auto-play ads. Free players can complete at most **3 rewarded ads per local day**, shared across all rewards, with a **10-minute cooldown**; watching none is always fine. The lifetime **NO ADS · LIFETIME** offer has a proposed Philippine display price of **₱149.00 one-time** (not a subscription). It disables every ad placement and replaces videos with five instant ad-free reward claims per calendar day. The TEST build remains mock-only: no live ads are requested and no payment is taken. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release boundary.
 
 
 **Production monetization gap:** The current No Ads flag is a local TEST entitlement only. Real purchase restoration, Play purchase-token verification, refund/revocation handling, and consent/age review are not implemented. Do not ship real ads or accept payments until the requirements in [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) are completed.

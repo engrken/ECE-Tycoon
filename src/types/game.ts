@@ -27,7 +27,7 @@ export type GameState = {
   engineerStars: Record<string, number>; engineerMastery: Record<string, number>; activeTeam: Record<string, string>; equipmentIds: string[];
   ownedPerks: string[]; boostEndsAt: number; speedBoostEndsAt: number; batchProgress: number;
   totalDispatches: number; boardsInspected: number; totalPlaySeconds: number; campaignPlaySeconds: number; tasksClaimed: string[];
-  dailyDispatches: number; dailyBoardsInspected: number; dailyPlaySeconds: number; dailyUpgradeCount: number; dailyResearchCount: number; dailyCollectionCount: number; dailyTaskGemsClaimed: number; dailyTaskGemRewards: Record<string, number>; dailyGemClaims: number; dailyAdFreeClaims: number;
+  dailyDispatches: number; dailyBoardsInspected: number; dailyPlaySeconds: number; dailyUpgradeCount: number; dailyResearchCount: number; dailyCollectionCount: number; dailyTaskGemsClaimed: number; dailyTaskGemRewards: Record<string, number>; dailyGemClaims: number; dailyAdFreeClaims: number; dailyRewardedAdsShown: number; lastRewardedAdAt: number;
   dailyRewardClaimed: number; dailyRewardStreak: number; lastDailyClaimAt: number; dailyEngineerPulls: number; dailyEquipmentPulls: number; dailyPullResetDate: string;
   totalUpgradesPurchased: number; totalResearchPurchased: number; totalFacilityUnlocks: number;
   patentNodes: string[]; settings: GameSettings; lastSeenContentVersion: string;

@@ -4,7 +4,7 @@ import { ENGINEERS } from '../../data/engineers';
 import { DAILY_TASKS } from '../../data/tasks';
 import { COUNTRY_CAMPAIGNS, INITIAL_COUNTRY_ID } from '../../data/countries';
 import type { CountryCampaignProgress, GameState } from '../../types/game';
-import { AD_FREE_DAILY_REWARD_LIMIT } from '../../engine/monetization';
+import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT } from '../../engine/monetization';
 import { batchCapacity } from '../../engine/prestige';
 import { xpForNextLevel } from '../../engine/progression';
 
@@ -19,7 +19,7 @@ const defaults: GameState = {
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
   totalPlaySeconds: 0, campaignPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
-  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0, dailyAdFreeClaims: 0,
+  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0, dailyAdFreeClaims: 0, dailyRewardedAdsShown: 0, lastRewardedAdAt: 0,
   dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0,
   dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
   totalResearchPurchased: 0, totalFacilityUnlocks: 0,
@@ -157,6 +157,17 @@ function migrateV8ToV9(source: Record<string, unknown>): Record<string, unknown>
     : 0;
   return { ...source, dailyAdFreeClaims, saveVersion: 9 };
 }
+function migrateV9ToV10(source: Record<string, unknown>): Record<string, unknown> {
+  const rawCount = source.dailyRewardedAdsShown;
+  const dailyRewardedAdsShown = typeof rawCount === 'number' && Number.isSafeInteger(rawCount) && rawCount >= 0
+    ? Math.min(FREE_REWARDED_AD_DAILY_LIMIT, rawCount)
+    : 0;
+  const rawTimestamp = source.lastRewardedAdAt;
+  const lastRewardedAdAt = typeof rawTimestamp === 'number' && Number.isFinite(rawTimestamp) && rawTimestamp >= 0
+    ? rawTimestamp
+    : 0;
+  return { ...source, dailyRewardedAdsShown, lastRewardedAdAt, saveVersion: 10 };
+}
 export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
@@ -176,6 +187,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 6) migrated = migrateV6ToV7(migrated);
     else if (version === 7) migrated = migrateV7ToV8(migrated);
     else if (version === 8) migrated = migrateV8ToV9(migrated);
+    else if (version === 9) migrated = migrateV9ToV10(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);

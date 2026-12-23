@@ -1,5 +1,28 @@
 export const NO_ADS_PRODUCT_ID = 'no-forced-ads' as const;
 export const AD_FREE_DAILY_REWARD_LIMIT = 5;
+export const FREE_REWARDED_AD_DAILY_LIMIT = 3;
+export const REWARDED_AD_COOLDOWN_MS = 10 * 60 * 1000;
+
+export function canStartRewardedAd(dailyCount: number, lastShownAt: number, now: number): boolean {
+  if (!Number.isSafeInteger(dailyCount) || dailyCount < 0 || dailyCount >= FREE_REWARDED_AD_DAILY_LIMIT) return false;
+  if (!Number.isFinite(lastShownAt) || lastShownAt < 0 || !Number.isFinite(now) || now < 0) return false;
+  if (lastShownAt === 0) return true;
+  // A clock moved backwards must never shorten the waiting period.
+  return now >= lastShownAt && now - lastShownAt >= REWARDED_AD_COOLDOWN_MS;
+}
+
+export function rewardedAdsRemaining(dailyCount: number): number {
+  if (!Number.isSafeInteger(dailyCount) || dailyCount < 0) return FREE_REWARDED_AD_DAILY_LIMIT;
+  return Math.max(0, FREE_REWARDED_AD_DAILY_LIMIT - Math.min(FREE_REWARDED_AD_DAILY_LIMIT, dailyCount));
+}
+
+export function rewardedAdCooldownRemainingMs(lastShownAt: number, now: number): number {
+  if (!Number.isFinite(lastShownAt) || lastShownAt < 0 || !Number.isFinite(now) || now < 0) {
+    return REWARDED_AD_COOLDOWN_MS;
+  }
+  if (lastShownAt === 0) return 0;
+  return Math.max(0, REWARDED_AD_COOLDOWN_MS - (now - lastShownAt));
+}
 export const MOCK_PERMANENT_PRODUCT_IDS = [
   NO_ADS_PRODUCT_ID,
   'double-income',
