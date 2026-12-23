@@ -39,6 +39,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - [ ] **Portrait layout:** Confirm the app remains portrait and the bottom tabs do not overlap Android gesture/navigation controls.
 - [ ] **Offline operation:** Enable Airplane Mode, relaunch the game, and confirm the local game loads and remains playable.
 - [ ] **Idle production:** Leave the Floor open. Confirm credits and batch progress increase, and a completed batch dispatch updates the counters.
+- [ ] **Active station work:** Tap any production station and confirm batch progress advances by 5%; verify the 4-second global cooldown prevents rapid repeated boosts.
 - [ ] **Navigation:** Open Shop, Facilities, Floor, R&D, and Team. Check that each screen loads and can be scrolled/tapped.
 - [ ] **Upgrades:** Purchase an affordable Floor upgrade and confirm its cost, level, and income/production effect.
 - [ ] **Facilities:** Inspect locked and unlocked campus nodes. Confirm later sectors explain their prerequisites and cannot be unlocked ahead of the previous sector.
