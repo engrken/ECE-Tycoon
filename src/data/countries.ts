@@ -53,7 +53,8 @@ export const COUNTRY_CAMPAIGNS: CountryCampaignDefinition[] = [
 export const INITIAL_COUNTRY_ID = 'philippines';
 
 export function getCountryCampaign(countryId: string): CountryCampaignDefinition {
-  return COUNTRY_CAMPAIGNS.find(country => country.id === countryId) ?? COUNTRY_CAMPAIGNS[0];
+  const match = COUNTRY_CAMPAIGNS.find(country => country.id === countryId);
+  return match ?? COUNTRY_CAMPAIGNS.find(country => country.id === INITIAL_COUNTRY_ID)!;
 }
 
 export const PLANNED_COUNTRY_CAMPAIGNS = COUNTRY_CAMPAIGNS
