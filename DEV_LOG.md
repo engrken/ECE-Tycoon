@@ -1,3 +1,11 @@
+## 2026-12-23 — Country progression regression harness and visual asset backlog
+
+- Added a dependency-free systems test runner using the TypeScript compiler already declared by the app. It covers campaign activation guards, fresh-country baselines, independent progress save/restore, player-wide data retention, snapshot immutability, schema-v6 Patent Tree migration isolation, schema-v7 snapshot retention, invalid country fallback, and future-schema rejection.
+- Added the npm script test:systems; it compiles only the two pure campaign/migration modules into a temporary OS directory and runs Node assertions. It does not install packages, create persistent build files, call external services, or invoke GitHub Actions.
+- Added ART_ASSET_BACKLOG.md with all six ordered visual priorities. The generated 16-character portrait sheet has been split into 384×384 local PNG crops, but the repository still uses its current engineer portraits until those binary files can be integrated and visually checked.
+- Recorded the remaining equipment, 15-facility, production-floor, semiconductor cleanroom, and phased country-identity art work. No generated UI mockup is represented as a gameplay screenshot.
+- No gameplay balance, save schema, backend, billing, Ads, EAS, native config, build workflow, deployment, or PR state was changed. The systems test command has not been executed here; typecheck, Expo Doctor, APK build, and device QA remain unverified.
+
 # Development Log
 
 ## 2026-12-23 — Philippines-first national campaign foundation

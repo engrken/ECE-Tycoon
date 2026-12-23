@@ -94,3 +94,20 @@ Do not mark the tester release as complete until:
 3. The APK installs and opens on a physical Android device.
 4. The manual checklist has been exercised, with blocker issues fixed or recorded.
 5. The exact APK/build URL and tested commit SHA are recorded in the release notes.
+
+ 
+## Low-cost systems regression checks
+
+Run npm run test:systems from the repository root after installing the repository's existing dependencies. The script reuses the existing TypeScript compiler and Node built-ins; it adds no package and creates only temporary files under the operating system's temp directory.
+
+The current regression suite checks:
+- planned/unknown countries are rejected until explicitly marked active in the country catalog;
+- a newly launched national campaign gets the configured fresh Garage Bench baseline and no inherited local progression;
+- switching away and back saves/restores Credits, facilities, upgrades, R&D, Patent Credits, Patent Tree nodes, boosts, batch progress, and Tape-Out state independently;
+- career and collectible state remains player-wide;
+- campaign snapshots copy nested mutable data;
+- schema v6 assigns the legacy Patent Tree to the active national campaign only, while schema v7 preserves per-country nodes;
+- invalid/planned active-country IDs fall back to the Philippines; and
+- future save versions fail closed.
+
+This test command is manual and local-only. It is not added to any automatically triggered workflow and has not been run as part of this change. Physical-device acceptance remains separate.

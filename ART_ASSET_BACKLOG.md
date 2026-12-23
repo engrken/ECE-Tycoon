@@ -1,0 +1,58 @@
+# ECE Tycoon — Art Production Backlog
+
+This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**. The current runtime art pack is a functional prototype set; new art must be recognizably ECE/industrial, consistent in scale and perspective, and integrated into the actual app rather than used as promotional mockups.
+
+## Art direction
+
+- **Visual language:** polished tactile hardware illustration with soft-isometric depth; readable at mobile card size.
+- **Palette:** navy, engineering blue, white, gold accents, and sector-specific teal/violet/green accents, following the design tokens in design/bench-to-fab-assets/design_tokens.json.
+- **Consistency:** common light direction, outline weight, material treatment, transparent padding, and rarity framing. Keep the existing 4-column collectible-card layouts in mind.
+- **Technical:** locally bundled raster/vector art only; no remote asset URLs or paid libraries. Preserve existing file IDs/import paths or migrate them deliberately in one change.
+- **Truthful previews:** promotional concept art and generated UI mockups are not Android screenshots. Only capture real gameplay screens after a tester APK has been installed.
+
+## Prioritized work
+
+### P1 — Distinct engineer portraits
+**Status: generated source sheet staged; repository integration and in-game QA still pending.**
+- Replace the generic bust templates with 16 visibly distinct engineering-team characters, mapped in current roster order to Mika, Enzo, Aya, Noah, Bea, Rafael, Alex, Sam, Kit, Toni, Jules, Rei, Camila, Luis, Priya, and Theo.
+- Retain the four role badges and current rarity styling/data. Portrait art must not change engineer names, roles, rarity, recruitment odds, boosts, or balance.
+- A 4×4 transparent portrait sheet has been generated and split into 16 local 384×384 PNG crops in the current working session. These files are prepared under /mnt/data/ece-tycoon-engineer-assets/; the existing repository artwork remains the runtime fallback until the individual assets are integrated and visually checked.
+
+### P2 — Recognizable ECE equipment illustrations
+**Status: pending.**
+- Replace all 24 generic tool symbols with recognizable hardware silhouettes and details.
+- Cover Bench (6), PCB/Factory (6), RF/Comms (6), and Semiconductor Fab (6).
+- Preserve the existing equipment IDs and one-to-one lookup in src/assets/artwork.ts; no change to equipment boosts, category, stat, rarity, or drop weights.
+- Include identifiable multimeter/probes, oscilloscope, logic analyzer, rework station, SMT pick-and-place, reflow oven, AOI/X-ray equipment, spectrum analyzer, VNA, EMC chamber, wafer slicer, spin coater, photomask aligner, etcher, probe station, and EUV stepper.
+
+### P3 — Fifteen facility/building illustrations
+**Status: pending.**
+- Create one distinct building or facility illustration for each entry in src/data/facilities.ts.
+- Cover repair bench, diagnostic bay, phone repair, audio amplifier shop, PSU lab, PLC workshop, avionics depot, SMT line, reflow hall, AOI center, RF chamber, power-conversion lab, IoT plant, sensor foundry, and wafer fab.
+- Integrate into the Facilities node cards and selected-facility detail panel without changing unlock order, prices, passive income, or sector requirements.
+
+### P4 — Production-floor environments and station feedback
+**Status: pending.**
+- Replace the single subtle PCB tile as the only scene treatment with a stronger production environment that responds to the selected facility.
+- Provide conveyor/workcell/environment details and clear visual differences between repair, PCB assembly, RF validation, embedded/IoT, and semiconductor production.
+- Keep live progress bars, batch capacity, dispatch/payout rules, and the 4-second manual station cooldown as native UI/system state. Any moving items or machine effects should be lightweight React Native animations, not pre-rendered UI text baked into art.
+
+### P5 — Semiconductor fabrication environment
+**Status: pending.**
+- Build a cleanroom-focused wafer-fab scene with wafer carriers, lithography track, photomask alignment, etch, metrology, automated probing, and packaging cues.
+- Show only machinery and process stages that match implemented progression/data.
+- Reuse the same art language and performance budget as the other sector scenes.
+
+### P6 — Country campaign visual identities
+**Status: planned for phased release.**
+- Philippines is the first and only playable country in this build. Finish its campaign identity first.
+- Prepare distinct future visual themes for South Korea and Taiwan only when those campaigns are scheduled for release.
+- A new country must start independently from the Philippines opening pattern: 420 Credits, Garage Bench, no inherited facilities/upgrades/R&D/Patent Tree/Tape-Out progression. Do not make national flags or artwork a reason to unlock a country early.
+- Shared player-wide career progress, Gems, engineers, equipment, perks, and settings remain shared.
+
+## Acceptance gate for every art batch
+1. Every output maps to a real app asset ID and has no embedded UI copy, fake metrics, or button labels.
+2. Transparent padding and crop boundaries are clean; assets remain legible at their actual card size.
+3. Visual style and lighting are consistent across the category.
+4. The in-app card/map/scene renders the asset; unused files do not count as completed work.
+5. TypeScript/Expo checks are reviewed before a tester build; no build or Actions run is triggered automatically.

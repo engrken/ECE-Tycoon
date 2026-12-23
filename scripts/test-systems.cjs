@@ -1,0 +1,203 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { mkdtempSync, rmSync } = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const root = process.cwd();
+const temp = mkdtempSync(path.join(os.tmpdir(), 'bench-to-fab-systems-'));
+const compiler = require.resolve('typescript/bin/tsc');
+const tests = [];
+const test = (name, run) => tests.push({ name, run });
+
+function makeGame(overrides = {}) {
+  return {
+    activeCountryId: 'philippines', countryCampaigns: {},
+    credits: 2000, patentCredits: 4, prestigeCount: 2, runLifetimeCredits: 8500,
+    unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'], activeFacilityId: 'diagnostic-bay',
+    upgradeLevels: { 'dispatch-speed': 3 }, rdLevels: { 'rd-automation': 2 },
+    boostEndsAt: 12345, speedBoostEndsAt: 67890, batchProgress: 19,
+    patentNodes: ['offline-cap'], careerLevel: 18, careerXp: 73,
+    totalCareerXpEarned: 9000, gems: 42, engineerIds: ['mika'],
+    engineerStars: { mika: 3 }, engineerMastery: { mika: 2 },
+    equipmentIds: ['dmm'], ownedPerks: ['master-engineers'],
+    settings: { music: 55, sounds: 75, mute: false, haptics: true, unitPaths: true },
+    ...overrides
+  };
+}
+function campaignProgress(overrides = {}) {
+  return {
+    credits: 420, patentCredits: 0, prestigeCount: 0, runLifetimeCredits: 420,
+    unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
+    upgradeLevels: {}, rdLevels: {}, boostEndsAt: 0, speedBoostEndsAt: 0,
+    batchProgress: 0, patentNodes: [], ...overrides
+  };
+}
+
+let campaignModule, migrationModule, countries;
+function loadModules() {
+  execFileSync(process.execPath, [
+    compiler, '--target', 'ES2022', '--module', 'Node16', '--moduleResolution', 'Node16',
+    '--strict', '--skipLibCheck', '--esModuleInterop',
+    '--rootDir', path.join(root, 'src'), '--outDir', temp,
+    path.join(root, 'src/engine/campaigns.ts'),
+    path.join(root, 'src/lib/validation/migrations.ts')
+  ], { cwd: root, stdio: 'inherit' });
+  campaignModule = require(path.join(temp, 'engine/campaigns.js'));
+  migrationModule = require(path.join(temp, 'lib/validation/migrations.js'));
+  countries = require(path.join(temp, 'data/countries.js'));
+}
+function withSouthKoreaPlayable(run) {
+  const korea = countries.COUNTRY_CAMPAIGNS.find(item => item.id === 'south-korea');
+  assert.ok(korea, 'South Korea must remain in the country catalog');
+  const originalStatus = korea.status;
+  korea.status = 'active';
+  try { return run(); } finally { korea.status = originalStatus; }
+}
+
+test('planned and unknown countries cannot be activated', () => {
+  const game = makeGame();
+  assert.throws(() => campaignModule.activateCountryCampaign(game, 'south-korea'), /not available yet/);
+  assert.throws(() => campaignModule.activateCountryCampaign(game, 'taiwan'), /not available yet/);
+  assert.throws(() => campaignModule.activateCountryCampaign(game, 'not-a-country'), /not available yet/);
+});
+test('a newly launched country starts with a clean national campaign', () => {
+  withSouthKoreaPlayable(() => {
+    const started = campaignModule.activateCountryCampaign(makeGame(), 'south-korea', 777);
+    assert.equal(started.activeCountryId, 'south-korea');
+    assert.equal(started.credits, 420);
+    assert.equal(started.patentCredits, 0);
+    assert.equal(started.prestigeCount, 0);
+    assert.equal(started.runLifetimeCredits, 420);
+    assert.deepEqual(started.unlockedFacilityIds, ['garage-bench']);
+    assert.equal(started.activeFacilityId, 'garage-bench');
+    assert.deepEqual(started.upgradeLevels, {});
+    assert.deepEqual(started.rdLevels, {});
+    assert.equal(started.boostEndsAt, 0);
+    assert.equal(started.speedBoostEndsAt, 0);
+    assert.equal(started.batchProgress, 0);
+    assert.deepEqual(started.patentNodes, []);
+    assert.equal(started.lastSavedAt, 777);
+    assert.equal(started.countryCampaigns.philippines.credits, 2000);
+    assert.deepEqual(started.countryCampaigns.philippines.patentNodes, ['offline-cap']);
+  });
+});
+test('country switching saves and restores factory progress without leakage', () => {
+  withSouthKoreaPlayable(() => {
+    const koreaStart = campaignModule.activateCountryCampaign(makeGame(), 'south-korea', 100);
+    const koreaProgress = {
+      ...koreaStart, credits: 1234, patentCredits: 7, prestigeCount: 1,
+      runLifetimeCredits: 5678, unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'],
+      activeFacilityId: 'diagnostic-bay', upgradeLevels: { 'dispatch-speed': 9 },
+      rdLevels: { 'rd-automation': 4 }, boostEndsAt: 300, speedBoostEndsAt: 400,
+      batchProgress: 23, patentNodes: ['faster-start', 'offline-cap']
+    };
+    const returnedToPhilippines = campaignModule.activateCountryCampaign(koreaProgress, 'philippines', 200);
+    assert.equal(returnedToPhilippines.credits, 2000);
+    assert.equal(returnedToPhilippines.patentCredits, 4);
+    assert.equal(returnedToPhilippines.activeFacilityId, 'diagnostic-bay');
+    assert.deepEqual(returnedToPhilippines.patentNodes, ['offline-cap']);
+    assert.deepEqual(returnedToPhilippines.upgradeLevels, { 'dispatch-speed': 3 });
+    const returnedToKorea = campaignModule.activateCountryCampaign(returnedToPhilippines, 'south-korea', 300);
+    assert.equal(returnedToKorea.credits, 1234);
+    assert.equal(returnedToKorea.patentCredits, 7);
+    assert.equal(returnedToKorea.prestigeCount, 1);
+    assert.equal(returnedToKorea.runLifetimeCredits, 5678);
+    assert.equal(returnedToKorea.activeFacilityId, 'diagnostic-bay');
+    assert.deepEqual(returnedToKorea.upgradeLevels, { 'dispatch-speed': 9 });
+    assert.deepEqual(returnedToKorea.rdLevels, { 'rd-automation': 4 });
+    assert.deepEqual(returnedToKorea.patentNodes, ['faster-start', 'offline-cap']);
+    assert.equal(returnedToKorea.batchProgress, 23);
+  });
+});
+test('career and collectible state remains player-wide across campaigns', () => {
+  withSouthKoreaPlayable(() => {
+    const game = makeGame();
+    const started = campaignModule.activateCountryCampaign(game, 'south-korea');
+    for (const key of ['careerLevel', 'careerXp', 'totalCareerXpEarned', 'gems',
+      'engineerIds', 'engineerStars', 'engineerMastery', 'equipmentIds', 'ownedPerks', 'settings']) {
+      assert.deepEqual(started[key], game[key], key + ' should remain player-wide');
+    }
+  });
+});
+test('active-country snapshots copy mutable nested progress', () => {
+  const game = makeGame();
+  const snapshot = campaignModule.withActiveCountryCampaignSnapshot(game);
+  assert.notEqual(snapshot.countryCampaigns.philippines.unlockedFacilityIds, game.unlockedFacilityIds);
+  assert.notEqual(snapshot.countryCampaigns.philippines.upgradeLevels, game.upgradeLevels);
+  assert.notEqual(snapshot.countryCampaigns.philippines.patentNodes, game.patentNodes);
+  snapshot.countryCampaigns.philippines.unlockedFacilityIds.push('mutated-only-in-snapshot');
+  snapshot.countryCampaigns.philippines.upgradeLevels.extra = 99;
+  snapshot.countryCampaigns.philippines.patentNodes.push('mutated-only-in-snapshot');
+  assert.deepEqual(game.unlockedFacilityIds, ['garage-bench', 'diagnostic-bay']);
+  assert.deepEqual(game.upgradeLevels, { 'dispatch-speed': 3 });
+  assert.deepEqual(game.patentNodes, ['offline-cap']);
+});
+test('schema v6 migration assigns legacy Patent Tree only to the active country', () => {
+  const legacyKorea = campaignProgress({
+    credits: 800, patentCredits: 3, prestigeCount: 1, runLifetimeCredits: 4000,
+    unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'], activeFacilityId: 'diagnostic-bay',
+    upgradeLevels: { 'dispatch-speed': 2 }, patentNodes: ['legacy-node-must-not-leak']
+  });
+  const migrated = migrationModule.migrateSave({
+    saveVersion: 6, activeCountryId: 'philippines', credits: 900, patentCredits: 5,
+    prestigeCount: 2, runLifetimeCredits: 6500,
+    unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'], activeFacilityId: 'diagnostic-bay',
+    upgradeLevels: { 'dispatch-speed': 4 }, rdLevels: { 'rd-automation': 3 },
+    boostEndsAt: 111, speedBoostEndsAt: 222, batchProgress: 33,
+    patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
+    countryCampaigns: { 'south-korea': legacyKorea }
+  });
+  assert.equal(migrated.saveVersion, 7);
+  assert.equal(migrated.credits, 900);
+  assert.equal(migrated.activeCountryId, 'philippines');
+  assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
+  assert.deepEqual(migrated.countryCampaigns.philippines.patentNodes, ['faster-start', 'offline-cap']);
+  assert.equal(migrated.countryCampaigns.philippines.credits, 900);
+  assert.deepEqual(migrated.countryCampaigns['south-korea'].patentNodes, []);
+  assert.equal(migrated.countryCampaigns['south-korea'].credits, 800);
+  assert.deepEqual(migrated.countryCampaigns['south-korea'].upgradeLevels, { 'dispatch-speed': 2 });
+});
+test('schema v7 migration retains independent Patent Trees in saved country snapshots', () => {
+  const migrated = migrationModule.migrateSave({
+    saveVersion: 7, activeCountryId: 'philippines', patentNodes: ['offline-cap'],
+    countryCampaigns: {
+      'south-korea': campaignProgress({
+        credits: 1200, patentCredits: 8, patentNodes: ['faster-start', 'higher-yield']
+      })
+    }
+  });
+  assert.deepEqual(migrated.countryCampaigns.philippines.patentNodes, ['offline-cap']);
+  assert.deepEqual(migrated.countryCampaigns['south-korea'].patentNodes, ['faster-start', 'higher-yield']);
+});
+test('unknown or currently planned active-country IDs fall back to the Philippines', () => {
+  for (const requestedCountry of ['south-korea', 'taiwan', 'unknown-country']) {
+    const migrated = migrationModule.migrateSave({
+      saveVersion: 7, activeCountryId: requestedCountry, patentNodes: ['faster-start']
+    });
+    assert.equal(migrated.activeCountryId, 'philippines');
+    assert.deepEqual(migrated.patentNodes, ['faster-start']);
+  }
+});
+test('future save versions fail closed instead of being overwritten', () => {
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 8 }), /newer game version/);
+});
+
+let failures = 0;
+try {
+  loadModules();
+  for (const item of tests) {
+    try {
+      item.run();
+      process.stdout.write('PASS  ' + item.name + '\n');
+    } catch (error) {
+      failures += 1;
+      process.stderr.write('FAIL  ' + item.name + '\n' + (error && error.stack ? error.stack : String(error)) + '\n');
+    }
+  }
+} finally {
+  rmSync(temp, { recursive: true, force: true });
+}
+process.stdout.write('\n' + (tests.length - failures) + '/' + tests.length + ' systems checks passed.\n');
+if (failures) process.exitCode = 1;
