@@ -52,7 +52,7 @@ These are planning estimates, not committed delivery dates. The device-acceptanc
 ## Resource and release constraints
 
 - Preserve the $0.00 operating target. Do not upgrade plans, purchase credits, use paid runners, or introduce paid services.
-- Do not autonomously run EAS build/update/submit/deploy commands or manually dispatch GitHub Actions workflows. The GitHub Actions workflow is manual-only (`workflow_dispatch`) and has no automatic push trigger.
+- Do not autonomously run EAS build/update/submit/deploy commands or manually dispatch GitHub Actions workflows. The GitHub Actions workflow is manual-only (`workflow_dispatch`), requires an explicit confirmation checkbox, and only executes its job for `cloud-save-foundation`; it has no automatic push or pull-request trigger.
 - Avoid preview deployments and unnecessary Vercel builds. Use one consolidated GitHub Actions validation pass on a standard hosted Ubuntu runner; do not enable caching or upload artifacts.
 - Do not merge PR #1 or deploy the cloud API as part of CI.
 - Keep local AsyncStorage authoritative; cloud upload/restore remains manual and user-confirmed.

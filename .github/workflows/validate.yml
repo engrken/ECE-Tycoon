@@ -2,6 +2,12 @@ name: Validate ECE Tycoon
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm_validation:
+        description: "Approve one standard Ubuntu source-validation run on cloud-save-foundation (no EAS build or deployment)."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,6 +18,7 @@ concurrency:
 
 jobs:
   validate:
+    if: ${{ inputs.confirm_validation == true && github.ref == 'refs/heads/cloud-save-foundation' }}
     name: App and backend validation
     runs-on: ubuntu-24.04
     timeout-minutes: 30

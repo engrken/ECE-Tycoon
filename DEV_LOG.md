@@ -329,3 +329,11 @@
 - A public health poll no longer opens a database connection or wakes the Neon Free compute. Authenticated session and save operations remain the real connectivity checks.
 - Updated `backend/README.md` to distinguish configuration readiness from database connectivity.
 - No database rows or grants were changed. No Vercel deployment, GitHub Actions dispatch/rerun, EAS build, PR merge, or paid operation was performed.
+
+
+## 2026-12-23 — Explicitly confirm manual source validation
+
+- Added a required `confirm_validation` boolean input to the manual GitHub Actions workflow; its default is false.
+- The validation job runs only when the confirmation input is true and the selected ref is `cloud-save-foundation`. Selecting `main` or another branch cannot start the job.
+- The workflow remains manual-only with no push or pull-request trigger. It continues to use one standard Ubuntu runner with dependency caching and artifact uploads disabled.
+- Updated README and timeline instructions. No workflow dispatch, rerun, EAS build, Vercel deployment, PR merge, or paid operation was performed.
