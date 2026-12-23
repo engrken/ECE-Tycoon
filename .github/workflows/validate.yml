@@ -1,13 +1,7 @@
 name: Validate ECE Tycoon
 
 on:
-  push:
-    branches:
-      - cloud-save-foundation
-    paths-ignore:
-      - '.circleci/**'
-      - '.github/workflows/**'
-      - '**.md'
+  workflow_dispatch:
 
 permissions:
   contents: read

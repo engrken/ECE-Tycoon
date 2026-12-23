@@ -303,3 +303,13 @@
 - TypeScript 6 reported `baseUrl` as deprecated (TS5101). Removed the redundant root `baseUrl: "."` option while preserving the existing `@/*` path mapping, which resolves relative to the tsconfig when no baseUrl is set.
 - Expo Doctor, Android JavaScript export, and backend typecheck were skipped after the app typecheck stopped. They remain pending the next consolidated GitHub Actions run.
 - No lockfile was committed, no dependency cache or artifact upload was enabled, and no EAS build, deployment, merge, or paid operation was initiated.
+
+
+## 2026-12-23 — TypeScript 6 path alias correction and manual-only Actions policy
+
+- GitHub Actions run #2 successfully installed the app dependencies, then failed at the root app TypeScript check with TS5090: the `@/*` alias target `src/*` was non-relative after the deprecated `baseUrl` option had been removed.
+- Updated the alias target to `./src/*`, resolving it relative to the root tsconfig as recommended by the TypeScript 6 TSConfig documentation.
+- Changed `.github/workflows/validate.yml` from a push trigger to `workflow_dispatch` only. This prevents routine development pushes from consuming Actions runs; no workflow has been dispatched or rerun as part of this correction.
+- GitHub requires a `workflow_dispatch` workflow file to exist on the default branch before it can be manually triggered. PR #1 remains a draft, so validation is intentionally pending until the manual workflow is available on `main) through a separately approved change.
+- The existing validation job remains source-only: app typecheck, Expo Doctor, Android JavaScript export, and backend typecheck. It does not invoke EAS, build an APK/AAB, deploy Vercel, or publish a release.
+- No EAS build/update/submit/deploy, GitHub Actions dispatch/rerun, Vercel deployment, PR merge, or paid operation was performed.

@@ -17,7 +17,7 @@ This document distinguishes completed repository work from the proposed remainin
 | 23 Dec · 02:45–02:59 | Visual asset integration · v1.0.6 | Manifest-backed local artwork, app icon, adaptive icon and splash assets; 16 engineers, equipment, sectors, UI and shop art. |
 | 23 Dec · 03:48–04:10 | Optional cloud-save foundation · v1.0.7 | Vercel Node API, anonymous device-bound guest sessions, Neon persistence, token hashing, request limits, save validation, revision checks and deletion/retention controls. |
 | 23 Dec · 04:29–05:50 | Cloud/local save hardening | SecureStore hydration guard, serialized AsyncStorage writes, reset/restore race protection, and mutually exclusive import/cloud operations. |
-| 23 Dec · 06:18 onward | CI and source-validation preparation | Consolidated app/backend checks, resolved TypeScript and Expo Doctor findings, and migrated validation from blocked CircleCI scheduling to a free standard GitHub Actions runner. |
+| 23 Dec · 06:18 onward | CI and source-validation preparation | Consolidated app/backend checks, resolved TypeScript and Expo Doctor findings, and migrated validation from blocked CircleCI scheduling to a free standard GitHub Actions workflow configured for manual dispatch. |
 
 ## Current project status
 
@@ -25,13 +25,13 @@ This document distinguishes completed repository work from the proposed remainin
 - Draft PR #1 is open against `main`; it is not merged.
 - The cloud API has not been deployed from this branch. No EAS build, production deployment, or store submission has been performed.
 - The Android package is `com.benchtofab.ecetycoon`. Adding `expo-secure-store` means the cloud-save feature requires a fresh native Android binary before it can be tested on a device.
-- The source-validation pipeline is intended to check TypeScript, Expo Doctor, the Android JavaScript bundle, and backend TypeScript. It does not build or deploy the app or API.
+- The source-validation workflow checks app/backend TypeScript, Expo Doctor, and the Android JavaScript bundle. It is manual-only; GitHub requires the workflow file to exist on the default branch before it can be dispatched from the Actions UI. PR #1 remains a draft, so no new validation run is scheduled from this branch push.
 
 ## Proposed remaining timeline
 
 | Cycle | Estimated effort | Work and exit criteria |
 |---|---:|---|
-| 1. Source and CI stabilization · current | 1 consolidated CI run | Resolve source type errors; confirm app/backend typechecks, Expo Doctor, and Android JS bundle export. Confirm one GitHub Actions validation run completes on the standard Ubuntu runner; diagnose the first failing check without triggering repeated runs. |
+| 1. Source and CI stabilization · current | 1 explicitly approved validation run | Resolve source type errors; confirm app/backend typechecks, Expo Doctor, and Android JS bundle export. Once the manual workflow is available from the default branch, dispatch it against `cloud-save-foundation` only after explicit approval. |
 | 2. Cloud API verification | 1–2 working days | Exercise health/session/save routes, malformed and oversized payloads, expiry, rate limits, revision conflicts, explicit deletion, and cleanup boundaries. Keep tests mocked or read-only until a deployment is separately approved. |
 | 3. Android acceptance | 1–2 working days after a permitted binary is available | Validate first launch, offline play, app restart, save migration/recovery, SecureStore session hydration, upload, restore, conflict messaging, deletion, and reset/import race behavior on a physical device. |
 | 4. Game and UX polish | 2–3 working days | Balance progression and reward rates; review smaller screens, accessibility/contrast, onboarding, and error states; reconcile What's New and user-facing privacy wording. |
@@ -45,14 +45,14 @@ These are planning estimates, not committed delivery dates. The device-acceptanc
 1. **Plan:** agree on one cohesive milestone, acceptance criteria, data/security impact, and rollback implications.
 2. **Implement:** work on an isolated feature branch; batch related source and documentation changes; record decisions in `DEV_LOG.md`.
 3. **Preflight:** inspect the complete diff, run all available static checks and focused tests, verify asset references and configuration, and review resource impact.
-4. **Validate once:** push the consolidated branch state for one CI run; do not trigger repeated runs for minor intermediate commits.
+4. **Validate once:** after explicit approval, manually dispatch the consolidated GitHub Actions workflow against the development branch; do not trigger automatic or repeated runs for intermediate commits.
 5. **Accept:** perform API and device QA appropriate to the milestone; retain local/offline behavior and save recovery as release gates.
 6. **Release:** prepare a concise go/no-go report. CI remains validation-only; EAS builds, Vercel deployments, store submissions, merges, and production releases require separate explicit approval.
 
 ## Resource and release constraints
 
 - Preserve the $0.00 operating target. Do not upgrade plans, purchase credits, use paid runners, or introduce paid services.
-- Do not autonomously run EAS build/update/submit/deploy commands or manually dispatch GitHub Actions workflows. The branch-scoped GitHub Actions workflow runs source checks only on pushes to `cloud-save-foundation`.
+- Do not autonomously run EAS build/update/submit/deploy commands or manually dispatch GitHub Actions workflows. The GitHub Actions workflow is manual-only (`workflow_dispatch`) and has no automatic push trigger.
 - Avoid preview deployments and unnecessary Vercel builds. Use one consolidated GitHub Actions validation pass on a standard hosted Ubuntu runner; do not enable caching or upload artifacts.
 - Do not merge PR #1 or deploy the cloud API as part of CI.
 - Keep local AsyncStorage authoritative; cloud upload/restore remains manual and user-confirmed.
