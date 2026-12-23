@@ -324,7 +324,7 @@ test('equipment rarity thresholds and deterministic rarity selection remain stab
   assert.equal(gachaModule.equipmentRarity(0.27), 'Legendary');
   const items = [{ name: 'common', rarity: 'Common' }, { name: 'legendary', rarity: 'Legendary' }];
   assert.equal(gachaModule.pickByRarity(items, 'Legendary', item => item.rarity, () => 0).name, 'legendary');
-  assert.equal(gachaModule.pickByRarity(items, 'Epic', item => item.rarity, () => 0.99).name, 'legendary');
+  assert.throws(() => gachaModule.pickByRarity(items, 'Epic', item => item.rarity, () => 0.99), /No items are configured/);
 });
 
 test('engineer mastery cost and power scale monotonically', () => {
@@ -362,11 +362,11 @@ test('gacha selection rejects missing rarity pools and invalid random sources', 
   );
   assert.throws(
     () => gachaModule.pickByRarity([{ rarity: 'Common' }], 'Common', item => item.rarity, () => 1),
-    /finite value in \\[0, 1\\)/
+    /finite value in \[0, 1\)/
   );
   assert.throws(
     () => gachaModule.pickByRarity([{ rarity: 'Common' }], 'Common', item => item.rarity, () => Number.NaN),
-    /finite value in \\[0, 1\\)/
+    /finite value in \[0, 1\)/
   );
 });
 
