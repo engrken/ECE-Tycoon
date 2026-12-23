@@ -126,3 +126,13 @@
 - Master Engineers Pack grants four unique Rare/Epic engineer IDs (Mika, Aya, Bea, and Sam), applies +42% permanent global income, and applies the advertised +19.5% production service speed to batch throughput.
 - Credit bundles are dynamic: Workshop Starter = 10 minutes of current Income/Min, Factory Crate = 60 minutes, and Fab Capital = 280 minutes. Preview and mock grant use the same amount encoded in the product ID.
 - Updated the Master Engineers Pack description with its exact bonuses and synchronized Expo app, npm package, and content versions at 1.0.4.
+
+
+## 2026-12-23 — Functional Patent Tree
+
+- Added a validated one-patent purchase action for all Patent Tree nodes; the Career Profile UI no longer directly mutates save state to buy a node.
+- Faster Start begins each post-Tape-Out run with 2,000 additional credits. Higher Base Yield applies a permanent +25% facility-income multiplier. Unspent Patent Credits continue to add +10% income each.
+- Extra Batch Slots increases batch capacity from 24 to 30 work-seconds and output from 12 to 15 boards per dispatch; the Floor progress meter uses that capacity.
+- Bonus Drop Rates adds +1.5 percentage points to Epic and +0.5 to Legendary odds (funded by -2 Common); the odds panel displays the exact adjusted weighted rates.
+- Auto-Unlock Upgrades purchases the cheapest affordable Floor or unlocked R&D level every 15 seconds and awards the associated XP and lifetime/daily counters.
+- Offline Cap Extension continues to extend earnings from 8 hours to 24 hours.

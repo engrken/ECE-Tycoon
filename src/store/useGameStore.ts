@@ -8,10 +8,11 @@ import { FACILITIES, getSectorUnlockStatus } from '../data/facilities';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
-import { PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
+import { PATENT_NODES, PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
+import { batchCapacity, boardsPerBatch } from '../engine/prestige';
 import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
 import { DAILY_TASKS } from '../data/tasks';
-import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity } from '../engine/gacha';
+import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity, withPatentDropBonus } from '../engine/gacha';
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 
@@ -19,7 +20,7 @@ type Store = {
   game: GameState; hydrated: boolean; offlineCredits: number; offlineElapsedMs: number; loadError: string | null;
   init: () => Promise<void>; tick: (seconds: number) => void; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
-  buyRd: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
+  buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void;
   claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
   pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean; buyMockProduct: (id: string) => void;
@@ -75,12 +76,35 @@ export const useGameStore = create<Store>((set, get) => ({
         (1 + (g.upgradeLevels.intake || 0) * .03 + (g.upgradeLevels.conveyor || 0) * .02 +
         (g.upgradeLevels['dispatch-speed'] || 0) * .12)
     };
-    if (next.batchProgress >= 24) {
-      const batches = Math.floor(next.batchProgress / 24);
-      next = { ...next, batchProgress: next.batchProgress % 24, totalDispatches: next.totalDispatches + batches,
-        boardsInspected: next.boardsInspected + batches * 12, dailyDispatches: next.dailyDispatches + batches,
-        dailyBoardsInspected: next.dailyBoardsInspected + batches * 12 };
+    const capacity = batchCapacity(next);
+    if (next.batchProgress >= capacity) {
+      const batches = Math.floor(next.batchProgress / capacity), boardCount = boardsPerBatch(next);
+      next = { ...next, batchProgress: next.batchProgress % capacity, totalDispatches: next.totalDispatches + batches,
+        boardsInspected: next.boardsInspected + batches * boardCount, dailyDispatches: next.dailyDispatches + batches,
+        dailyBoardsInspected: next.dailyBoardsInspected + batches * boardCount };
       next = addXp(next, batches * 18);
+    }
+    if (next.patentNodes.includes('auto-upgrades') && next.totalPlaySeconds % 15 === 0) {
+      const candidates = [
+        ...Object.values(FLOOR_UPGRADES).flat().map(item => ({ ...item, kind: 'floor' as const, level: next.upgradeLevels[item.id] || 0 })),
+        ...RD_UPGRADES.filter(item => next.unlockedFacilityIds.includes(item.unlock))
+          .map(item => ({ ...item, kind: 'rd' as const, level: next.rdLevels[item.id] || 0 }))
+      ].filter(item => (item.level < 60 || next.prestigeCount >= 1) &&
+        upgradeCost(item.baseCost, item.growth, item.level) <= next.credits)
+       .sort((a,b) => upgradeCost(a.baseCost,a.growth,a.level)-upgradeCost(b.baseCost,b.growth,b.level));
+      const choice = candidates[0];
+      if (choice) {
+        const cost = upgradeCost(choice.baseCost, choice.growth, choice.level);
+        if (choice.kind === 'floor') {
+          next = addXp({ ...next, credits: next.credits - cost,
+            dailyUpgradeCount: next.dailyUpgradeCount + 1, totalUpgradesPurchased: next.totalUpgradesPurchased + 1,
+            upgradeLevels: { ...next.upgradeLevels, [choice.id]: choice.level + 1 } }, 12);
+        } else {
+          next = addXp({ ...next, credits: next.credits - cost,
+            dailyResearchCount: next.dailyResearchCount + 1, totalResearchPurchased: next.totalResearchPurchased + 1,
+            rdLevels: { ...next.rdLevels, [choice.id]: choice.level + 1 } }, 25);
+        }
+      }
     }
     return { game: next };
   }); },
@@ -100,6 +124,12 @@ export const useGameStore = create<Store>((set, get) => ({
     set({ game: addXp({ ...g, credits: g.credits - cost, dailyUpgradeCount: g.dailyUpgradeCount + 1,
       totalUpgradesPurchased: g.totalUpgradesPurchased + 1,
       upgradeLevels: { ...g.upgradeLevels, [id]: level + 1 } }, 12) }); return true;
+  },
+  buyPatentNode: (id) => {
+    const g = get().game;
+    if (!PATENT_NODES.some(node => node.id === id) || g.patentNodes.includes(id) || g.patentCredits < 1) return false;
+    set({ game: { ...g, patentCredits: g.patentCredits - 1, patentNodes: [...g.patentNodes, id] } });
+    return true;
   },
   buyRd: (id) => {
     const g = get().game, config = RD_UPGRADES.find(x => x.id === id), level = g.rdLevels[id] || 0;
@@ -150,7 +180,7 @@ export const useGameStore = create<Store>((set, get) => ({
     const g = get().game;
     if (g.gems < cost || (free && g.dailyEngineerPulls >= 3)) return 'No pull available';
     const tier = premium ? 'premium' : 'basic';
-    const rarity = rollRarity(ENGINEER_GACHA_RATES[tier]);
+    const rarity = rollRarity(withPatentDropBonus(ENGINEER_GACHA_RATES[tier], g.patentNodes.includes('drop-rates')));
     const e = pickByRarity(ENGINEERS, rarity, item => item.rarity);
     const stars = g.engineerStars[e.id] || 0;
     const base = { ...g, gems: g.gems - cost, dailyEngineerPulls: g.dailyEngineerPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
@@ -175,7 +205,7 @@ export const useGameStore = create<Store>((set, get) => ({
     const g = get().game;
     if (g.gems < cost || (free && g.dailyEquipmentPulls >= 2)) return 'No crate available';
     const tier = premium ? 'premium' : 'basic';
-    const rarity = rollRarity(EQUIPMENT_GACHA_RATES[tier]);
+    const rarity = rollRarity(withPatentDropBonus(EQUIPMENT_GACHA_RATES[tier], g.patentNodes.includes('drop-rates')));
     const item = pickByRarity(EQUIPMENT, rarity, equipment => equipmentRarity(equipment.boost));
     const base = { ...g, gems: g.gems - cost, dailyEquipmentPulls: g.dailyEquipmentPulls + (free ? 1 : 0), dailyCollectionCount: g.dailyCollectionCount + 1 };
     if (g.equipmentIds.includes(item.id)) set({ game: { ...base, gems: base.gems + 1 } });
@@ -214,7 +244,8 @@ export const useGameStore = create<Store>((set, get) => ({
     const g = get().game, threshold = PRESTIGE_THRESHOLD * Math.pow(2.5, g.prestigeCount);
     if (g.runLifetimeCredits < threshold) return 0;
     const patents = Math.max(1, Math.floor(Math.pow(g.runLifetimeCredits / threshold, .4)));
-    const next = { ...g, credits: 500 + patents * 50, patentCredits: g.patentCredits + patents, prestigeCount: g.prestigeCount + 1,
+    const startingCredits = (g.patentNodes.includes('faster-start') ? 2500 : 500) + patents * 50;
+    const next = { ...g, credits: startingCredits, patentCredits: g.patentCredits + patents, prestigeCount: g.prestigeCount + 1,
       runLifetimeCredits: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
       upgradeLevels: {}, rdLevels: {}, batchProgress: 0, lastSavedAt: Date.now() };
     set({ game: next }); save(next); return patents;

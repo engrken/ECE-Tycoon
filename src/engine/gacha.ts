@@ -13,6 +13,11 @@ export const EQUIPMENT_GACHA_RATES: Record<GachaTier, Record<GachaRarity, number
 
 const RARITIES: GachaRarity[] = ['Common', 'Rare', 'Epic', 'Legendary'];
 
+export function withPatentDropBonus(rates: Record<GachaRarity, number>, enabled: boolean) {
+  if (!enabled) return rates;
+  return { ...rates, Common: Math.max(0, rates.Common - 2), Epic: rates.Epic + 1.5, Legendary: rates.Legendary + 0.5 };
+}
+
 export function rollRarity(rates: Record<GachaRarity, number>, random = Math.random): GachaRarity {
   const roll = random() * 100;
   let threshold = 0;
