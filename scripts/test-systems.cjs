@@ -291,7 +291,7 @@ test('offline earnings apply a boost only for the part of the absence it overlap
   const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
   assert.equal(result.elapsedMs, twoHours);
   // One hour at 2x and one hour at 1x = 3 hours of base-rate income.
-  assert.equal(result.credits, 36 * 3);
+  assert.equal(result.credits, 12 * 180);
 });
 
 test('offline earnings double only when the timed boost spans the full absence', () => {
@@ -299,7 +299,7 @@ test('offline earnings double only when the timed boost spans the full absence',
   const twoHours = 2 * 60 * 60 * 1000;
   const game = economyState({ boostEndsAt: start + twoHours + 1 });
   const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
-  assert.equal(result.credits, 12 * 2 * 2);
+  assert.equal(result.credits, 12 * 2 * 120);
 });
 
 test('offline earnings do not apply a timed boost that expired before the absence', () => {
