@@ -29,6 +29,17 @@ export function rewardedAdCooldownRemainingMs(lastShownAt: number, now: number):
   if (lastShownAt === 0) return 0;
   return Math.max(0, REWARDED_AD_COOLDOWN_MS - (now - lastShownAt));
 }
+// Local save JSON is editable and is never proof of a real purchase.
+export function hasAdFreeEntitlement(_ownedPerks: readonly string[]): boolean {
+  return false;
+}
+export function canClaimAdFreeReward(claims: number): boolean {
+  return Number.isSafeInteger(claims) && claims >= 0 && claims < AD_FREE_DAILY_REWARD_LIMIT;
+}
+export function adFreeRewardsRemaining(claims: number): number {
+  if (!Number.isSafeInteger(claims) || claims < 0) return AD_FREE_DAILY_REWARD_LIMIT;
+  return Math.max(0, AD_FREE_DAILY_REWARD_LIMIT - Math.min(AD_FREE_DAILY_REWARD_LIMIT, claims));
+}
 export const MOCK_PERMANENT_PRODUCT_IDS = [
   NO_ADS_PRODUCT_ID,
   'double-income',

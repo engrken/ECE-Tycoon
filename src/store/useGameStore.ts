@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward, canGrantMockProduct, FREE_REWARDED_AD_DAILY_LIMIT, monotonicRewardedAdTimestamp } from '../engine/monetization';
+import { FREE_REWARDED_AD_DAILY_LIMIT, monotonicRewardedAdTimestamp } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -47,9 +47,9 @@ type Store = {
   init: () => Promise<void>; tick: (seconds: number) => void; processStation: () => StationActionResult | null; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
-  claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimAdFreeReward: () => boolean; recordRewardedAd: (now: number) => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
+  claimGems: (amount: number) => void; claimDailyGems: () => boolean; recordRewardedAd: (now: number) => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
-  pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean; buyMockProduct: (id: string) => boolean;
+  pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
   updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: (multiplier?: number) => void;
   tapeOut: () => number; reset: () => Promise<void>; replace: (game: GameState) => void;
@@ -207,18 +207,6 @@ export const useGameStore = create<Store>((set, get) => ({
     const g = resetDaily(get().game); if (g.dailyGemClaims >= 3) return false;
     set({ game: { ...g, gems: g.gems + 5, dailyGemClaims: g.dailyGemClaims + 1 } }); return true;
   },
-  claimAdFreeReward: () => {
-    const previous = get().game;
-    const g = resetDaily(previous);
-    if (!g.ownedPerks.includes(NO_ADS_PRODUCT_ID)) return false;
-    if (!canClaimAdFreeReward(g.dailyAdFreeClaims)) {
-      if (g !== previous) set({ game: g });
-      return false;
-    }
-    const next = { ...g, dailyAdFreeClaims: g.dailyAdFreeClaims + 1 };
-    set({ game: next });
-    return true;
-  },
   recordRewardedAd: (now) => {
     const timestamp = monotonicRewardedAdTimestamp(get().game.lastRewardedAdAt, now);
     if (timestamp === null) return false;
@@ -295,32 +283,6 @@ export const useGameStore = create<Store>((set, get) => ({
     if (g.equipmentIds.includes(item.id)) set({ game: { ...base, gems: base.gems + 1 } });
     else set({ game: addXp({ ...base, equipmentIds: [...base.equipmentIds, item.id] }, 20) });
     return item.name;
-  },
-  buyMockProduct: (id) => {
-    const game = get().game;
-    if (!canGrantMockProduct(id, game.ownedPerks)) return false;
-    const permanent = ['no-forced-ads','double-income','master-engineers'].includes(id);
-    let g = { ...game, ownedPerks: permanent ? [...new Set([...game.ownedPerks, id])] : game.ownedPerks };
-    if (id === 'master-engineers') {
-      const packIds = ['mika','aya','bea','sam'];
-      const engineerIds = new Set(g.engineerIds);
-      const engineerStars = { ...g.engineerStars };
-      let wildcardShards = g.wildcardShards;
-      for (const engineerId of packIds) {
-        const stars = engineerStars[engineerId] || 0;
-        if (stars >= 5) wildcardShards += 1;
-        else {
-          engineerIds.add(engineerId);
-          engineerStars[engineerId] = Math.max(1, stars + 1);
-        }
-      }
-      g = { ...g, engineerIds: [...engineerIds], engineerStars, wildcardShards,
-        dailyCollectionCount: g.dailyCollectionCount + packIds.length };
-    }
-    if (id.startsWith('gems-')) g = { ...g, gems: g.gems + Number(id.slice(5)) };
-    if (id.startsWith('coins-')) g = { ...g, credits: g.credits + Number(id.slice(6)) };
-    set({ game: g });
-    return true;
   },
   applyBoost: (kind) => set(({ game }) => ({ game: kind === 'income' ?
     { ...game, boostEndsAt: Math.max(Date.now(), game.boostEndsAt) + 120000 } :

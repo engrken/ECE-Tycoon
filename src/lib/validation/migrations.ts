@@ -167,6 +167,21 @@ function migrateV9ToV10(source: Record<string, unknown>): Record<string, unknown
     : 0;
   return { ...source, dailyRewardedAdsShown, lastRewardedAdAt, saveVersion: 10 };
 }
+
+function migrateV10ToV11(source: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...source,
+    // These were locally simulated purchases/rewards, not verified store transactions.
+    ownedPerks: [],
+    dailyAdFreeClaims: 0,
+    dailyRewardedAdsShown: 0,
+    lastRewardedAdAt: 0,
+    dailyGemClaims: 0,
+    dailyEngineerPulls: 0,
+    dailyEquipmentPulls: 0,
+    saveVersion: 11
+  };
+}
 export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
@@ -187,6 +202,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 7) migrated = migrateV7ToV8(migrated);
     else if (version === 8) migrated = migrateV8ToV9(migrated);
     else if (version === 9) migrated = migrateV9ToV10(migrated);
+    else if (version === 10) migrated = migrateV10ToV11(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -194,6 +210,8 @@ export function migrateSave(raw: unknown): GameState {
   const current = { ...defaults, ...migrated } as GameState;
   current.saveVersion = SAVE_SCHEMA_VERSION;
   current.contentVersion = CONTENT_VERSION;
+  // JSON imports are user-editable; never use their local perk flags as purchase proof.
+  current.ownedPerks = [];
   if (typeof current.activeCountryId !== 'string' || !COUNTRY_CAMPAIGNS.some(country => country.id === current.activeCountryId && country.status === 'active')) current.activeCountryId = INITIAL_COUNTRY_ID;
   current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.upgradeLevels) };
   current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.rdLevels) };

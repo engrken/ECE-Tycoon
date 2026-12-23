@@ -28,12 +28,10 @@ export function incomePerMinute(s: GameState, now = Date.now()): number {
     .reduce((sum, value) => sum + Math.max(0, value - 60), 0);
   const masteryBoost = masteryIncomeMultiplier(masteryRanks);
   const timed = s.boostEndsAt > now ? 2 : 1;
-  const permanent = (s.ownedPerks.includes('double-income') ? 2 : 1)
-    * (s.ownedPerks.includes('master-engineers') ? 1.42 : 1);
 
   return Math.max(1, facilityBase * facilityRevenue * unitRevenue * componentSourcing * qualityRevenue
     * patentYield * (1 + engineerBoost) * (1 + gearBoost) * (1 + patentBoost)
-    * timed * permanent * masteryBoost);
+    * timed * masteryBoost);
 }
 
 export function productionSpeedMultiplier(s: GameState): number {

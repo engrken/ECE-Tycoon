@@ -1,13 +1,12 @@
 export type AdResult = { completed: boolean };
 export interface AdServiceAdapter {
-  // Call onShown exactly once when an actual placement is displayed, never for a failed load.
   showRewarded(onShown: () => void): Promise<AdResult>;
 }
-export class MockAdAdapter implements AdServiceAdapter {
-  async showRewarded(onShown: () => void): Promise<AdResult> {
-    onShown();
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    return { completed: true };
+
+export class UnavailableAdAdapter implements AdServiceAdapter {
+  async showRewarded(_onShown: () => void): Promise<AdResult> {
+    throw new Error('Rewarded advertising is not configured for this build. No ad was shown and no reward was granted.');
   }
 }
-export const adService: AdServiceAdapter = new MockAdAdapter();
+
+export const adService: AdServiceAdapter = new UnavailableAdAdapter();
