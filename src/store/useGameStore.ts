@@ -191,7 +191,7 @@ export const useGameStore = create<Store>((set, get) => ({
   activateCountry: (countryId) => {
     try {
       const next = activateCountryCampaign(get().game, countryId);
-      set({ game: next });
+      set({ game: next, offlineCredits: 0, offlineElapsedMs: 0 });
       save(next);
       return true;
     } catch {
