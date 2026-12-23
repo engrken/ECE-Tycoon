@@ -514,7 +514,7 @@ async function playDeveloperGet(url: string): Promise<Response> {
 
 const VerifyPurchaseRequest = z.object({
   productId: z.enum(['no_ads_lifetime', 'double_income_lifetime', 'master_engineers_lifetime']),
-  purchaseToken: z.string().min(16).max(4096).regex(/^[A-Za-z0-9_-]+$/),
+  purchaseToken: z.string().min(16).max(4096).regex(/^[\x21-\x7E]+$/),
 }).strict();
 
 async function billingStatus(): Promise<Response> {
@@ -653,6 +653,11 @@ export default {
       }
 
       if (route === 'billing/status' && request.method === 'GET') return billingStatus();
+      if (route === 'billing/verify' &&
+          (process.env.GAME_PLAY_BILLING_ENABLED !== 'true' ||
+           process.env.GAME_PLAY_PURCHASE_LEDGER_READY !== 'true')) {
+        return json(503, { error: 'billing_not_operator_enabled', verified: false });
+      }
 
       const db = getPool();
       if (!db) return json(503, { error: 'cloud_api_not_configured' });
