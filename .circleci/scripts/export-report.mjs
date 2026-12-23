@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 
 const token = process.env.CIRCLE_TOKEN?.trim();
-const projectSlug = process.env.CIRCLECI_PROJECT_SLUG || "gh/engrken/ECE-Tycoon";
+const projectSlug = process.env.CIRCLECI_PROJECT_SLUG || "circleci/6ik8HFaSaoQH7G6TdNcPVu/2ggpVWFcFqU83zkHiVC6cx";
 const apiBase = "https://circleci.com/api";
 const maxPipelines = 5;
 const maxWorkflowsPerPipeline = 8;

@@ -63,7 +63,7 @@ jobs:
       image: ubuntu-2604:current
     resource_class: medium.gen2
     environment:
-      CIRCLECI_PROJECT_SLUG: "gh/engrken/ECE-Tycoon"
+      CIRCLECI_PROJECT_SLUG: "circleci/6ik8HFaSaoQH7G6TdNcPVu/2ggpVWFcFqU83zkHiVC6cx"
     steps:
       - checkout
       - node:
