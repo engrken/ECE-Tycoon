@@ -34,3 +34,12 @@ No Neon grants, rows, schemas, or branches were modified during this review.
 - Run physical-device QA using a separately approved Android binary. The SecureStore native dependency cannot be fully validated by JavaScript export alone.
 - Keep local AsyncStorage authoritative and cloud operations manual.
 
+
+
+## Vercel deployment posture observed
+
+- The Vercel project is configured for Node.js `26.x` and the Singapore function region (`sin1`), consistent with the backend package engine and the Neon project region.
+- The latest Vercel Production deployment inspected was built from `main` at the baseline commit `a499003`, and failed during container initialization with `NOW_SANDBOX_WORKER_ROOTDIR_NOT_EXIST`: the configured Root Directory `backend` is not present in that main-branch commit.
+- This is a source-branch alignment issue, not evidence that `backend/api/cloud.ts` failed compilation. The `backend/` folder is present on PR #1's development branch, but no deployment has been created from that branch.
+- The Vercel project currently lists only its default `ece-tycoon` domains; the planned `api.ece-tycoon.sagaportal.online` domain is not yet assigned. Domain assignment and a Production deployment remain separate approval-gated release steps.
+- No Vercel settings, domains, deployment state, or environment variables were changed during this review.

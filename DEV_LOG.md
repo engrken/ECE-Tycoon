@@ -337,3 +337,12 @@
 - The validation job runs only when the confirmation input is true and the selected ref is `cloud-save-foundation`. Selecting `main` or another branch cannot start the job.
 - The workflow remains manual-only with no push or pull-request trigger. It continues to use one standard Ubuntu runner with dependency caching and artifact uploads disabled.
 - Updated README and timeline instructions. No workflow dispatch, rerun, EAS build, Vercel deployment, PR merge, or paid operation was performed.
+
+
+## 2026-12-23 — Vercel API project alignment check
+
+- Inspected the existing Vercel project and its latest Production deployment without changing settings or starting a deployment.
+- The project reports Node.js `26.x` and function region `sin1`, consistent with the backend and Neon Singapore region.
+- The latest Production deployment was built from the current `main` baseline commit `a499003` and failed before build execution with `NOW_SANDBOX_WORKER_ROOTDIR_NOT_EXIST`: Vercel's configured Root Directory is `backend`, but that folder does not exist on `main` until the cloud-save branch is reviewed/merged.
+- The planned `api.ece-tycoon.sagaportal.online` domain is not yet assigned to the project. This is a release-configuration item, not a reason to deploy or change DNS now.
+- Recorded the findings in `backend/SECURITY_REVIEW.md`. No Vercel configuration, domain, environment variable, deployment, Neon data, or database grant was changed.
