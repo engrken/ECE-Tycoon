@@ -15,6 +15,7 @@ export type CountryCampaignProgress = {
   boostEndsAt: number;
   speedBoostEndsAt: number;
   batchProgress: number;
+  patentNodes: string[];
 };
 export type GameSettings = { music: number; sounds: number; mute: boolean; haptics: boolean; unitPaths: boolean };
 export type GameState = {
