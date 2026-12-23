@@ -361,13 +361,22 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
   };
   const applyCloudRestore=async(remote:CloudSaveSnapshot)=>{
     setCloudBusy(true);
+    const previousGame=useGameStore.getState().game;
+    let replaced=false;
     try{
       const restored={...validateSave(migrateSave(remote.save)),lastSavedAt:Date.now()};
-      await persistSave(restored);
+      // Make the restored state authoritative before queuing its disk write.
+      // Any periodic checkpoint queued afterward will therefore use this save.
       useGameStore.getState().replace(restored);
+      replaced=true;
+      await persistSave(useGameStore.getState().game);
       setCloudNote('Cloud revision '+remote.revision+' restored to this device.');
       notify('Cloud save restored');
     }catch(error){
+      if(replaced){
+        useGameStore.getState().replace(previousGame);
+        await persistSave(useGameStore.getState().game).catch(()=>undefined);
+      }
       Alert.alert('Restore rejected',error instanceof Error?error.message:'The cloud save could not be validated. Your local progress was preserved.');
     }finally{setCloudBusy(false);}
   };
