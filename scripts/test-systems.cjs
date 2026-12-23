@@ -599,6 +599,7 @@ test('tutorial completion preference survives schema-v12 save reloads', () => {
 test('legacy unversioned saves are treated as established progress', () => {
   const existing = migrationModule.migrateSave({ credits: 1200, totalDispatches: 20 });
   assert.equal(existing.tutorialCompleted, true);
+  assert.equal(migrationModule.migrateSave({}).tutorialCompleted, true);
   assert.equal(existing.credits, 1200);
 });
 test('future save versions fail closed instead of being overwritten', () => {
