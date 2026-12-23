@@ -30,5 +30,5 @@ export type GameState = {
   dailyDispatches: number; dailyBoardsInspected: number; dailyPlaySeconds: number; dailyUpgradeCount: number; dailyResearchCount: number; dailyCollectionCount: number; dailyTaskGemsClaimed: number; dailyTaskGemRewards: Record<string, number>; dailyGemClaims: number; dailyAdFreeClaims: number; dailyRewardedAdsShown: number; lastRewardedAdAt: number;
   dailyRewardClaimed: number; dailyRewardStreak: number; lastDailyClaimAt: number; dailyEngineerPulls: number; dailyEquipmentPulls: number; dailyPullResetDate: string;
   totalUpgradesPurchased: number; totalResearchPurchased: number; totalFacilityUnlocks: number;
-  patentNodes: string[]; settings: GameSettings; lastSeenContentVersion: string;
+  patentNodes: string[]; settings: GameSettings; lastSeenContentVersion: string; tutorialCompleted: boolean;
 };
