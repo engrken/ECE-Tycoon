@@ -66,7 +66,12 @@ function migrateV3ToV4(source: Record<string, unknown>): Record<string, unknown>
     dailyTaskGemRewards: Object.keys(existingRewards).length ? existingRewards : legacyRewards,
     saveVersion: 4 };
 }
-function migrateV4ToV5(source: Record<string, unknown>): Record<string, unknown> {\n  const activeCountryId = typeof source.activeCountryId === 'string' && /^[a-z0-9-]{2,64}$/.test(source.activeCountryId)\n    ? source.activeCountryId : 'philippines';\n  return { ...source, activeCountryId, saveVersion: 5 };\n}\nexport function migrateSave(raw: unknown): GameState {
+function migrateV4ToV5(source: Record<string, unknown>): Record<string, unknown> {
+  const activeCountryId = typeof source.activeCountryId === 'string' && /^[a-z0-9-]{2,64}$/.test(source.activeCountryId)
+    ? source.activeCountryId : 'philippines';
+  return { ...source, activeCountryId, saveVersion: 5 };
+}
+export function migrateSave(raw: unknown): GameState {
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
   if (old.saveVersion !== undefined && (typeof old.saveVersion !== 'number' || !Number.isInteger(old.saveVersion) || old.saveVersion < 0)) {
@@ -79,14 +84,16 @@ function migrateV4ToV5(source: Record<string, unknown>): Record<string, unknown>
     if (version === 0) migrated = migrateV0ToV1(migrated);
     else if (version === 1) migrated = migrateV1ToV2(migrated);
     else if (version === 2) migrated = migrateV2ToV3(migrated);
-    else if (version === 3) migrated = migrateV3ToV4(migrated);\n    else if (version === 4) migrated = migrateV4ToV5(migrated);
+    else if (version === 3) migrated = migrateV3ToV4(migrated);
+    else if (version === 4) migrated = migrateV4ToV5(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
   const engineerIds = ENGINEERS.map(item => item.id);
   const current = { ...defaults, ...migrated } as GameState;
   current.saveVersion = SAVE_SCHEMA_VERSION;
-  current.contentVersion = CONTENT_VERSION;\n  if (typeof current.activeCountryId !== 'string' || !/^[a-z0-9-]{2,64}$/.test(current.activeCountryId)) current.activeCountryId = 'philippines';
+  current.contentVersion = CONTENT_VERSION;
+  if (typeof current.activeCountryId !== 'string' || !/^[a-z0-9-]{2,64}$/.test(current.activeCountryId)) current.activeCountryId = 'philippines';
   current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.upgradeLevels) };
   current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.rdLevels) };
   current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerStars, 5) };
