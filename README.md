@@ -73,7 +73,7 @@ All gameplay artwork and audio are bundled locally so the game does not need to 
 | [Interface icons](./assets/ui/) | Five navigation icons, HUD icons, boosts, and daily-task artwork |
 | [Generated audio](./assets/audio/) | Local WAV background music, UI sounds, rewards, upgrades, dispatches, and collection/reveal effects |
 
-The runtime artwork catalog is mapped in [`src/assets/artwork.ts`](./src/assets/artwork.ts). The editable SVG artwork, Android mipmap source resources, and design tokens are kept in [`design/bench-to-fab-assets/`](./design/bench-to-fab-assets/). Store-facing artwork and icon previews are kept in [`store/`](./store/). The `.easignore` file excludes the design-source and store-only folders from EAS uploads while retaining the runtime files under `assets/`.
+The runtime artwork catalog is mapped in [`src/assets/artwork.ts`](./src/assets/artwork.ts). The editable SVG artwork, Android mipmap source resources, and design tokens are kept in [`design/bench-to-fab-assets/`](./design/bench-to-fab-assets/). Store-facing artwork and icon previews are kept in [`store/`](./store/). Only the runtime PNG/audio files referenced by the app are needed in the installed game.
 
 All game audio is generated locally with the Python standard library and bundled as WAV files; no remote audio URLs or third-party sound files are used. Regenerate the audio with `npm run audio:generate` (Python 3 required).
 
@@ -83,7 +83,7 @@ The workflow **Build ECE Tycoon Test APK** validates the app TypeScript, runs Ex
 
 The workflow is **manual-only** (`workflow_dispatch`). It has no push, pull-request, schedule, or release trigger. It requires the `confirm_tester_build` checkbox (default false) and only runs when the selected branch is exactly `cloud-save-foundation`. Workflow PR [#3](https://github.com/engrken/ECE-Tycoon/pull/3) must be merged before GitHub exposes the Run workflow control on the default branch. After that, select **Build ECE Tycoon Test APK**, choose `cloud-save-foundation`, tick the approval checkbox, and trigger one build.
 
-The repository is public, so the standard `ubuntu-24.04` runner is free and unlimited. No EAS cloud build, dependency caching, paid runner, deployment, or Play Store submission is used. The artifact is accessible to repository readers, so download the APK and share the file directly with the intended internal testers; it is not a private invite-only download page.
+The repository is public, so the standard `ubuntu-24.04` runner is free and unlimited. The APK artifact uses the account's included Actions artifact-storage allowance and is retained for only 3 days; verify that sufficient storage allowance remains before starting the workflow. No EAS cloud build, dependency caching, paid runner, deployment, or Play Store submission is used. The artifact is accessible to repository readers, so download the APK and share the file directly with the intended internal testers; it is not a private invite-only download page.
 
 ## Requirements
 

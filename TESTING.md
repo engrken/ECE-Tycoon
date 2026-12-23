@@ -7,7 +7,7 @@
 
 ## Build and installation status
 
-The first APK is produced by the manual-only GitHub Actions workflow **Build ECE Tycoon Test APK**. It runs the app typecheck and Expo Doctor, generates the Android native project, compiles the release APK with Gradle on the standard `ubuntu-24.04` runner, verifies the APK, and uploads the artifact for 3 days. The repository is public, so standard GitHub-hosted runners are free and unlimited. No EAS cloud build, paid runner, or Play Store submission is involved. <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
+The first APK is produced by the manual-only GitHub Actions workflow **Build ECE Tycoon Test APK**. It runs the app typecheck and Expo Doctor, generates the Android native project, compiles the release APK with Gradle on the standard `ubuntu-24.04` runner, verifies the APK, and uploads the artifact for 3 days. The repository is public, so standard GitHub-hosted runners are free and unlimited. The short-lived APK artifact uses the account's included Actions artifact-storage allowance; verify that enough storage remains before starting the workflow. No EAS cloud build, paid runner, or Play Store submission is involved. <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
 
 **One-time workflow activation:** PR [#3](https://github.com/engrken/ECE-Tycoon/pull/3) adds this manual-only workflow to the default branch. Once PR #3 is merged, open GitHub **Actions → Build ECE Tycoon Test APK**, choose branch `cloud-save-foundation`, tick `confirm_tester_build`, and click **Run workflow**. This is the one deliberate build trigger; pushes and pull requests do not run it.
 
@@ -72,8 +72,8 @@ Do not include passwords, tokens, personal documents, or other sensitive informa
 ## Release acceptance
 
 Do not mark the tester release as complete until:
-1. One approved source-validation pass is green.
-2. The manual GitHub Actions build completes successfully on the standard public Ubuntu runner and uploads the verified APK artifact.
+1. The manual GitHub Actions run completes the app TypeScript check and Expo Doctor successfully.
+2. The Gradle build succeeds and uploads a verified, installable APK artifact on the standard public Ubuntu runner.
 3. The APK installs and opens on a physical Android device.
 4. The manual checklist has been exercised, with blocker issues fixed or recorded.
 5. The exact APK/build URL and tested commit SHA are recorded in the release notes.

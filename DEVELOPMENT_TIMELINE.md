@@ -17,7 +17,7 @@ This document distinguishes completed repository work from the proposed remainin
 | 23 Dec · 02:45–02:59 | Visual asset integration · v1.0.6 | Manifest-backed local artwork, app icon, adaptive icon and splash assets; 16 engineers, equipment, sectors, UI and shop art. |
 | 23 Dec · 03:48–04:10 | Optional cloud-save foundation · v1.0.7 | Vercel Node API, anonymous device-bound guest sessions, Neon persistence, token hashing, request limits, save validation, revision checks and deletion/retention controls. |
 | 23 Dec · 04:29–05:50 | Cloud/local save hardening | SecureStore hydration guard, serialized AsyncStorage writes, reset/restore race protection, and mutually exclusive import/cloud operations. |
-| 23 Dec · 06:18 onward | CI and source-validation preparation | Consolidated app/backend checks, resolved TypeScript and Expo Doctor findings, and migrated validation from blocked CircleCI scheduling to a free standard GitHub Actions workflow configured for manual dispatch. |
+| 23 Dec · 06:18 onward | CI and source-validation preparation | Resolved app TypeScript and Expo Doctor findings; prepared a manual-only GitHub Actions workflow on a standard public runner to validate and compile the Android tester APK. |
 | 23 Dec · 08:20 onward | Offline tester release preparation · v1.0.8 | Guest Cloud Save hidden/disabled pending database hardening; TEST release label, local-only save disclosures, tester feedback issue form, manual QA checklist, and Android versionCode 4. APK generation and physical-device verification remain pending. |
 
 ## Current project status
