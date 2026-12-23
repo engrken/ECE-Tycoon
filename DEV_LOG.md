@@ -162,3 +162,9 @@
 
 - Audio players now initialize only after the local save has hydrated, applying the saved mute and volume preferences before ambient playback starts. The audio player does not start when save recovery is paused.
 - Added a concise Support / Feedback entry in Settings that directs reports to the project's GitHub Issues page.
+
+
+## 2026-12-23 — Floor boost countdown and Unit Paths toggle
+
+- Connected the Unit Paths setting to the live Floor canvas. Turning it off hides the guide conveyor track and moving path dot without changing the simulation or income.
+- Speed ×2 and Income ×2 buttons now display live mm:ss countdowns while active; additional rewarded claims continue to stack the two-minute duration.

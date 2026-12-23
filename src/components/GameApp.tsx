@@ -133,16 +133,18 @@ export function GameApp(){
     const upgrades=FLOOR_UPGRADES[group];
     const production=FACILITY_PRODUCTION[active.id]||FACILITY_PRODUCTION['garage-bench'];
     const capacity=batchCapacity(game);
+    const boostClock=(endsAt:number)=>{const remaining=Math.max(0,Math.ceil((endsAt-Date.now())/1000));return remaining?`${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`:'';};
+    const speedTimer=boostClock(game.speedBoostEndsAt),incomeTimer=boostClock(game.boostEndsAt);
     return <ScrollView contentContainerStyle={S.content}>
       <View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>{active.name}</Text><Text style={S.title}>Production floor</Text></View></View>
-      <View style={S.row}><Btn title="ADS / STARTER" kind="soft" onPress={()=>reward('gem')}/><Btn title="⚡ SPEED ×2" onPress={()=>reward('speed')}/><Btn title="↗ INCOME ×2" kind="green" onPress={()=>reward('income')}/></View>
+      <View style={S.row}><Btn title="ADS / STARTER" kind="soft" onPress={()=>reward('gem')}/><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:"⚡ SPEED ×2"} onPress={()=>reward('speed')}/><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:"↗ INCOME ×2"} kind="green" onPress={()=>reward('income')}/></View>
       <Card>
         <View style={S.row}><View><Text style={S.eyebrow}>LIVE LINE STATUS</Text><Text style={S.title}>{production.lineTitle}</Text></View><View style={{alignItems:'flex-end'}}><Text style={S.good}>● LINE OPEN</Text><Text style={S.tiny}>Batch {Math.floor(game.totalDispatches)+1}</Text></View></View>
         <View style={S.scene}>
-          <View style={S.row}><Text style={S.eyebrow}>{production.intakeLabel}</Text><Text style={S.good}>● ● ● ●</Text></View>
-          <View style={{height:22,backgroundColor:'#D6E4EF',borderRadius:9,justifyContent:'center',overflow:'hidden'}}>
+          <View style={S.row}><Text style={S.eyebrow}>{production.intakeLabel}</Text><Text style={S.good}>{game.settings.unitPaths?'● ● ● ●':''}</Text></View>
+          {game.settings.unitPaths&&<View style={{height:22,backgroundColor:'#D6E4EF',borderRadius:9,justifyContent:'center',overflow:'hidden'}}>
             <Animated.View style={{height:8,width:38,borderRadius:7,backgroundColor:C.green,transform:[{translateX:dot.interpolate({inputRange:[0,1],outputRange:[0,260]})}]}}/>
-          </View>
+          </View>}
           <View style={S.grid}>
             {production.stations.map(([icon,title,subtitle],i)=><Pressable key={title} onPress={()=>{gameAudio.play('station_boost_tap');useGameStore.getState().addXp(2);notify(i===2?'Station bonus processed':'Station accelerated');}} style={S.station}>
               <Text style={{fontSize:20,color:C.blue}}>{icon}</Text><Text style={S.label}>{title}</Text><Text style={S.tiny}>{subtitle}</Text>
