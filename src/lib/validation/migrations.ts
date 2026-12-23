@@ -210,8 +210,6 @@ export function migrateSave(raw: unknown): GameState {
   const current = { ...defaults, ...migrated } as GameState;
   current.saveVersion = SAVE_SCHEMA_VERSION;
   current.contentVersion = CONTENT_VERSION;
-  // JSON imports are user-editable; never use their local perk flags as purchase proof.
-  current.ownedPerks = [];
   if (typeof current.activeCountryId !== 'string' || !COUNTRY_CAMPAIGNS.some(country => country.id === current.activeCountryId && country.status === 'active')) current.activeCountryId = INITIAL_COUNTRY_ID;
   current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.upgradeLevels) };
   current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.rdLevels) };
@@ -258,4 +256,15 @@ export function migrateSave(raw: unknown): GameState {
   current.countryCampaigns = preservedCampaigns;
   current.settings = { ...defaults.settings, ...(current.settings || {}) };
   return current;
+}
+
+
+/**
+ * External save files and cloud payloads are editable data, not proof of Google Play
+ * ownership. Strip purchase flags and rehydrate them from the Play account after import.
+ */
+export function migrateImportedSave(raw: unknown): GameState {
+  const imported = migrateSave(raw);
+  imported.ownedPerks = [];
+  return imported;
 }

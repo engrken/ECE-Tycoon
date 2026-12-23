@@ -35,7 +35,7 @@ import {
   createGuestCloudSession, deleteGuestCloudAccount, fetchGuestCloudSave, getStoredCloudSession, uploadGuestCloudSave,
   type CloudSaveSnapshot, type CloudSessionInfo, CloudSaveApiError
 } from '../lib/adapters/cloud';
-import { migrateSave } from '../lib/validation/migrations';
+import { migrateImportedSave } from '../lib/validation/migrations';
 import { validateSave } from '../lib/validation/saveSchema';
 import type { GameState, TabId, UpgradeGroup } from '../types/game';
 
@@ -121,18 +121,20 @@ export function GameApp(){
     try{
       const purchases=await getAvailablePurchases();
       const verifiedPerks:string[]=[];
+      const toAcknowledge:Purchase[]=[];
       for(const purchase of purchases){
         const supported=Object.values(PLAY_PRODUCT_IDS).includes(purchase.productId as typeof PLAY_PRODUCT_IDS[keyof typeof PLAY_PRODUCT_IDS]);
         if(purchase.store!=='google'||!supported)continue;
         const verification=await verifyGooglePlayPurchase(purchase);
         if(!verification.verified)continue;
         verifiedPerks.push(...verification.entitlements);
-        if(purchase.isAcknowledgedAndroid!==true){
-          await iapFinishTransaction({purchase,isConsumable:false});
-        }
+        if(purchase.isAcknowledgedAndroid!==true)toAcknowledge.push(purchase);
       }
       if(verifiedPerks.length>0){
         await useGameStore.getState().applyVerifiedEntitlements(verifiedPerks);
+      }
+      for(const purchase of toAcknowledge){
+        await iapFinishTransaction({purchase,isConsumable:false});
       }
       setIapStatus('Google Play ownership checked. Verified products are active.');
       if(announce)notify(verifiedPerks.length>0?'Verified purchases restored.':'No active purchases were found for this Google Play account.');
@@ -392,7 +394,9 @@ export function GameApp(){
       <Text style={S.sub}>Gem and credit packs will be added only after verified one-time delivery and duplicate-purchase protection are ready.</Text>
     </Card>
     <Text style={S.tiny}>{rewardPolicyLabel}</Text>
-  </ScrollView>;  const content=loadError
+  </ScrollView>;
+
+  const content=loadError
     ? <View style={[S.content,{flex:1,justifyContent:'center'}]}><Card>
         <Text style={S.title}>Saved progress needs recovery</Text>
         <Text style={S.sub}>{loadError}</Text>
@@ -515,12 +519,13 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,r
     const previousGame=useGameStore.getState().game;
     let replaced=false;
     try{
-      const restored={...validateSave(migrateSave(remote.save)),lastSavedAt:Date.now()};
+      const restored={...validateSave(migrateImportedSave(remote.save)),lastSavedAt:Date.now()};
       // Make the restored state authoritative before queuing its disk write.
       // Any periodic checkpoint queued afterward will therefore use this save.
       useGameStore.getState().replace(restored);
       replaced=true;
       await persistSave(useGameStore.getState().game);
+      void restorePlayPurchases(false);
       setCloudNote('Cloud revision '+remote.revision+' restored to this device.');
       notify('Cloud save restored');
     }catch(error){
@@ -611,8 +616,8 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,r
 <Text style={S.tiny}>Cloud sync never runs automatically. Upload and restore require confirmation. Local AsyncStorage remains the offline source of truth.</Text>
 {!!cloudNote&&<Text style={S.good}>{cloudNote}</Text>}
 </Card>
-</> : <><Text style={S.eyebrow}>INTERNAL BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL GAMEPLAY · LIVE SERVICES NOT CONNECTED</Text><Text style={S.sub}>Progress is saved on this device. Export your JSON save before reinstalling or resetting progress.</Text><Text style={S.sub}>Cloud Save remains disabled until database-enforced player isolation is implemented and reviewed.</Text><Text style={S.sub}>No simulated videos, fake purchase grants, or local No Ads entitlements are available. Real rewarded ads and Google Play purchases remain disabled until their production providers, consent, store products, and server-side verification are configured.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){store.replace(imported);replaced=true;await persistSave(useGameStore.getState().game);notify('Save imported successfully');}}catch(error){if(replaced){store.replace(previous);await persistSave(useGameStore.getState().game).catch(()=>undefined);}Alert.alert('Import rejected',error instanceof Error?error.message:'This save could not be imported. Your current progress was preserved.');}finally{setCloudBusy(false);}}}/><Btn title={iapRestoreBusy?'CHECKING GOOGLE PLAY…':'RESTORE GOOGLE PLAY PURCHASES'} kind="soft" disabled={!iapConnected||!iapBillingReady||iapRestoreBusy||iapBusy} onPress={()=>void restorePlayPurchases(true)}/><Text style={S.tiny}>{iapStatus}</Text><Btn title="RESET PROGRESS" disabled={cloudBusy} onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Export your save as JSON first if you may want to restore it later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset().then(close).catch(()=>Alert.alert('Reset incomplete','The game was reset in memory, but the local storage update could not be confirmed. Keep the app open and try again.'));}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · {RELEASE_CHANNEL} BUILD · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','This internal build stores game progress locally on this device. Cloud Save, rewarded advertising, and Google Play purchases are not active. No simulated ad videos or fake purchase grants are used. Export your save as JSON before uninstalling or resetting the app. Review the published privacy policy before any future online services are enabled.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
-    if(modal==='whatsnew')return <><Text style={S.title}>What’s New · v{CONTENT_VERSION}</Text><Card><Text style={S.label}>New ECE production progression</Text><Text style={S.sub}>Sectors unlock in order, and each facility has its own engineering station flow.</Text><Text style={S.label}>Expanded engineer mastery</Text><Text style={S.sub}>The 16-engineer roster, Wildcard Shards, and uncapped post-star mastery feed the income model.</Text><Text style={S.label}>Offline audio and daily tasks</Text><Text style={S.sub}>Locally generated sound effects and a 48-second ambient loop are bundled with the game. Daily tasks now show icons, pluralized progress, a midnight reset, and a 10-gem reward cap.</Text><Text style={S.label}>Patent Tree effects</Text><Text style={S.sub}>Faster Start, extra batch capacity, base yield, improved drop rates, automatic upgrades, and the 24-hour offline cap now have functional effects.</Text><Text style={S.label}>New visual asset library</Text><Text style={S.sub}>ECE engineer portraits, role badges, equipment illustrations, sector art, shop banners, currency icons, and tactile hardware UI artwork are now bundled locally for offline use.</Text><Text style={S.label}>Production integrations in progress</Text><Text style={S.sub}>The internal build keeps core gameplay and local saves available while real rewarded advertising, Google Play purchases, and Cloud Save are completed. Simulated ad videos, fake purchase grants, and local paid entitlements are not available. Export a JSON backup before reinstalling or resetting the app.</Text></Card><Btn title="LET'S BUILD" onPress={()=>{store.replace({...game,lastSeenContentVersion:CONTENT_VERSION});close();}}/></>;
+</> : <><Text style={S.eyebrow}>INTERNAL BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL GAMEPLAY · LIVE SERVICES NOT CONNECTED</Text><Text style={S.sub}>Progress is saved on this device. Export your JSON save before reinstalling or resetting progress.</Text><Text style={S.sub}>Cloud Save remains disabled until database-enforced player isolation is implemented and reviewed.</Text><Text style={S.sub}>No simulated videos, fake purchase grants, or local No Ads entitlements are available. Google Play Billing has a native purchase and server-verification path, but checkout stays gated until real Play products, server credentials, the purchase ledger, and backend deployment are configured. Rewarded ads and Cloud Save remain disabled.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){store.replace(imported);replaced=true;await persistSave(useGameStore.getState().game);notify('Save imported successfully');void restorePlayPurchases(false);}}catch(error){if(replaced){store.replace(previous);await persistSave(useGameStore.getState().game).catch(()=>undefined);}Alert.alert('Import rejected',error instanceof Error?error.message:'This save could not be imported. Your current progress was preserved.');}finally{setCloudBusy(false);}}}/><Btn title={iapRestoreBusy?'CHECKING GOOGLE PLAY…':'RESTORE GOOGLE PLAY PURCHASES'} kind="soft" disabled={!iapConnected||!iapBillingReady||iapRestoreBusy||iapBusy} onPress={()=>void restorePlayPurchases(true)}/><Text style={S.tiny}>{iapStatus}</Text><Btn title="RESET PROGRESS" disabled={cloudBusy} onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Export your save as JSON first if you may want to restore it later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset().then(close).catch(()=>Alert.alert('Reset incomplete','The game was reset in memory, but the local storage update could not be confirmed. Keep the app open and try again.'));}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · {RELEASE_CHANNEL} BUILD · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','This internal build stores game progress locally on this device. Cloud Save and rewarded advertising are not active. Google Play purchases require real Play products and the server-verification readiness gate. No simulated ad videos or fake purchase grants are used. Export your save as JSON before uninstalling or resetting the app. Review the published privacy policy before any future online services are enabled.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
+    if(modal==='whatsnew')return <><Text style={S.title}>What’s New · v{CONTENT_VERSION}</Text><Card><Text style={S.label}>New ECE production progression</Text><Text style={S.sub}>Sectors unlock in order, and each facility has its own engineering station flow.</Text><Text style={S.label}>Expanded engineer mastery</Text><Text style={S.sub}>The 16-engineer roster, Wildcard Shards, and uncapped post-star mastery feed the income model.</Text><Text style={S.label}>Offline audio and daily tasks</Text><Text style={S.sub}>Locally generated sound effects and a 48-second ambient loop are bundled with the game. Daily tasks now show icons, pluralized progress, a midnight reset, and a 10-gem reward cap.</Text><Text style={S.label}>Patent Tree effects</Text><Text style={S.sub}>Faster Start, extra batch capacity, base yield, improved drop rates, automatic upgrades, and the 24-hour offline cap now have functional effects.</Text><Text style={S.label}>New visual asset library</Text><Text style={S.sub}>ECE engineer portraits, role badges, equipment illustrations, sector art, shop banners, currency icons, and tactile hardware UI artwork are now bundled locally for offline use.</Text><Text style={S.label}>Production integrations in progress</Text><Text style={S.sub}>The internal build keeps core gameplay and local saves available while rewarded advertising and Cloud Save are completed. Google Play Billing has a native purchase and server-verification path, but checkout stays unavailable until the production store and backend configuration are complete. Simulated ad videos and fake purchase grants are not available. Export a JSON backup before reinstalling or resetting the app.</Text></Card><Btn title="LET'S BUILD" onPress={()=>{store.replace({...game,lastSeenContentVersion:CONTENT_VERSION});close();}}/></>;
     return <><Text style={S.title}>Bench to Fab</Text><Btn title="CLOSE" onPress={close}/></>;
   };
   if(!modal)return null;

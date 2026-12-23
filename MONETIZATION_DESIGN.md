@@ -74,3 +74,8 @@ The backend now contains a source-only `billing/verify` route. It signs a short-
 The Android app uses `expo-iap` / OpenIAP for one-time products. It queries localized product metadata and `displayPrice` from Google Play; no local price is authoritative. Purchase callbacks send the Play purchase token to the ProductPurchaseV2 backend verifier. Only an exact product in PURCHASED state returns an entitlement. The app persists that entitlement, then calls `finishTransaction({ isConsumable: false })` to acknowledge the non-consumable. `autoFinishTransactions` is disabled so the native module cannot acknowledge before server verification.
 
 On launch and from Settings, the app queries products still owned by the Google Play account and re-verifies each. A temporary store/backend failure does not clear existing local ownership. Refund/voided-purchase reconciliation remains a release blocker; startup restoration does not replace RTDN or the Voided Purchases API.
+
+
+### Readiness gate and database budget
+
+The public readiness endpoint is fail-closed behind two server-only flags, `GAME_PLAY_BILLING_ENABLED` and `GAME_PLAY_PURCHASE_LEDGER_READY`, both false by default. The status check validates OAuth but deliberately performs no Neon query. The purchase ledger is accessed only during an actual verification request, not when the player opens the Shop. Do not set these flags until Play products, Developer API permissions, SQL review/application, and backend deployment are complete.

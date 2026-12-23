@@ -514,27 +514,31 @@ async function playDeveloperGet(url: string): Promise<Response> {
 
 const VerifyPurchaseRequest = z.object({
   productId: z.enum(['no_ads_lifetime', 'double_income_lifetime', 'master_engineers_lifetime']),
-  purchaseToken: z.string().min(16).max(4096).regex(/^[\\x21-\\x7E]+$/),
+  purchaseToken: z.string().min(16).max(4096).regex(/^[A-Za-z0-9_-]+$/),
 }).strict();
 
-async function billingStatus(db: Pool): Promise<Response> {
-  if (!process.env.GAME_PLAY_SERVICE_ACCOUNT_EMAIL ||
+async function billingStatus(): Promise<Response> {
+  if (process.env.GAME_PLAY_BILLING_ENABLED !== 'true' ||
+      process.env.GAME_PLAY_PURCHASE_LEDGER_READY !== 'true' ||
+      !process.env.GAME_PLAY_SERVICE_ACCOUNT_EMAIL ||
       !process.env.GAME_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY) {
-    return json(200, { ready: false, reason: 'play_credentials_missing' });
+    return json(200, { ready: false, reason: 'billing_not_operator_enabled' });
   }
   try {
-    await Promise.all([
-      getPlayAccessToken(),
-      db.query('SELECT purchase_token_hash FROM game_cloud.play_purchase_tokens LIMIT 0'),
-    ]);
+    // OAuth readiness only. Opening the Shop must not query or wake Neon.
+    await getPlayAccessToken();
     return json(200, { ready: true });
   } catch {
-    return json(200, { ready: false, reason: 'play_verification_or_storage_unavailable' });
+    return json(200, { ready: false, reason: 'play_oauth_unavailable' });
   }
 }
 
 async function verifyPlayPurchase(db: Pool, request: Request): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+  if (process.env.GAME_PLAY_BILLING_ENABLED !== 'true' ||
+      process.env.GAME_PLAY_PURCHASE_LEDGER_READY !== 'true') {
+    return json(503, { error: 'billing_not_operator_enabled', verified: false });
+  }
   const contentLength = Number(request.headers.get('content-length') || 0);
   if (Number.isFinite(contentLength) && contentLength > 8 * 1024) {
     return json(413, { error: 'request_too_large' });
@@ -648,11 +652,12 @@ export default {
           : json(503, { ok: false, databaseConfigured: false });
       }
 
+      if (route === 'billing/status' && request.method === 'GET') return billingStatus();
+
       const db = getPool();
       if (!db) return json(503, { error: 'cloud_api_not_configured' });
       if (route === 'session') return sessionRoute(db, request);
       if (route === 'save') return saveRoute(db, request);
-      if (route === 'billing/status' && request.method === 'GET') return billingStatus(db);
       if (route === 'billing/verify') return verifyPlayPurchase(db, request);
 
       return json(404, { error: 'route_not_found' });

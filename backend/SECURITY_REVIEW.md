@@ -105,3 +105,8 @@ Refund/voided-purchase reconciliation (including Google Play Voided Purchases AP
 ## Google Play ProductPurchaseV2 verification route
 
 The billing verifier uses Google's current ProductPurchaseV2 endpoint at `purchases/productsv2/tokens/{token}`. It validates the purchase state and exact product line item, stores only the token SHA-256 hash, and returns an entitlement only for PURCHASED. A separate readiness endpoint obtains a real OAuth access token and checks that the token table exists. The Android app acknowledges only after it has saved the verified entitlement. The SQL remains review-only and unapplied; no purchases were tested.
+
+
+## Billing readiness and Neon budget
+
+The public billing readiness route is guarded by two explicit server-only flags, `GAME_PLAY_BILLING_ENABLED` and `GAME_PLAY_PURCHASE_LEDGER_READY`, both defaulting to false. It checks OAuth credentials only and does not query Neon. Actual purchase verification remains disabled until the operator has applied the purchase-ledger SQL and enabled the flags. The purchase endpoint touches Neon only for an actual token-verification request.

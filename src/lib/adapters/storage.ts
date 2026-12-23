@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import { migrateSave } from '../validation/migrations';
+import { migrateImportedSave, migrateSave } from '../validation/migrations';
 import { validateSave } from '../validation/saveSchema';
 import type { GameState } from '../../types/game';
 import { withActiveCountryCampaignSnapshot } from '../../engine/campaigns';
@@ -81,7 +81,7 @@ export async function importSave(): Promise<GameState | null> {
   if (raw.length > MAX_IMPORT_SAVE_BYTES) {
     throw new Error('The selected save file is too large. Choose a save file no larger than 2 MB.');
   }
-  return decodeSave(raw);
+  return validateSave(migrateImportedSave(JSON.parse(raw)));
 }
 export function clearSave(): Promise<void> {
   return enqueueSaveWrite(() => AsyncStorage.multiRemove([KEY, BACKUP_KEY]));

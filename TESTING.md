@@ -195,3 +195,12 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Confirm startup and Settings restoration verify each owned non-consumable before restoring its effect.
 - [ ] Confirm network/Play/server failures preserve previous verified ownership and leave unverified purchases unfinished for retry.
 - [ ] Test purchase, reinstall, restore, acknowledgement, refunds, and duplicate callbacks on a physical Android device using a Play license tester account.
+
+
+## Purchase ownership integrity
+
+- [ ] Loading a normal v11 local save preserves previously server-verified permanent perks.
+- [ ] Importing v11 user JSON strips all purchase flags, then Play restore re-adds only verified entitlements.
+- [ ] Cloud restore also strips purchase flags from the remote payload before Play ownership is rechecked.
+- [ ] Billing readiness does not query Neon; the route remains unavailable while either server operator flag is false.
+- [ ] No client price or edited save flag is accepted as proof of purchase.

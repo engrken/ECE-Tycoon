@@ -579,7 +579,7 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
 });
 
 test('future save versions fail closed instead of being overwritten', () => {
-  assert.throws(() => migrationModule.migrateSave({ saveVersion: 11 }), /newer game version/);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 12 }), /newer game version/);
 });
 test('schema v10 migration clears all unverified local mock purchases and rewarded claims', () => {
   const migrated = migrationModule.migrateSave({
@@ -601,10 +601,17 @@ test('schema v10 migration clears all unverified local mock purchases and reward
 });
 
 test('schema v11 JSON import cannot reintroduce locally forged purchase perks', () => {
-  const migrated = migrationModule.migrateSave({
+  const migrated = migrationModule.migrateImportedSave({
     saveVersion: 11, ownedPerks: ['no-forced-ads', 'double-income']
   });
   assert.deepEqual(migrated.ownedPerks, []);
+});
+
+test('normal schema-v11 local save loading preserves previously verified purchase ownership', () => {
+  const loaded = migrationModule.migrateSave({
+    saveVersion: 11, ownedPerks: ['no-forced-ads', 'double-income']
+  });
+  assert.deepEqual(loaded.ownedPerks, ['no-forced-ads', 'double-income']);
 });
 
 test('No Ads remains a planned Play product and local save flags never grant ownership', () => {

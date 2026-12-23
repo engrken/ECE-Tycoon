@@ -26,7 +26,7 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 - Guest tokens expire after 365 days of inactivity and are renewed whenever a valid cloud-save API operation is used. After a session expires or is revoked, its cloud data remains stored for at least 30 days from that event but is no longer accessible with that token. A bounded cleanup runs at most once per hour when a new guest session is successfully requested, removing at most 50 expired guest accounts and 100 old rate-limit fingerprints per pass. Cleanup is opportunistic and can happen later than the 30-day minimum.
 - Guest creation is limited to 50 attempts per hour per network address to accommodate shared school and campus networks. Rejected attempts do not trigger data-cleanup queries. The cleanup uses a reserved maintenance marker in the rate-limit table and an index on `window_started_at`. The API uses Vercel's platform-provided `x-forwarded-for` / `x-real-ip` client-IP headers (Vercel documents that it overwrites `x-forwarded-for` to prevent spoofing). The rate-limit table stores only a keyed HMAC-SHA-256 fingerprint, not the address itself. The HMAC pepper is the Production-only Vercel Secret `GAME_API_RATE_LIMIT_PEPPER`.
 - Save upload is limited to 256 KiB. The cloud API validator remains at schema version 4 while the mobile app is v11, so cloud-save upload/restore remains disabled.
-- `POST /api/cloud?route=billing/verify` verifies a fixed non-consumable product token with the Google Play Developer API, records only its SHA-256 token hash, acknowledges unacknowledged purchases, and returns the server-mapped entitlement. It never trusts client-supplied purchase state.
+- `POST /api/cloud?route=billing/verify` checks a fixed non-consumable token with Google Play ProductPurchaseV2 and records only its SHA-256 token hash. The Android client persists the server-verified entitlement before acknowledging through OpenIAP `finishTransaction`; the backend never acknowledges prematurely.
 - The Play service-account email/private key are server-only Vercel secrets. No raw purchase token or service-account key is stored in Neon or logged.
 - Fixed product IDs are `no_ads_lifetime`, `double_income_lifetime`, and `master_engineers_lifetime`; they must exist in Play Console first. No consumable products are enabled in this endpoint.
 - Database access remains server-side. The app never connects directly to Postgres.
@@ -35,7 +35,7 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 
 ## Verified Google Play purchase endpoint
 
-The endpoint is source-only until Play Console products exist, the Play service account has Developer API permissions, both server-only credentials are configured, and the reviewed SQL at `sql/verified-play-purchases.sql` has been applied. It checks the package/product/token against Google Play, accepts only PURCHASED state, records a unique token hash idempotently, and acknowledges non-consumables before returning the entitlement. Missing credentials/table or Google API errors fail closed. It does not grant consumable balances.
+The endpoint is source-only until Play Console products exist, the Play service account has Developer API permissions, both server-only credentials are configured, the reviewed SQL at `sql/verified-play-purchases.sql` has been applied, and the two operator-only gates `GAME_PLAY_BILLING_ENABLED` and `GAME_PLAY_PURCHASE_LEDGER_READY` are explicitly set to `true`. The status route checks OAuth only and does not query Neon, so opening the Shop does not wake the database. The purchase-verification POST is the only billing route that accesses the purchase ledger.
 
 This is a verification primitive, not complete billing acceptance. Native purchase listeners, startup restore, voided-purchase/RTDN reconciliation, and physical-device purchase/restore/refund QA remain required. Do not enable client billing until those steps are complete.
 
@@ -74,7 +74,7 @@ The live schema currently has RLS disabled on all four `game_cloud` tables. The 
 
 ## Google Play purchase verification — ProductPurchaseV2
 
-- `GET /api/cloud?route=billing/status` reports readiness only when the Play service-account credentials can obtain an OAuth token and the purchase-token table exists.
+- `GET /api/cloud?route=billing/status` reports readiness only when the two server-side operator gates and Play service-account OAuth are ready. It deliberately does not query Neon; table readiness is asserted by the operator after reviewing and applying the SQL.
 - `POST /api/cloud?route=billing/verify` queries Google's current ProductPurchaseV2 endpoint for the fixed package and purchase token, accepts only PURCHASED state with the exact product line item, and records only a SHA-256 token hash.
 - The fixed product IDs are `no_ads_lifetime`, `double_income_lifetime`, and `master_engineers_lifetime`. They must exist in Play Console before purchases can be verified. No consumable products are enabled.
 - The Android client stores the verified entitlement before acknowledging through OpenIAP `finishTransaction`; the backend does not acknowledge prematurely.

@@ -608,3 +608,12 @@
 - Clarified that the 16 replacement engineer crops described in the art backlog were staged in an earlier working session but are not committed; existing portrait assets remain active until replacements are integrated and visually reviewed.
 - This is source and documentation work only. No new art, asset path, game balance, purchase product, ad provider, database grant, or cloud-save activation was added. The asset check, TypeScript, Expo Doctor, and systems suite have not been run in this environment.
 - No GitHub Actions workflow was dispatched or rerun. No EAS build/update/submit, Android build, deployment, Neon mutation, Play Console setup, purchase, paid service, PR merge, or store submission was performed.
+
+
+## 2026-12-23 — Verified entitlement persistence and billing budget hardening
+
+- Normal local save loads now preserve previously server-verified paid perks. User JSON files and remote cloud-save payloads use a separate external-import sanitizer that strips purchase flags; app then restores them from Google Play when ready.
+- Purchase restoration now persists the full verified entitlement set before acknowledging any pending non-consumable transactions.
+- Billing readiness checks server OAuth plus explicit operator gates and does not query Neon when the Shop opens. Actual token verification is the only billing path that accesses the purchase ledger.
+- Both billing operator flags default to false; no production secret or database change was made.
+- Corrected the future-save regression to use schema v12 (current app schema v11), and added local-load versus external-import ownership scenarios. Regression suite remains unexecuted.
