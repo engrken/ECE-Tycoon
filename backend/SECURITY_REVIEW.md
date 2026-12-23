@@ -93,3 +93,10 @@ No RLS settings, policies, tables, rows, grants, or functions were changed durin
 ## Mobile save schema compatibility blocker
 
 The mobile application save schema has advanced to v11. The current cloud API's save payload validation and backend documentation still reflect an older cloud payload shape/schema version. Guest Cloud Save remains disabled in the mobile app. Do not enable or deploy it until the API validation/migration contract is reconciled with v11 and database-enforced per-guest isolation has been implemented and reviewed.
+
+
+## Verified Play purchase endpoint — source only
+
+A source-only `POST /api/cloud?route=billing/verify` route uses a server-only Play service-account JWT to query Google Play for the fixed package `com.benchtofab.ecetycoon`. It accepts only three fixed non-consumable IDs and PURCHASED state, persists only a SHA-256 token hash, rejects token/SKU conflicts, and acknowledges non-consumables before returning the server-mapped entitlement. The companion SQL table/grant migration is review-only and has not been applied. The route cannot verify purchases until the SQL and credentials/products exist. No live purchase was verified as part of this change.
+
+Refund/voided-purchase reconciliation (including Google Play Voided Purchases API and RTDN) remains a release blocker. The route rechecks state only when the client submits a token for verification.

@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, createSign, randomBytes } from 'node:crypto';
 import { attachDatabasePool } from '@vercel/functions';
 import { Pool } from 'pg';
 import { z } from 'zod';
@@ -437,6 +437,159 @@ async function saveRoute(db: Pool, request: Request): Promise<Response> {
   });
 }
 
+
+const PLAY_PACKAGE_NAME = 'com.benchtofab.ecetycoon';
+const PLAY_PRODUCT_ENTITLEMENTS = {
+  no_ads_lifetime: 'no-forced-ads',
+  double_income_lifetime: 'double-income',
+  master_engineers_lifetime: 'master-engineers',
+} as const;
+type PlayProductId = keyof typeof PLAY_PRODUCT_ENTITLEMENTS;
+type PlayProductPurchase = {
+  purchaseState?: number;
+  acknowledgementState?: number;
+  purchaseTimeMillis?: string;
+  orderId?: string;
+  productId?: string;
+};
+type PlayAccessToken = { token: string; expiresAt: number };
+let cachedPlayAccessToken: PlayAccessToken | null = null;
+
+function base64UrlJson(value: unknown): string {
+  return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+}
+
+async function getPlayAccessToken(): Promise<string> {
+  if (cachedPlayAccessToken && cachedPlayAccessToken.expiresAt > Date.now() + 60_000) return cachedPlayAccessToken.token;
+  const email = process.env.GAME_PLAY_SERVICE_ACCOUNT_EMAIL;
+  const rawPrivateKey = process.env.GAME_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY;
+  if (!email || !rawPrivateKey) throw new Error('play_service_account_not_configured');
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = base64UrlJson({ alg: 'RS256', typ: 'JWT' }) + '.' + base64UrlJson({
+    iss: email, scope: 'https://www.googleapis.com/auth/androidpublisher',
+    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+  });
+  const signer = createSign('RSA-SHA256');
+  signer.update(unsigned);
+  signer.end();
+  const assertion = unsigned + '.' + signer.sign(rawPrivateKey.replace(/\\n/g, '\n')).toString('base64url');
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error('play_oauth_token_failed');
+  const payload = await response.json() as { access_token?: string; expires_in?: number };
+  if (typeof payload.access_token !== 'string' || typeof payload.expires_in !== 'number' || payload.expires_in < 60) {
+    throw new Error('play_oauth_response_invalid');
+  }
+  cachedPlayAccessToken = { token: payload.access_token, expiresAt: Date.now() + payload.expires_in * 1000 };
+  return payload.access_token;
+}
+
+async function playDeveloperRequest(url: string, method: 'GET' | 'POST' = 'GET'): Promise<Response> {
+  return fetch(url, {
+    method,
+    headers: {
+      Authorization: 'Bearer ' + await getPlayAccessToken(),
+      Accept: 'application/json',
+      ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(method === 'POST' ? { body: '{}' } : {}),
+    signal: AbortSignal.timeout(12_000),
+  });
+}
+
+const VerifyPurchaseRequest = z.object({
+  productId: z.enum(['no_ads_lifetime', 'double_income_lifetime', 'master_engineers_lifetime']),
+  purchaseToken: z.string().min(16).max(4096).regex(/^[\\x21-\\x7E]+$/),
+}).strict();
+
+async function verifyPlayPurchase(db: Pool, request: Request): Promise<Response> {
+  if (request.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > 8 * 1024) return json(413, { error: 'request_too_large' });
+  let rawBody: string;
+  try {
+    const bounded = await readBoundedBody(request, 8 * 1024);
+    if (bounded === null) return json(413, { error: 'request_too_large' });
+    rawBody = bounded;
+  } catch {
+    return json(400, { error: 'invalid_request_body' });
+  }
+  let payload: unknown;
+  try { payload = JSON.parse(rawBody); } catch { return json(400, { error: 'invalid_json' }); }
+  const parsed = VerifyPurchaseRequest.safeParse(payload);
+  if (!parsed.success) return json(400, { error: 'invalid_purchase_request' });
+  const productId = parsed.data.productId as PlayProductId;
+  const purchaseToken = parsed.data.purchaseToken;
+  const entitlement = PLAY_PRODUCT_ENTITLEMENTS[productId];
+  const tokenHash = sha256(purchaseToken);
+  const purchaseUrl = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'
+    + encodeURIComponent(PLAY_PACKAGE_NAME) + '/purchases/products/'
+    + encodeURIComponent(productId) + '/tokens/' + encodeURIComponent(purchaseToken);
+
+  let purchase: PlayProductPurchase;
+  try {
+    const response = await playDeveloperRequest(purchaseUrl);
+    if (response.status === 400 || response.status === 404) return json(400, { error: 'purchase_token_invalid', verified: false });
+    if (!response.ok) throw new Error('play_purchase_lookup_failed');
+    purchase = await response.json() as PlayProductPurchase;
+  } catch {
+    return json(503, { error: 'play_verification_unavailable', verified: false });
+  }
+
+  if (purchase.purchaseState !== 0) {
+    try {
+      await db.query(
+        'UPDATE game_cloud.play_purchase_tokens SET purchase_state = $2, last_verified_at = now() WHERE purchase_token_hash = $1 AND product_id = $3',
+        [tokenHash, Number.isInteger(purchase.purchaseState) ? purchase.purchaseState : 1, productId],
+      );
+    } catch {
+      return json(503, { error: 'billing_storage_not_ready', verified: false });
+    }
+    return json(200, { verified: false, purchaseState: 'not_purchased', entitlements: [] });
+  }
+  if (purchase.productId !== undefined && purchase.productId !== productId) {
+    return json(400, { error: 'purchase_product_mismatch', verified: false });
+  }
+  const purchaseTimeMs = Number(purchase.purchaseTimeMillis);
+  const acknowledgementState = purchase.acknowledgementState;
+  if (!Number.isSafeInteger(purchaseTimeMs) || purchaseTimeMs <= 0 ||
+      (acknowledgementState !== 0 && acknowledgementState !== 1)) {
+    return json(502, { error: 'play_purchase_response_invalid', verified: false });
+  }
+  const orderId = typeof purchase.orderId === 'string' ? purchase.orderId.slice(0, 200) : null;
+  try {
+    const saved = await db.query(
+      'INSERT INTO game_cloud.play_purchase_tokens (purchase_token_hash, product_id, purchase_state, acknowledgement_state, purchase_time_ms, order_id, last_verified_at) VALUES ($1, $2, 0, $3, $4, $5, now()) ON CONFLICT (purchase_token_hash) DO UPDATE SET purchase_state = EXCLUDED.purchase_state, acknowledgement_state = EXCLUDED.acknowledgement_state, purchase_time_ms = EXCLUDED.purchase_time_ms, order_id = EXCLUDED.order_id, last_verified_at = now() WHERE game_cloud.play_purchase_tokens.product_id = EXCLUDED.product_id RETURNING purchase_token_hash',
+      [tokenHash, productId, acknowledgementState, purchaseTimeMs, orderId],
+    );
+    if (saved.rows.length === 0) return json(409, { error: 'purchase_token_product_conflict', verified: false });
+  } catch {
+    return json(503, { error: 'billing_storage_not_ready', verified: false });
+  }
+
+  if (acknowledgementState === 0) {
+    try {
+      const ack = await playDeveloperRequest(purchaseUrl + ':acknowledge', 'POST');
+      if (!ack.ok) throw new Error('play_purchase_acknowledgement_failed');
+      await db.query(
+        'UPDATE game_cloud.play_purchase_tokens SET acknowledgement_state = 1, last_verified_at = now() WHERE purchase_token_hash = $1 AND product_id = $2',
+        [tokenHash, productId],
+      );
+    } catch {
+      return json(503, { error: 'purchase_acknowledgement_pending', verified: false });
+    }
+  }
+  return json(200, { verified: true, productId, purchaseState: 'purchased', entitlements: [entitlement] });
+}
+
+async function billingRoute(db: Pool, request: Request): Promise<Response> {
+  return request.method === 'POST' ? verifyPlayPurchase(db, request) : json(405, { error: 'method_not_allowed' });
+}
+
 export default {
   async fetch(request: Request): Promise<Response> {
     if (request.method === 'OPTIONS') {
@@ -457,6 +610,7 @@ export default {
       if (!db) return json(503, { error: 'cloud_api_not_configured' });
       if (route === 'session') return sessionRoute(db, request);
       if (route === 'save') return saveRoute(db, request);
+      if (route === 'billing/verify') return billingRoute(db, request);
 
       return json(404, { error: 'route_not_found' });
     } catch (error) {

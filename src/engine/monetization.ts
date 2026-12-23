@@ -1,4 +1,9 @@
 export const NO_ADS_PRODUCT_ID = 'no-forced-ads' as const;
+export const PLAY_PRODUCT_IDS = {
+  noAdsLifetime: 'no_ads_lifetime',
+  doubleIncomeLifetime: 'double_income_lifetime',
+  masterEngineersLifetime: 'master_engineers_lifetime',
+} as const;
 export const AD_FREE_DAILY_REWARD_LIMIT = 5;
 export const FREE_REWARDED_AD_DAILY_LIMIT = 3;
 export const REWARDED_AD_COOLDOWN_MS = 10 * 60 * 1000;

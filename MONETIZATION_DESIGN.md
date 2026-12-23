@@ -62,3 +62,8 @@ Before enabling rewarded ads, the backend must validate the ad network's server-
 - Native SDK build, successful typecheck/Expo Doctor, Android package/signature verification, physical-device purchase/ad tests, privacy checks, and production signing.
 
 No live ad or billing credentials, store configuration, database mutation, deployment, build, or purchase submission was performed as part of this source change. Any external account fees or spending must be reviewed before action.
+
+
+## Server source foundation
+
+The backend now contains a source-only `billing/verify` route. It signs a short-lived server-side JWT with a Google Play service-account key, queries the Android Publisher products purchase endpoint for the app's fixed package/product/token, accepts only PURCHASED state, records only a SHA-256 token hash, and acknowledges the non-consumable purchase before returning the mapped entitlement. The required `play_purchase_tokens` SQL is review-only and has not been applied. This endpoint is not live until the Play Console SKUs, service account, server secrets, and database table exist. The mobile native billing listener/restore path and refund/voided-purchase/RTDN reconciliation are still missing.

@@ -581,3 +581,12 @@
 - Real integrations require `expo-iap`/Google Play Billing, fixed Play Console products, a trusted purchase verification and idempotency backend, Google Mobile Ads with real AdMob IDs and consent, and server-side reward verification.
 - Cloud Save remains disabled: the app save schema is now v11, while the cloud API validator remains at its older schema and the Neon tables still lack database-enforced per-guest row isolation.
 - Source version is 1.0.9 / Android versionCode 5. Validation, local system regression execution, native build, APK installation, and physical-device QA remain pending. No Actions workflow, deployment, Play Console setup, AdMob setup, or Neon mutation was performed.
+
+
+## 2026-12-23 — Google Play server verification foundation (not deployed)
+
+- Added a server-side Play Developer API verifier for three fixed non-consumable SKUs. It checks the Android package, accepts only PURCHASED state, persists only a SHA-256 purchase-token hash, rejects token/product conflicts, and acknowledges unacknowledged purchases before returning a server-mapped entitlement.
+- Added a review-only `play_purchase_tokens` table/grant migration. It has not been applied to Neon. The route fails closed until the table and server-only Play service-account credentials exist.
+- Added fixed product ID mappings in the app catalog; no prices were invented and no live purchase UI was enabled.
+- Play Console product setup, Developer API permissions, purchase restoration, refund/voided-purchase and RTDN reconciliation, native `expo-iap` integration, and physical-device QA remain pending.
+- No secrets, Play Console products, Neon changes, Vercel deployments, or GitHub Actions workflows were created or changed.
