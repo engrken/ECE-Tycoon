@@ -11,7 +11,7 @@ These are acceptance checks for the next APK; they have **not** been device-test
 
 - A fresh install identifies the Philippines as the active national campaign.
 - The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
-- A pre-country save migrates to save schema version 8 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
+- A pre-country save migrates to save schema version 9 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
 - A saved game contains a Philippines campaign snapshot matching its active factory progression and Patent Tree.
 - A schema-version-6 save migrates its existing top-level Patent Tree into the active campaign (Philippines in this release) without changing its unlocked nodes. Schema-version-7 saves initialize each country's new automation-playtime counter to zero without copying the shared player-wide timer.
 - Each country's Patent Credits and Patent Tree are independent; spending a Patent Credit or unlocking a node in one campaign must not change another country's tree.
@@ -126,3 +126,17 @@ The same local `npm run test:systems` command also validates deterministic econo
 
 
 - Verify that every displayed engineer/equipment rarity has a non-empty matching item pool; a missing pool must fail safely rather than returning an item of another rarity. Verify the deterministic random source remains within [0, 1).
+
+
+## Monetization acceptance
+
+- [ ] Free-player reward actions are always optional and clearly say WATCH AD; there is no forced interstitial, banner, or launch ad.
+- [ ] The TEST rewarded placement is only a five-second simulation, not a real video or network request.
+- [ ] The No Ads shop offer is displayed as ₱149.00 one-time/lifetime, not a subscription, and the test purchase explicitly says no charge occurs.
+- [ ] Purchase the mock No Ads offer and confirm the legacy entitlement key `no-forced-ads` is retained in the save.
+- [ ] No Ads users receive instant claims without opening the ad modal or calling the ad adapter.
+- [ ] The five daily ad-free claims are shared across boosts, gems, free hire/crate, and doubled offline earnings; the sixth claim is blocked with a midnight reset explanation.
+- [ ] Existing daily gem/hire/crate limits still apply; No Ads does not grant unlimited collection pulls.
+- [ ] Fresh saves and migrated schema-v8 saves validate schema v9 and preserve existing purchases.
+
+The ₱149.00 amount is a proposed production price only. Do not configure live Play Billing or an ad SDK as part of this TEST acceptance.

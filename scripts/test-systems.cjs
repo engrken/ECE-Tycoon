@@ -35,7 +35,7 @@ function campaignProgress(overrides = {}) {
   };
 }
 
-let campaignModule, migrationModule, prestigeModule, economyModule, gachaModule, masteryModule, rewardsModule, progressionModule, engineers, equipment, countries;
+let campaignModule, migrationModule, prestigeModule, economyModule, gachaModule, masteryModule, rewardsModule, progressionModule, monetizationModule, shopOffers, engineers, equipment, countries;
 function loadModules() {
   execFileSync(process.execPath, [
     compiler, '--target', 'ES2022', '--module', 'Node16', '--moduleResolution', 'Node16',
@@ -48,6 +48,8 @@ function loadModules() {
     path.join(root, 'src/engine/mastery.ts'),
     path.join(root, 'src/engine/rewards.ts'),
     path.join(root, 'src/engine/progression.ts'),
+    path.join(root, 'src/engine/monetization.ts'),
+    path.join(root, 'src/data/shop.ts'),
     path.join(root, 'src/data/engineers.ts'),
     path.join(root, 'src/data/equipment.ts'),
     path.join(root, 'src/lib/validation/migrations.ts')
@@ -60,6 +62,8 @@ function loadModules() {
   masteryModule = require(path.join(temp, 'engine/mastery.js'));
   rewardsModule = require(path.join(temp, 'engine/rewards.js'));
   progressionModule = require(path.join(temp, 'engine/progression.js'));
+  monetizationModule = require(path.join(temp, 'engine/monetization.js'));
+  shopOffers = require(path.join(temp, 'data/shop.js')).SHOP_OFFERS;
   engineers = require(path.join(temp, 'data/engineers.js')).ENGINEERS;
   equipment = require(path.join(temp, 'data/equipment.js')).EQUIPMENT;
   countries = require(path.join(temp, 'data/countries.js'));
@@ -168,7 +172,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
     patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
     countryCampaigns: { 'south-korea': legacyKorea }
   });
-  assert.equal(migrated.saveVersion, 8);
+  assert.equal(migrated.saveVersion, 9);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.activeCountryId, 'philippines');
   assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
@@ -462,6 +466,39 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
 
 test('future save versions fail closed instead of being overwritten', () => {
   assert.throws(() => migrationModule.migrateSave({ saveVersion: 8 }), /newer game version/);
+});
+test('schema v8 to v9 migration adds the ad-free daily claim counter without losing ownership', () => {
+  const migrated = migrationModule.migrateSave({
+    saveVersion: 8, activeCountryId: 'philippines', credits: 900, gems: 11,
+    ownedPerks: ['no-forced-ads', 'double-income'], dailyAdFreeClaims: 3
+  });
+  assert.equal(migrated.saveVersion, 9);
+  assert.equal(migrated.dailyAdFreeClaims, 3);
+  assert.deepEqual(migrated.ownedPerks, ['no-forced-ads', 'double-income']);
+});
+test('schema v8 to v9 clamps or resets malformed ad-free daily claim counters', () => {
+  assert.equal(migrationModule.migrateSave({ saveVersion: 8, dailyAdFreeClaims: 99 }).dailyAdFreeClaims, 5);
+  assert.equal(migrationModule.migrateSave({ saveVersion: 8, dailyAdFreeClaims: 1.5 }).dailyAdFreeClaims, 0);
+});
+test('No Ads is a one-time lifetime offer with five daily replacement rewards', () => {
+  const offer = shopOffers.find(item => item.id === 'no-forced-ads');
+  assert.ok(offer);
+  assert.equal(offer.title, 'NO ADS · LIFETIME');
+  assert.equal(offer.price, '₱149.00');
+  assert.match(offer.purchaseType, /ONE-TIME/);
+  assert.match(offer.purchaseType, /NOT A SUBSCRIPTION/);
+  assert.match(offer.detail, /5 instant ad-free reward claims per day/);
+  assert.equal(monetizationModule.hasAdFreeEntitlement(['no-forced-ads']), true);
+  assert.equal(monetizationModule.hasAdFreeEntitlement(['double-income']), false);
+});
+test('No Ads replacement rewards have a five-claim daily cap', () => {
+  assert.equal(monetizationModule.canClaimAdFreeReward(0), true);
+  assert.equal(monetizationModule.canClaimAdFreeReward(4), true);
+  assert.equal(monetizationModule.canClaimAdFreeReward(5), false);
+  assert.equal(monetizationModule.canClaimAdFreeReward(-1), false);
+  assert.equal(monetizationModule.canClaimAdFreeReward(1.5), false);
+  assert.equal(monetizationModule.adFreeRewardsRemaining(2), 3);
+  assert.equal(monetizationModule.adFreeRewardsRemaining(5), 0);
 });
 
 let failures = 0;
