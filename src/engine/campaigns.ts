@@ -1,28 +1,26 @@
-import type { GameState } from '../types/game';
-import { getCountryCampaign } from '../data/countries';
+import type { CountryCampaignProgress, GameState } from '../types/game';
+import { COUNTRY_CAMPAIGNS } from '../data/countries';
 
-/**
- * Starts a country's industrial progression from the standard Garage Bench
- * opening. Career level, Gems, engineers, equipment, perks, settings, and
- * player-wide lifetime records stay with the player; the country's factory
- * economy, facilities, research, upgrades, and Tape-Out run start fresh.
- *
- * This is the shared campaign initializer for future country launches. Planned
- * countries remain unavailable until their content is promoted to "active".
- */
-export function createCountryCampaignStart(
-  game: GameState,
-  countryId: string,
-  now = Date.now()
-): GameState {
-  const country = getCountryCampaign(countryId);
-  if (country.id !== countryId || country.status !== 'active') {
-    throw new Error(`Country campaign "${countryId}" is not available yet.`);
-  }
-
+function campaignSnapshot(game: GameState): CountryCampaignProgress {
   return {
-    ...game,
-    activeCountryId: country.id,
+    credits: game.credits,
+    patentCredits: game.patentCredits,
+    prestigeCount: game.prestigeCount,
+    runLifetimeCredits: game.runLifetimeCredits,
+    unlockedFacilityIds: [...game.unlockedFacilityIds],
+    activeFacilityId: game.activeFacilityId,
+    upgradeLevels: { ...game.upgradeLevels },
+    rdLevels: { ...game.rdLevels },
+    boostEndsAt: game.boostEndsAt,
+    speedBoostEndsAt: game.speedBoostEndsAt,
+    batchProgress: game.batchProgress
+  };
+}
+
+function freshCountryCampaign(countryId: string): CountryCampaignProgress {
+  const country = COUNTRY_CAMPAIGNS.find(item => item.id === countryId);
+  if (!country) throw new Error(`Unknown country campaign "${countryId}".`);
+  return {
     credits: country.startingCredits,
     patentCredits: 0,
     prestigeCount: 0,
@@ -33,7 +31,45 @@ export function createCountryCampaignStart(
     rdLevels: {},
     boostEndsAt: 0,
     speedBoostEndsAt: 0,
-    batchProgress: 0,
+    batchProgress: 0
+  };
+}
+
+/** Add or refresh the active country's snapshot before every durable save. */
+export function withActiveCountryCampaignSnapshot(game: GameState): GameState {
+  return {
+    ...game,
+    countryCampaigns: {
+      ...(game.countryCampaigns || {}),
+      [game.activeCountryId]: campaignSnapshot(game)
+    }
+  };
+}
+
+/**
+ * Activates an available country, resuming its saved industrial progress or
+ * starting it at the standard 420-credit Garage Bench opening. Player-wide
+ * career, currencies, engineers, equipment, perks, and settings are retained.
+ */
+export function activateCountryCampaign(game: GameState, countryId: string, now = Date.now()): GameState {
+  const country = COUNTRY_CAMPAIGNS.find(item => item.id === countryId);
+  if (!country || country.status !== 'active') {
+    throw new Error(`Country campaign "${countryId}" is not available yet.`);
+  }
+
+  const previousCampaigns = {
+    ...(game.countryCampaigns || {}),
+    [game.activeCountryId]: campaignSnapshot(game)
+  };
+  const target = previousCampaigns[countryId] || freshCountryCampaign(countryId);
+  return {
+    ...game,
+    ...target,
+    activeCountryId: countryId,
+    countryCampaigns: { ...previousCampaigns, [countryId]: target },
     lastSavedAt: now
   };
 }
+
+/** Backward-compatible descriptive alias for future market-launch flows. */
+export const createCountryCampaignStart = activateCountryCampaign;
