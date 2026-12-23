@@ -3,6 +3,7 @@ import type { GameState } from '../../types/game';
 
 const API_BASE_URL = 'https://api.ece-tycoon.sagaportal.online';
 const SECURE_STORE_KEY = 'bench-to-fab.cloud-session.v1';
+const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{40,64}$/;
 
 export type CloudSessionInfo = {
   guestId: string;
@@ -43,9 +44,10 @@ async function readStoredSession(): Promise<StoredCloudSession | null> {
     const value = JSON.parse(raw) as Partial<StoredCloudSession>;
     if (
       typeof value.token !== 'string' ||
-      value.token.length < 40 ||
+      !SESSION_TOKEN_PATTERN.test(value.token) ||
       typeof value.guestId !== 'string' ||
-      typeof value.expiresAt !== 'string'
+      typeof value.expiresAt !== 'string' ||
+      !Number.isFinite(Date.parse(value.expiresAt))
     ) {
       await SecureStore.deleteItemAsync(SECURE_STORE_KEY);
       return null;
@@ -131,7 +133,9 @@ export async function createGuestCloudSession(): Promise<CloudSessionInfo> {
   if (
     typeof result.guestId !== 'string' ||
     typeof result.token !== 'string' ||
-    typeof result.expiresAt !== 'string'
+    !SESSION_TOKEN_PATTERN.test(result.token) ||
+    typeof result.expiresAt !== 'string' ||
+    !Number.isFinite(Date.parse(result.expiresAt))
   ) {
     throw new CloudSaveApiError('The cloud service returned an invalid guest session.', 502, 'invalid_session_response');
   }
