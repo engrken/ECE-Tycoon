@@ -240,3 +240,10 @@
 - Cloud restore now updates the in-memory store before queuing the disk write. A checkpoint started after restore therefore observes the restored state instead of persisting the pre-restore state. If the restore write fails, the prior in-memory save is reinstated and a best-effort rollback write is queued.
 - Source-level review completed. Dependency-backed typecheck, Expo Doctor, Vercel runtime validation, and Android device QA remain outstanding. No deployment, EAS build, or Actions workflow was run.
 
+## 2026-12-23 — Reset/checkpoint ordering and cloud-operation guard
+
+- Reset now switches the in-memory game to a fresh state before queuing storage deletion, then persists the current fresh state after the clear completes. A periodic checkpoint that overlaps reset can no longer recreate the old game save.
+- Settings disables local import and reset while an upload, restore, guest creation, or cloud deletion is in progress, preventing conflicting user-initiated save operations.
+- Vercel request-header documentation was checked: Vercel overwrites `X-Forwarded-For` to prevent IP spoofing, supporting its current use as the guest-creation rate-limit key input.
+- Source-level review completed; full package-backed checks and Android device testing remain outstanding. No deployment, EAS build, or GitHub Actions workflow was run.
+
