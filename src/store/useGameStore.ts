@@ -16,7 +16,7 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRar
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
-import { NO_ADS_PRODUCT_ID, canClaimAdFreeReward } from '../engine/monetization';
+import { MOCK_PERMANENT_PRODUCT_IDS, NO_ADS_PRODUCT_ID, canClaimAdFreeReward, isKnownMockProductId } from '../engine/monetization';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -49,7 +49,7 @@ type Store = {
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
   claimGems: (amount: number) => void; claimDailyGems: () => boolean; claimAdFreeReward: () => boolean; claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string;
-  pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean; buyMockProduct: (id: string) => void;
+  pullEquipment: (gemCost?: number, freeRewarded?: boolean, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean; buyMockProduct: (id: string) => boolean;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
   updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: (multiplier?: number) => void;
   tapeOut: () => number; reset: () => Promise<void>; replace: (game: GameState) => void;
@@ -221,7 +221,6 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     const next = { ...g, dailyAdFreeClaims: g.dailyAdFreeClaims + 1 };
     set({ game: next });
-    save(next);
     return true;
   },
   claimTask: (taskId) => {
@@ -285,9 +284,11 @@ export const useGameStore = create<Store>((set, get) => ({
     else set({ game: addXp({ ...base, equipmentIds: [...base.equipmentIds, item.id] }, 20) });
     return item.name;
   },
-  buyMockProduct: (id) => set(({ game }) => {
-    const permanent = ['no-forced-ads','double-income','master-engineers'].includes(id);
-    if (permanent && game.ownedPerks.includes(id)) return { game };
+  buyMockProduct: (id) => {
+    if (!isKnownMockProductId(id)) return false;
+    const game = get().game;
+    const permanent = (MOCK_PERMANENT_PRODUCT_IDS as readonly string[]).includes(id);
+    if (permanent && game.ownedPerks.includes(id)) return false;
     let g = { ...game, ownedPerks: permanent ? [...new Set([...game.ownedPerks, id])] : game.ownedPerks };
     if (id === 'master-engineers') {
       const packIds = ['mika','aya','bea','sam'];
@@ -307,8 +308,9 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     if (id.startsWith('gems-')) g = { ...g, gems: g.gems + Number(id.slice(5)) };
     if (id.startsWith('coins-')) g = { ...g, credits: g.credits + Number(id.slice(6)) };
-    return { game: g };
-  }),
+    set({ game: g });
+    return true;
+  },
   applyBoost: (kind) => set(({ game }) => ({ game: kind === 'income' ?
     { ...game, boostEndsAt: Math.max(Date.now(), game.boostEndsAt) + 120000 } :
     { ...game, speedBoostEndsAt: Math.max(Date.now(), game.speedBoostEndsAt) + 120000 } })),

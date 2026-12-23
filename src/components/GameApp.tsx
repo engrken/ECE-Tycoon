@@ -151,7 +151,12 @@ export function GameApp(){
       try{
         const s=useGameStore.getState();
         if(!s.claimAdFreeReward()){notify('Daily ad-free reward claims used · resets at midnight');return;}
-        if(!grantReward(kind))notify('This reward is not available right now');
+        if(!grantReward(kind)){notify('This reward is not available right now');return;}
+        if(kind==='offline')setModal(null);
+        // Persist the claim counter and granted reward in one checkpoint, not as two separate saves.
+        await s.checkpoint();
+      }catch{
+        notify('Reward granted, but saving failed. Keep the app open and retry a save.');
       }finally{setBusy(false);}
       return;
     }
@@ -160,18 +165,27 @@ export function GameApp(){
     try{
       const result=await adService.showRewarded();
       if(result.completed&&!cancelled.current){
-        if(!grantReward(kind))notify('This reward is not available right now');
+        if(grantReward(kind)){
+          if(kind==='offline')setModal(null);
+          await useGameStore.getState().checkpoint();
+        }else notify('This reward is not available right now');
       }
+    }catch{
+      if(!cancelled.current)notify('Rewarded ad was unavailable. Please try again later.');
     }finally{clearInterval(timer);setBusy(false);if(!cancelled.current)setModal(current=>current==='ad'?null:current);}
   };
   const purchase=(id:string,title:string)=>Alert.alert('Test Purchase',`Mock billing only. ${title}${SHOP_OFFERS.find(o=>o.id===id)?` (${SHOP_OFFERS.find(o=>o.id===id)?.price}, one-time)`:''} will be granted locally. This TEST build will not open Google Play Billing or charge money.`,[
     {text:'Cancel',style:'cancel'},
     {text:'Confirm test purchase',onPress:()=>{
       setBusy(true);
-      void billing.purchaseProduct(id).then(result=>{
-        if(result.success&&result.productId===id){useGameStore.getState().buyMockProduct(id);notify(`${title} added`);}
-        else notify('Mock purchase was not completed');
-      }).catch(()=>notify('Mock purchase failed')).finally(()=>setBusy(false));
+      void billing.purchaseProduct(id).then(async result=>{
+        if(result.success&&result.productId===id){
+          const store=useGameStore.getState();
+          if(!store.buyMockProduct(id)){notify('Product is invalid or this one-time offer is already owned');return;}
+          await store.checkpoint();
+          notify(`${title} added · test mode only`);
+        }else notify('Mock product is invalid or unavailable');
+      }).catch(()=>notify('Mock purchase or local save failed')).finally(()=>setBusy(false));
     }}
   ]);
 
@@ -520,7 +534,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
 <Text style={S.tiny}>Cloud sync never runs automatically. Upload and restore require confirmation. Local AsyncStorage remains the offline source of truth.</Text>
 {!!cloudNote&&<Text style={S.good}>{cloudNote}</Text>}
 </Card>
-</> : <><Text style={S.eyebrow}>TEST BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL-ONLY TESTING</Text><Text style={S.sub}>Your progress is saved on this device. Use EXPORT SAVE (JSON) before reinstalling the app or resetting progress.</Text><Text style={S.sub}>Guest Cloud Save is temporarily disabled in this tester build while the backend's database security work is completed.</Text><Text style={S.sub}>This TEST build shows no real ads and takes no payments. Free players may opt into simulated rewarded ads only; there are no forced interstitial or banner ads. The lifetime No Ads offer disables every ad placement and provides 5 instant ad-free reward claims per day.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){store.replace(imported);replaced=true;await persistSave(useGameStore.getState().game);notify('Save imported successfully');}}catch(error){if(replaced){store.replace(previous);await persistSave(useGameStore.getState().game).catch(()=>undefined);}Alert.alert('Import rejected',error instanceof Error?error.message:'This save could not be imported. Your current progress was preserved.');}finally{setCloudBusy(false);}}}/><Btn title="RESTORE PURCHASES" kind="soft" onPress={async()=>{await billing.restorePurchases();notify('No real purchases in mock mode');}}/><Btn title="RESET PROGRESS" disabled={cloudBusy} onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Export your save as JSON first if you may want to restore it later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset().then(close).catch(()=>Alert.alert('Reset incomplete','The game was reset in memory, but the local storage update could not be confirmed. Keep the app open and try again.'));}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · {RELEASE_CHANNEL} BUILD · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','This tester build stores game progress locally on this device. Guest Cloud Save is disabled in this build, and no email or phone number is collected. Export your save as JSON before uninstalling or resetting the app. No real ads or payments are used in this TEST build. Free players can choose simulated rewarded ads only; the lifetime No Ads entitlement removes all ad placements and includes five daily instant reward claims.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
+</> : <><Text style={S.eyebrow}>TEST BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL-ONLY TESTING</Text><Text style={S.sub}>Your progress is saved on this device. Use EXPORT SAVE (JSON) before reinstalling the app or resetting progress.</Text><Text style={S.sub}>Guest Cloud Save is temporarily disabled in this tester build while the backend's database security work is completed.</Text><Text style={S.sub}>This TEST build shows no real ads and takes no payments. Free players may opt into simulated rewarded ads only; there are no forced interstitial or banner ads. The lifetime No Ads offer disables every ad placement and provides 5 instant ad-free reward claims per day.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){store.replace(imported);replaced=true;await persistSave(useGameStore.getState().game);notify('Save imported successfully');}}catch(error){if(replaced){store.replace(previous);await persistSave(useGameStore.getState().game).catch(()=>undefined);}Alert.alert('Import rejected',error instanceof Error?error.message:'This save could not be imported. Your current progress was preserved.');}finally{setCloudBusy(false);}}}/><Btn title="RESTORE PURCHASES" kind="soft" onPress={async()=>{await billing.restorePurchases();notify('Mock purchases have no Play Store receipt to restore');}}/><Btn title="RESET PROGRESS" disabled={cloudBusy} onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Export your save as JSON first if you may want to restore it later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset().then(close).catch(()=>Alert.alert('Reset incomplete','The game was reset in memory, but the local storage update could not be confirmed. Keep the app open and try again.'));}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · {RELEASE_CHANNEL} BUILD · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','This tester build stores game progress locally on this device. Guest Cloud Save is disabled in this build, and no email or phone number is collected. Export your save as JSON before uninstalling or resetting the app. No real ads or payments are used in this TEST build. Free players can choose simulated rewarded ads only; the lifetime No Ads entitlement removes all ad placements and includes five daily instant reward claims.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
     if(modal==='whatsnew')return <><Text style={S.title}>What’s New · v{CONTENT_VERSION}</Text><Card><Text style={S.label}>New ECE production progression</Text><Text style={S.sub}>Sectors unlock in order, and each facility has its own engineering station flow.</Text><Text style={S.label}>Expanded engineer mastery</Text><Text style={S.sub}>The 16-engineer roster, Wildcard Shards, and uncapped post-star mastery feed the income model.</Text><Text style={S.label}>Offline audio and daily tasks</Text><Text style={S.sub}>Locally generated sound effects and a 48-second ambient loop are bundled with the game. Daily tasks now show icons, pluralized progress, a midnight reset, and a 10-gem reward cap.</Text><Text style={S.label}>Patent Tree effects</Text><Text style={S.sub}>Faster Start, extra batch capacity, base yield, improved drop rates, automatic upgrades, and the 24-hour offline cap now have functional effects.</Text><Text style={S.label}>New visual asset library</Text><Text style={S.sub}>ECE engineer portraits, role badges, equipment illustrations, sector art, shop banners, currency icons, and tactile hardware UI artwork are now bundled locally for offline use.</Text><Text style={S.label}>Initial tester release</Text><Text style={S.sub}>This build focuses on offline gameplay and local saves. Guest Cloud Save is temporarily disabled while database isolation is hardened. Ads and purchases remain simulated. The proposed lifetime No Ads pass has five daily ad-free reward claims; no payment is taken in this TEST build. Use Settings to export a JSON backup and send feedback.</Text></Card><Btn title="LET'S BUILD" onPress={()=>{store.replace({...game,lastSeenContentVersion:CONTENT_VERSION});close();}}/></>;
     return <><Text style={S.title}>Bench to Fab</Text><Btn title="CLOSE" onPress={close}/></>;
   };

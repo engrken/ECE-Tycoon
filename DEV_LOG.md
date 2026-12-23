@@ -512,3 +512,15 @@
 - Updated Shop labels, Settings/privacy/What's New disclosures, tester acceptance checks, README, and monetization design documentation. App/package version remains 1.0.8 / Android versionCode 4 pending validation and release prep.
 - Kept mock-only ad and billing adapters; no live SDK, product configuration, network call, Actions run, APK build, deployment, or charge was initiated.
 - The systems suite now includes four monetization checks (33 total) but has not been executed. TypeScript, Expo Doctor, APK build, and physical-device QA remain outstanding.
+
+
+## 2026-12-23 — Monetization gap audit and reward/purchase durability
+
+- Audited every ad-service reference: the current app has one opt-in rewarded-ad call path and no wired banner, interstitial, launch-ad, or ad-wall placements.
+- Fixed the No Ads reward save sequence: the daily claim counter is no longer persisted before reward delivery. The UI applies the reward and then checkpoints the combined updated state, so a restart cannot keep a consumed claim while reverting the reward as a separate completed save.
+- Rewarded-ad completions now checkpoint their resulting reward; adapter failures display a recoverable message and do not grant a reward.
+- Fixed the No Ads doubled-offline reward path so the Welcome Back panel closes after the doubled reward is claimed.
+- Added an allow-list for known mock permanent and consumable product IDs. Both the mock billing adapter and the store grant action reject unknown IDs; permanent offers cannot be granted twice.
+- Successful mock purchases checkpoint the granted entitlement/item. Restore Purchases now clearly reports that mock purchases have no Play receipt to restore.
+- Documented production blockers: purchase restoration after reinstall, Play token verification, idempotent acknowledgement/consumption, pending/refunded/revoked purchase handling, editable-save entitlement spoofing, trusted daily reset, consent/age/privacy review, and Play Console localized pricing.
+- Added a new product-catalog validation regression case. The systems suite now contains 34 scenarios; it has not been executed in this environment. No live SDK, Actions workflow, build, deployment, or paid integration was introduced.

@@ -140,3 +140,14 @@ The same local `npm run test:systems` command also validates deterministic econo
 - [ ] Fresh saves and migrated schema-v8 saves validate schema v9 and preserve existing purchases.
 
 The ₱149.00 amount is a proposed production price only. Do not configure live Play Billing or an ad SDK as part of this TEST acceptance.
+
+
+## Additional monetization gap checks
+
+- [ ] Invalid product IDs are rejected by both the mock billing adapter and store action; valid permanent offers cannot be granted twice.
+- [ ] A successful test purchase is persisted by a checkpoint after the item/entitlement is granted.
+- [ ] A successful rewarded action persists both the claim counter and reward in the same final checkpoint.
+- [ ] A No Ads doubled-offline claim closes the Welcome Back modal and does not leave a stale zero-value claim panel.
+- [ ] A failed rewarded-ad adapter call shows a recoverable message and grants no reward.
+- [ ] Settings → Restore Purchases clearly reports that mock tester purchases have no Play receipt and cannot be restored after local data loss.
+- [ ] Do not treat the local `no-forced-ads` flag or imported JSON as a verified paid entitlement in a production release.

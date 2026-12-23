@@ -500,6 +500,14 @@ test('No Ads replacement rewards have a five-claim daily cap', () => {
   assert.equal(monetizationModule.adFreeRewardsRemaining(2), 3);
   assert.equal(monetizationModule.adFreeRewardsRemaining(5), 0);
 });
+test('mock billing product IDs are restricted to the known tester catalog', () => {
+  for (const id of ['no-forced-ads', 'double-income', 'master-engineers', 'gems-50', 'gems-125', 'coins-420']) {
+    assert.equal(monetizationModule.isKnownMockProductId(id), true, id);
+  }
+  for (const id of ['', 'unknown-product', 'gems-999', 'gems-50.5', 'coins-0', 'coins--5', 'coins-9007199254740992']) {
+    assert.equal(monetizationModule.isKnownMockProductId(id), false, id);
+  }
+});
 
 let failures = 0;
 try {

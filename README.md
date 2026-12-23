@@ -157,3 +157,6 @@ Save schema version and content version are separate. `migrateSave(raw)` normali
 ## Ads and No Ads
 
 The monetization design uses **optional rewarded placements only**; there are no forced interstitial or banner ads. The lifetime **NO ADS · LIFETIME** offer has a proposed Philippine display price of **₱149.00 one-time** (not a subscription). It disables all ad placements and replaces optional rewarded-video opportunities with five instant ad-free reward claims per calendar day. The TEST build remains mock-only: no live ads are requested and no payment is taken. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release boundary.
+
+
+**Production monetization gap:** The current No Ads flag is a local TEST entitlement only. Real purchase restoration, Play purchase-token verification, refund/revocation handling, and consent/age review are not implemented. Do not ship real ads or accept payments until the requirements in [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) are completed.
