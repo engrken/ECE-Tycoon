@@ -78,3 +78,10 @@
 - Mute now dims the Music and Sounds controls while preserving their saved values.
 - Added the SDK 58-compatible `expo-audio` dependency and config plugin with microphone, recording, and background playback disabled. This requires a fresh native Android build for the module to be included; no cloud build was run.
 - The audio is fully offline, self-generated, and bundled in the repository. No external URLs, streaming services, microphone permissions, or sound licensing dependencies are required.
+
+
+## 2026-12-23 — Consistent shell HUD and reward badge
+
+- Added an always-visible contextual subheader and Income/Min card on all five main tabs.
+- Added the clipboard badge dot only while at least one daily task or the daily login reward can be claimed; it disappears when nothing is claimable.
+- Added coin-pop and soft-error feedback to daily gem and offline reward interactions.
