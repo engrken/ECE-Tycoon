@@ -152,3 +152,10 @@ The ₱149.00 amount is a proposed production price only. Do not configure live 
 - [ ] Rapid repeated taps on rewarded actions or purchase confirmation start only one in-flight action; one eligible reward/consumable grant is applied per accepted action.
 - [ ] Settings → Restore Purchases clearly reports that mock tester purchases have no Play receipt and cannot be restored after local data loss.
 - [ ] Do not treat the local `no-forced-ads` flag or imported JSON as a verified paid entitlement in a production release.
+
+
+## Save-import robustness checks
+
+- [ ] Imports with impossible career XP (at or above the active level threshold) or a career level above the supported safety ceiling are rejected without replacing the current save.
+- [ ] Imports with batch progress already at/above the active dispatch capacity are rejected; normal progress below capacity is preserved.
+- [ ] Excessive imported upgrade/R&D/engineer-mastery levels are normalized to the documented safety ceiling before production and income calculations.

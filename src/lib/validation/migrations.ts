@@ -5,6 +5,11 @@ import { DAILY_TASKS } from '../../data/tasks';
 import { COUNTRY_CAMPAIGNS, INITIAL_COUNTRY_ID } from '../../data/countries';
 import type { CountryCampaignProgress, GameState } from '../../types/game';
 import { AD_FREE_DAILY_REWARD_LIMIT } from '../../engine/monetization';
+import { batchCapacity } from '../../engine/prestige';
+import { xpForNextLevel } from '../../engine/progression';
+
+const MAX_CAREER_LEVEL = 10_000;
+const MAX_PROGRESSION_LEVEL = 5_000;
 
 const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 'garage-bench' };
 const defaults: GameState = {
@@ -23,7 +28,7 @@ const defaults: GameState = {
 };
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const asNonNegativeIntRecord = (value: unknown, maximum = Number.MAX_SAFE_INTEGER): Record<string, number> => {
+const asNonNegativeIntRecord = (value: unknown, maximum = MAX_PROGRESSION_LEVEL): Record<string, number> => {
   const result: Record<string, number> = {};
   for (const [key, item] of Object.entries(asRecord(value))) {
     if (typeof item === 'number' && Number.isSafeInteger(item) && item >= 0) {
@@ -45,7 +50,7 @@ function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | nul
   const requestedActiveFacilityId = aliases[record.activeFacilityId] || record.activeFacilityId;
   const activeFacilityId = unlockedFacilityIds.includes(requestedActiveFacilityId)
     ? requestedActiveFacilityId : unlockedFacilityIds[0] || 'garage-bench';
-  return {
+  const normalized: CountryCampaignProgress = {
     credits: record.credits as number,
     patentCredits: record.patentCredits as number,
     prestigeCount: record.prestigeCount,
@@ -62,6 +67,8 @@ function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | nul
       ? [...new Set(record.patentNodes.filter((node): node is string => typeof node === 'string'))]
       : []
   };
+  if (normalized.batchProgress >= batchCapacity(normalized)) return null;
+  return normalized;
 }
 const sumLevels = (value: unknown) => Object.values(asRecord(value)).reduce<number>(
   (total, level) => total + (typeof level === 'number' && Number.isFinite(level) && level > 0 ? Math.floor(level) : 0), 0
@@ -181,10 +188,19 @@ export function migrateSave(raw: unknown): GameState {
   current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.rdLevels) };
   current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerStars, 5) };
   current.engineerMastery = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerMastery) };
-  current.dailyTaskGemRewards = asNonNegativeIntRecord(current.dailyTaskGemRewards);
+  current.dailyTaskGemRewards = asNonNegativeIntRecord(current.dailyTaskGemRewards, 10);
   current.patentNodes = Array.isArray(current.patentNodes)
     ? [...new Set(current.patentNodes.filter((node): node is string => typeof node === 'string'))]
     : [];
+  if (!Number.isSafeInteger(current.careerLevel) || current.careerLevel < 1 || current.careerLevel > MAX_CAREER_LEVEL) {
+    throw new Error('Invalid career level in save data.');
+  }
+  if (!Number.isFinite(current.careerXp) || current.careerXp < 0 || current.careerXp >= xpForNextLevel(current.careerLevel)) {
+    throw new Error('Invalid career XP progress in save data.');
+  }
+  if (!Number.isFinite(current.batchProgress) || current.batchProgress < 0 || current.batchProgress >= batchCapacity(current)) {
+    throw new Error('Invalid batch progress in save data.');
+  }
   if (!Array.isArray(current.unlockedFacilityIds)) throw new Error('Invalid unlocked facility list');
   current.unlockedFacilityIds = [...new Set(current.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
   if (!current.unlockedFacilityIds.includes('garage-bench')) current.unlockedFacilityIds.unshift('garage-bench');

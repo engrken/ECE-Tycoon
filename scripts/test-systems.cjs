@@ -206,6 +206,31 @@ test('unknown or currently planned active-country IDs fall back to the Philippin
     assert.deepEqual(migrated.patentNodes, ['faster-start']);
   }
 });
+test('malformed imported career progress is rejected before level-up work', () => {
+  assert.throws(() => migrationModule.migrateSave({
+    saveVersion: 9, careerLevel: 1, careerXp: 1e308
+  }), /career XP/i);
+  assert.throws(() => migrationModule.migrateSave({
+    saveVersion: 9, careerLevel: 10001, careerXp: 0
+  }), /career level/i);
+});
+test('imported batch progress must remain below dispatch capacity', () => {
+  assert.throws(() => migrationModule.migrateSave({
+    saveVersion: 9, batchProgress: 24
+  }), /batch progress/i);
+  const valid = migrationModule.migrateSave({ saveVersion: 9, batchProgress: 23.5 });
+  assert.equal(valid.batchProgress, 23.5);
+});
+test('imported progression levels are bounded before income and mastery math', () => {
+  const migrated = migrationModule.migrateSave({
+    saveVersion: 9, upgradeLevels: { intake: 9000 }, rdLevels: { 'rd-automation': 9000 },
+    engineerMastery: { mika: 9000 }
+  });
+  assert.equal(migrated.upgradeLevels.intake, 5000);
+  assert.equal(migrated.rdLevels['rd-automation'], 5000);
+  assert.equal(migrated.engineerMastery.mika, 5000);
+});
+
 test('auto-upgrade intervals use robust elapsed-time boundaries', () => {
   assert.equal(prestigeModule.countElapsedIntervals(14.5, 15.25), 1);
   assert.equal(prestigeModule.countElapsedIntervals(15, 15), 0);

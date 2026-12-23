@@ -532,3 +532,11 @@
 - Added a component-local synchronous action lock covering rewarded-ad / No Ads reward paths and mock purchase confirmation. The lock is acquired before asynchronous work and released on every completion path, preventing duplicate in-flight grants from rapid taps.
 - Added a manual tester regression check for rapid repeated reward taps and purchase confirmation. Existing per-day reward limits and purchase allow-list behavior are unchanged.
 - This was a source-only UI concurrency fix. The local systems suite was not run, and TypeScript, Expo Doctor, APK build, and physical-device QA remain pending. No Actions workflow, EAS operation, deployment, Neon mutation, paid service, or PR merge was initiated.
+
+
+## 2026-12-23 — Harden numeric save-import invariants
+
+- Audited JSON import and migration boundaries for finite-but-extreme numeric values. Malformed career XP could otherwise force an effectively unbounded level-up loop, while out-of-range batch progress could cause an enormous batch-completion loop on the next production tick.
+- Migration now rejects impossible career XP / unsupported career levels and active batch progress at or above its dispatch capacity. Inactive campaign snapshots with impossible batch progress are not restored as runnable campaign state.
+- Progression-level records are normalized to a generous 5,000-level ceiling before income/mastery calculations; career levels are capped at 10,000. The save schema repeats the key career and batch invariants as defense in depth.
+- Added three dependency-free systems regressions for malformed career XP, impossible batch progress, and extreme progression levels. The suite has 37 scenarios and has not been executed; typecheck, Expo Doctor, APK build, and physical-device QA remain pending. No Actions workflow, EAS operation, deployment, Neon mutation, paid service, or PR merge was initiated.
