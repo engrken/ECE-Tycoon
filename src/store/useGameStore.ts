@@ -54,7 +54,7 @@ type Store = {
   pullEquipment: (gemCost?: number, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
   updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: (multiplier?: number) => void;
-  tapeOut: () => number; reset: () => Promise<void>; replace: (game: GameState) => void;
+  tapeOut: () => number; completeTutorial: () => void; reset: () => Promise<void>; replace: (game: GameState) => void;
 };
 const initial = migrateSave(null);
 const today = () => new Date().toDateString();
@@ -382,6 +382,13 @@ export const useGameStore = create<Store>((set, get) => ({
     return { game: { ...game, credits: game.credits + reward, runLifetimeCredits: game.runLifetimeCredits + reward },
       offlineCredits: 0, offlineElapsedMs: 0 };
   }),
+  completeTutorial: () => {
+    const current = get().game;
+    if (current.tutorialCompleted) return;
+    const next = { ...current, tutorialCompleted: true };
+    set({ game: next });
+    save(next);
+  },
   tapeOut: () => {
     const result = calculateTapeOut(get().game);
     if (!result) return 0;
