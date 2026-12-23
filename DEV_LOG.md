@@ -247,3 +247,10 @@
 - Vercel request-header documentation was checked: Vercel overwrites `X-Forwarded-For` to prevent IP spoofing, supporting its current use as the guest-creation rate-limit key input.
 - Source-level review completed; full package-backed checks and Android device testing remain outstanding. No deployment, EAS build, or GitHub Actions workflow was run.
 
+## 2026-12-23 — Import save durability and operation locking
+
+- Manual save import now takes the same operation lock used by Cloud Save, preventing upload/restore/delete from racing a file-picker import.
+- Successfully imported saves are persisted immediately rather than waiting for the next periodic checkpoint. If the storage write fails, the previous in-memory game is restored and a best-effort rollback write is queued.
+- Reopening Settings clears stale SecureStore error notices when a fresh session lookup starts and succeeds.
+- Source-level review completed; dependency-backed typecheck, Expo Doctor, API runtime validation, and Android device QA remain outstanding.
+
