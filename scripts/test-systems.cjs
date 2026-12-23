@@ -618,10 +618,11 @@ test('No Ads remains a planned Play product and local save flags never grant own
   const offer = shopOffers.find(item => item.id === 'no-forced-ads');
   assert.ok(offer);
   assert.equal(offer.title, 'NO ADS · LIFETIME');
-  assert.equal(offer.price, 'NOT AVAILABLE');
-  assert.match(offer.purchaseType, /PLANNED/);
-  assert.match(offer.detail, /server-side ownership verification/);
-  assert.equal(monetizationModule.hasAdFreeEntitlement(['no-forced-ads']), false);
+  assert.equal(offer.price, undefined);
+  assert.equal(offer.productId, 'no_ads_lifetime');
+  assert.match(offer.purchaseType, /ONE-TIME NON-CONSUMABLE/);
+  assert.match(offer.detail, /server-side purchase verification/);
+  assert.equal(monetizationModule.hasAdFreeEntitlement(['no-forced-ads']), true);
   assert.equal(monetizationModule.hasAdFreeEntitlement(['double-income']), false);
 });
 test('No Ads replacement rewards have a five-claim daily cap', () => {
@@ -672,9 +673,11 @@ test('rewarded-ad impression timestamps never move backwards', () => {
   assert.equal(monetizationModule.monotonicRewardedAdTimestamp(2_000_000, NaN), null);
 });
 
-test('unverified local save perks never grant permanent purchase ownership', () => {
+test('external save imports strip local purchase flags before entitlements can be recognized', () => {
   for (const perks of [['no-forced-ads'], ['double-income', 'master-engineers'], ['unknown']]) {
-    assert.equal(monetizationModule.hasAdFreeEntitlement(perks), false);
+    const imported = migrationModule.migrateImportedSave({ saveVersion: 11, ownedPerks: perks });
+    assert.deepEqual(imported.ownedPerks, []);
+    assert.equal(monetizationModule.hasAdFreeEntitlement(imported.ownedPerks), false);
   }
 });
 

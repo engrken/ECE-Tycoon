@@ -42,7 +42,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 
 - Game progress is stored locally on the current device.
 - Guest Cloud Save is disabled in this build while server-side database hardening is pending.
-- Rewarded ads and Google Play purchases are disabled. There are no simulated videos, fake purchase grants, or local No Ads entitlements.
+- Rewarded ads remain disabled. Google Play Billing is wired in source, but checkout stays gated until Play products, service-account credentials, the ledger table, operator flags, and backend deployment are complete. There are no simulated videos or fake purchase grants.
 - No leaderboard, multiplayer, cross-device save recovery, or Play Store distribution is included.
 - Export a JSON save before reinstalling or resetting. Imported saves are schema-validated.
 

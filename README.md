@@ -56,7 +56,7 @@ The current repository does **not** include genuine screenshots captured from a 
 - Offline-first AsyncStorage saves, sequential save migrations (currently schema version 11), Zod import validation, JSON export/import, and reset confirmation.
 - Guest Cloud Save is disabled in the first tester build. The cloud-save implementation remains in source for a later release after database hardening; local saves remain authoritative.
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
-- Rewarded ads and purchases are unavailable until real AdMob and Google Play Billing providers plus server-side verification are configured; no simulation or local mock grants remain.
+- Google Play Billing has a native client and source-only ProductPurchaseV2 verifier. Checkout remains gated until real Play SKUs, service-account credentials, the reviewed token table, operator flags, and backend deployment are ready. Rewarded ads remain disabled until AdMob, consent, and server-side reward verification are configured.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
 
 ## National campaign and international expansion
@@ -139,7 +139,7 @@ The APK is a test build signed with the Android debug/test signing configuration
 
 Core gameplay is offline-first and progress is stored locally. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v11.
 
-There are no simulated ads, mock purchase grants, or local No Ads entitlements. Live rewarded advertising and Play Billing remain unavailable until the real SDKs, consent requirements, fixed Play product IDs, store price metadata, server-side purchase-token verification, restoration, refunds/revocations, and idempotent reward delivery are implemented and reviewed.
+There are no simulated ads, mock purchase grants, or local No Ads entitlements. Google Play Billing now has native purchase/restore and ProductPurchaseV2 verification source, but checkout remains gated until products, credentials, reviewed ledger SQL, operator flags, deployment, and physical-device acceptance are complete. Rewarded ads remain unavailable pending AdMob IDs, consent, SDK setup, and server-side reward verification.
 
 ## Cloud-save follow-up (disabled in the tester build)
 
@@ -156,7 +156,7 @@ Save schema version and content version are separate. `migrateSave(raw)` normali
 
 ## Ads and No Ads
 
-Planned monetization is opt-in rewarded video only, with a ceiling of three impressions per local day and a ten-minute cooldown. A future No Ads lifetime product is intended to disable all ads and provide five daily instant reward claims. Neither advertising nor purchases are active, product IDs and prices are not configured, and all local mock entitlements have been removed. Store prices must be retrieved from Google Play after product setup. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release requirements.
+Planned monetization is opt-in rewarded video only, with a ceiling of three impressions per local day and a ten-minute cooldown. A future No Ads lifetime product is intended to disable all ads and provide five daily instant reward claims. Rewarded advertising is not active; the native Play Billing client is in source, but no Play product IDs are configured in Play Console and no purchase can complete until the server and Play setup are finished. Store prices must come from Google Play. See [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) for the full policy and release requirements.
 
 
 **Production monetization gap:** Prior local mock ownership has been removed through save schema v11. Imported JSON cannot establish a purchase entitlement. Real purchase restoration, Play purchase-token verification, refund/revocation handling, and consent/age review are not implemented. Do not ship real ads or accept payments until the requirements in [MONETIZATION_DESIGN.md](MONETIZATION_DESIGN.md) are completed.

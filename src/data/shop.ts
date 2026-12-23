@@ -1,15 +1,26 @@
 import { NO_ADS_PRODUCT_ID } from '../engine/monetization';
 
-// Internal catalog keys only; real Play product IDs/prices must come from Play Console.
+// Internal product catalog only. The displayed price must come from Google Play.
 export const SHOP_OFFERS = [
   {
     id: NO_ADS_PRODUCT_ID,
     productId: 'no_ads_lifetime',
     title: 'NO ADS · LIFETIME',
-    price: 'GOOGLE PLAY PRICE',
     purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY',
-    detail: 'Planned lifetime ad-removal entitlement. Not purchasable until Google Play Billing and server-side ownership verification are configured.'
+    detail: 'Lifetime ad-removal entitlement. Available only after Google Play product setup and server-side purchase verification.'
   },
-  { id: 'double-income', productId: 'double_income_lifetime', title: 'DOUBLE INCOME', price: 'GOOGLE PLAY PRICE', purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY', detail: 'Planned permanent income upgrade. Not purchasable until a verified Google Play product is configured.' },
-  { id: 'master-engineers', productId: 'master_engineers_lifetime', title: 'MASTER ENGINEERS PACK', price: 'GOOGLE PLAY PRICE', purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY', detail: 'Planned engineer collection offer. Not purchasable until a verified Google Play product is configured.' }
+  {
+    id: 'double-income',
+    productId: 'double_income_lifetime',
+    title: 'DOUBLE INCOME',
+    purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY',
+    detail: 'Permanent income upgrade. Available only after Google Play product setup and server-side purchase verification.'
+  },
+  {
+    id: 'master-engineers',
+    productId: 'master_engineers_lifetime',
+    title: 'MASTER ENGINEERS PACK',
+    purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY',
+    detail: 'Engineer collection offer. Available only after Google Play product setup and server-side purchase verification.'
+  }
 ];

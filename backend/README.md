@@ -35,9 +35,11 @@ This folder is the Vercel project root for the ECE Tycoon cloud API. The Android
 
 ## Verified Google Play purchase endpoint
 
-The endpoint is source-only until Play Console products exist, the Play service account has Developer API permissions, both server-only credentials are configured, the reviewed SQL at `sql/verified-play-purchases.sql` has been applied, and the two operator-only gates `GAME_PLAY_BILLING_ENABLED` and `GAME_PLAY_PURCHASE_LEDGER_READY` are explicitly set to `true`. The status route checks OAuth only and does not query Neon, so opening the Shop does not wake the database. The purchase-verification POST is the only billing route that accesses the purchase ledger.
+The source-only billing endpoint uses Google's ProductPurchaseV2 API for the fixed package `com.benchtofab.ecetycoon`. It accepts only PURCHASED state and the exact product line item, records a SHA-256 purchase-token hash, and returns the matching server-defined entitlement. It does not acknowledge purchases; the Android app persists the verified entitlement before OpenIAP `finishTransaction`.
 
-This is a verification primitive, not complete billing acceptance. Native purchase listeners, startup restore, voided-purchase/RTDN reconciliation, and physical-device purchase/restore/refund QA remain required. Do not enable client billing until those steps are complete.
+The route remains fail-closed until Play Console products exist, the service account has Developer API permission, both server-only credentials are configured, the review-only table in `sql/verified-play-purchases.sql` has been applied, and the two operator-only gates `GAME_PLAY_BILLING_ENABLED` and `GAME_PLAY_PURCHASE_LEDGER_READY` are explicitly true. The status endpoint validates OAuth and the operator gates without querying Neon, so opening Shop does not wake the database. Only an actual purchase-verification request touches the purchase ledger.
+
+The Android native purchase and restoration flows are present in source, but a new native APK, Play product setup, backend deployment, refund/voided-purchase/RTDN reconciliation, and physical-device acceptance remain outstanding. No consumable products or balances are currently enabled.
 
 ## Local type check
 

@@ -97,15 +97,13 @@ The mobile application save schema has advanced to v11. The current cloud API's 
 
 ## Verified Play purchase endpoint — source only
 
-A source-only `POST /api/cloud?route=billing/verify` route uses a server-only Play service-account JWT to query Google Play for the fixed package `com.benchtofab.ecetycoon`. It accepts only three fixed non-consumable IDs and PURCHASED state, persists only a SHA-256 token hash, rejects token/SKU conflicts, and acknowledges non-consumables before returning the server-mapped entitlement. The companion SQL table/grant migration is review-only and has not been applied. The route cannot verify purchases until the SQL and credentials/products exist. No live purchase was verified as part of this change.
+The source-only verifier uses a server-side Play service-account JWT and Google's ProductPurchaseV2 endpoint for the fixed package `com.benchtofab.ecetycoon`. It accepts only the three fixed non-consumable IDs in PURCHASED state, stores only the SHA-256 purchase-token hash, rejects token/product conflicts, and returns the matching entitlement. The Android client persists that entitlement before acknowledging with OpenIAP `finishTransaction`. The companion SQL table remains review-only and has not been applied.
 
-Refund/voided-purchase reconciliation (including Google Play Voided Purchases API and RTDN) remains a release blocker. The route rechecks state only when the client submits a token for verification.
-
+No live purchase was verified. Refund/voided-purchase reconciliation (including Voided Purchases API and RTDN) remains a release blocker.
 
 ## Google Play ProductPurchaseV2 verification route
 
-The billing verifier uses Google's current ProductPurchaseV2 endpoint at `purchases/productsv2/tokens/{token}`. It validates the purchase state and exact product line item, stores only the token SHA-256 hash, and returns an entitlement only for PURCHASED. A separate readiness endpoint obtains a real OAuth access token and checks that the token table exists. The Android app acknowledges only after it has saved the verified entitlement. The SQL remains review-only and unapplied; no purchases were tested.
-
+The billing verifier queries `purchases/productsv2/tokens/{token}`, checks PURCHASED state and the exact product line item, stores only the token SHA-256 hash, and returns an entitlement only for PURCHASED. The separate readiness endpoint validates OAuth and the server-side operator flags without querying Neon. The Android app acknowledges only after persisting the entitlement. The SQL remains review-only and unapplied; no purchases were tested.
 
 ## Billing readiness and Neon budget
 
