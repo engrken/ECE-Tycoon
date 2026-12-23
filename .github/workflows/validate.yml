@@ -1,10 +1,10 @@
-name: Build ECE Tycoon Test APK
+name: Build ECE Tycoon Internal APK
 
 on:
   workflow_dispatch:
     inputs:
       confirm_tester_build:
-        description: "Approve one source-validation and Android tester APK build on cloud-save-foundation."
+        description: "Approve one source-validation and Android internal APK build on cloud-save-foundation."
         required: true
         type: boolean
         default: false
@@ -73,18 +73,18 @@ jobs:
           mkdir -p tester-apk-output
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee tester-apk-output/apk-metadata.txt
           grep -F "name='com.benchtofab.ecetycoon'" tester-apk-output/apk-metadata.txt
-          grep -F "versionCode='4' versionName='1.0.8'" tester-apk-output/apk-metadata.txt
+          grep -F "versionCode='5' versionName='1.0.9'" tester-apk-output/apk-metadata.txt
 
           unzip -l "$APK" | grep -E 'assets/index\.android\.bundle|assets/index\.bundle' >/dev/null
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee tester-apk-output/apk-signature.txt
 
-          cp "$APK" tester-apk-output/bench-to-fab-v1.0.8-test.apk
-          sha256sum tester-apk-output/bench-to-fab-v1.0.8-test.apk | tee tester-apk-output/SHA256SUMS.txt
+          cp "$APK" tester-apk-output/bench-to-fab-v1.0.9-internal.apk
+          sha256sum tester-apk-output/bench-to-fab-v1.0.9-internal.apk | tee tester-apk-output/SHA256SUMS.txt
 
       - name: Upload internal tester APK (3-day retention)
         uses: actions/upload-artifact@v6.0.0
         with:
-          name: bench-to-fab-v1.0.8-test-apk
+          name: bench-to-fab-v1.0.9-internal-apk
           path: tester-apk-output/
           if-no-files-found: error
           retention-days: 3

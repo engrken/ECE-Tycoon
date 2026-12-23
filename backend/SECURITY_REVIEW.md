@@ -88,3 +88,8 @@ The API currently derives `guestId` from a validated opaque token and uses param
 Before broad public release, consider moving guest-scoped reads/writes and session validation behind fixed-purpose `SECURITY DEFINER` functions that accept a token hash and enforce the guest relationship internally. That is a broader change than the current delete/cleanup functions. Alternatively, a reviewed RLS design must derive tenant identity from a trusted, non-user-spoofable context; a caller-settable custom GUC alone is not a security boundary. This item remains open and is not covered by the current grant script.
 
 No RLS settings, policies, tables, rows, grants, or functions were changed during this inspection.
+
+
+## Mobile save schema compatibility blocker
+
+The mobile application save schema has advanced to v11. The current cloud API's save payload validation and backend documentation still reflect an older cloud payload shape/schema version. Guest Cloud Save remains disabled in the mobile app. Do not enable or deploy it until the API validation/migration contract is reconciled with v11 and database-enforced per-guest isolation has been implemented and reviewed.

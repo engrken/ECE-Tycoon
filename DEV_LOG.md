@@ -570,3 +570,14 @@
 - Capped only the exponent input for the compounding mastery-income multiplier at 20,000 ranks. Normal progression retains the exact existing 1.01× per-rank formula; maximum schema-allowed upgrade/research levels can no longer make passive income infinite.
 - Made rewarded-ad impression timestamps monotonic across a device-clock rollback that occurs while the placement is loading.
 - Added deterministic tests for career ceiling behavior, normal level-up rewards, invalid XP, finite mastery scaling, and monotonic ad timestamps. Test harness execution, app typecheck, Expo Doctor, APK build, and physical-device QA remain pending.
+
+
+## 2026-12-23 — Production monetization boundary and schema v11
+
+- Removed mock ad playback, mock purchase grants, local entitlement multipliers, direct daily rewarded-gem grants, and free recruitment parameters that bypassed a real rewarded placement.
+- The ad and billing adapters now fail closed. The Shop shows no placeholder prices and all monetization controls remain unavailable until real providers and server verification are configured.
+- Save schema v11 strips prior local No Ads, Double Income, and Master Engineers flags plus their simulated daily claim counters. Current-version JSON imports cannot reintroduce `ownedPerks`.
+- Gem-paid recruitment, core factory progression, daily gameplay tasks, and local saves remain independent of ads or purchases.
+- Real integrations require `expo-iap`/Google Play Billing, fixed Play Console products, a trusted purchase verification and idempotency backend, Google Mobile Ads with real AdMob IDs and consent, and server-side reward verification.
+- Cloud Save remains disabled: the app save schema is now v11, while the cloud API validator remains at its older schema and the Neon tables still lack database-enforced per-guest row isolation.
+- Source version is 1.0.9 / Android versionCode 5. Validation, local system regression execution, native build, APK installation, and physical-device QA remain pending. No Actions workflow, deployment, Play Console setup, AdMob setup, or Neon mutation was performed.
