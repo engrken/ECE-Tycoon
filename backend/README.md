@@ -1,0 +1,40 @@
+# ECE Tycoon Cloud API
+
+This folder is the Vercel project root for the ECE Tycoon cloud API. The Android app remains an independent Expo project at the repository root.
+
+## Runtime
+
+- Vercel Functions on Node.js 26, with Fluid Compute in Singapore (`sin1`).
+- Neon PostgreSQL in Singapore.
+- One Vercel Function handles guest sessions, cloud saves, and health checks.
+- A module-scoped PostgreSQL pool is registered with Vercel's `attachDatabasePool`.
+- The Production-only Vercel Secret `GAME_API_DATABASE_URL` uses the restricted `ece_tycoon_api` database role. Never copy it into the Android app or an `EXPO_PUBLIC_*` variable.
+
+## Routes
+
+- `GET /api/cloud/health` — database connectivity check; returns no database details.
+- `POST /api/cloud/session` — creates an anonymous guest identity and returns a one-time opaque device token.
+- `GET /api/cloud/session` — validates the current device token.
+- `DELETE /api/cloud/session` — revokes the current token. The first app milestone does not expose a sign-out control.
+- `GET /api/cloud/save` — retrieves the current guest save, if one exists.
+- `PUT /api/cloud/save` — creates or updates a save with an expected revision. A stale revision returns HTTP 409 instead of overwriting a newer copy.
+
+## Security and data rules
+
+- Guest accounts do not require an email address, phone number, or profile.
+- Only SHA-256 token hashes are stored in Neon. The raw token is returned once and kept in Expo SecureStore on the device.
+- Guest tokens expire after 180 days.
+- Guest creation is limited to five attempts per hour per network address. The rate-limit table stores only a SHA-256 hash of the client address, not the address itself.
+- Save upload is limited to 256 KiB and accepts the current game save schema version 4.
+- Database access remains server-side. The app never connects directly to Postgres.
+- Cloud save is manual and optional. It never runs in the background and never replaces the local save automatically.
+- Restoring a cloud save is confirmed by the player; the existing local save is retained as the local last-known-good recovery copy.
+
+## Local type check
+
+```sh
+npm install
+npm run typecheck
+```
+
+The Vercel project root directory must be `backend`. Production deployment is a separate reviewed step and is not part of this source change.

@@ -1,5 +1,6 @@
 # Keep EAS uploads lean. Retain runtime source and required app assets.
 node_modules/
+backend/
 .git/
 .expo/
 dist/

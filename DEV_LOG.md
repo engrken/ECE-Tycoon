@@ -190,3 +190,15 @@
 - Updated Expo app icon, adaptive icon foreground/background, and splash image. Bumped app/package/content version to 1.0.6 and Android versionCode to 2.
 - Moved editable SVGs, native Android mipmap/XML sources, manifest, and design tokens into design/bench-to-fab-assets/; retained Play Store graphics in store/. Both folders are excluded from EAS uploads.
 - No packages, auth provider, cloud save, leaderboard backend, or remote assets were added. No EAS build/update/submit/deploy or GitHub Actions workflow was run. TypeScript and device visual verification remain pending local diagnostics.
+
+
+## 2026-12-23 — Optional guest cloud saves and Vercel API foundation (v1.0.7)
+
+- Added a standalone Vercel Functions backend under `backend/`, configured as the Vercel project root, with one shared Node.js handler for health, guest session, and cloud-save routes.
+- Added a module-scoped, two-connection PostgreSQL pool using Vercel's `attachDatabasePool` and the Production-only `GAME_API_DATABASE_URL` secret. The secret uses the least-privilege `ece_tycoon_api` role and is never shipped to the Android app.
+- Added anonymous device-bound guest sessions with 256-bit opaque tokens, SHA-256 token hashes at rest, 180-day expiry, and a five-per-hour guest-creation limit using a one-way hash of the client network address.
+- Added version-4 JSONB cloud saves with a 256 KiB limit, save-shape validation, revision-based optimistic concurrency, and HTTP 409 conflict responses.
+- Added optional Settings controls for creating a guest session, manually uploading local progress, and restoring a cloud copy. Replacing an existing cloud copy or local save requires explicit confirmation; restore retains the current local save as the last-known-good backup.
+- Added Expo SecureStore `~58.0.4`; this native dependency requires a fresh Android binary. Local AsyncStorage remains the offline source of truth and cloud sync is never automatic.
+- Updated Expo/package/content version to 1.0.7 and Android versionCode to 3. Excluded the backend source from EAS uploads.
+- No GitHub Actions, Expo builds, Vercel Preview deployment, or Production deployment were run. TypeScript, API runtime, Android binary, and device QA remain pending.

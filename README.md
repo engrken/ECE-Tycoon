@@ -10,7 +10,7 @@ A standalone, offline-first Android idle tycoon built with React Native, Expo SD
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
 - Basic and Premium engineer/equipment gacha with visible weighted rarity rates, locally bundled crate/briefcase artwork, and illustrated owned-card detail sheets.
 - Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster, a 24-tool collection, and mocked store offers.
-- Local-only AsyncStorage save, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation. Engineer portraits, role badges, equipment art, sector graphics, currency icons, banners, and UI artwork are bundled locally for offline use.
+- Offline-first AsyncStorage save, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation. Optional manual guest cloud saves use an encrypted SecureStore session; local saves remain authoritative and no cloud overwrite or restore happens automatically. Engineer portraits, role badges, equipment art, sector graphics, currency icons, banners, and UI artwork are bundled locally for offline use.
 - Offline earnings with an eight-hour base cap, a functional 24-hour Patent Tree extension, and a Welcome Back Claim / rewarded Claim ×2 flow.
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
@@ -57,7 +57,13 @@ Before the first EAS build, sign in to the `rupert2133s-team` Expo account and r
 
 ## Offline and monetization boundaries
 
-The game does not require a backend, portal, login, remote database, internet connection, microphone, or background audio service. `MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store compliance checks.
+The game can be played offline without a login or network connection. Optional cloud saving requires an internet connection and a device-bound anonymous guest session; no email or phone number is collected. Clearing app data can remove access to that guest session, and cross-device account recovery is not part of this milestone. `MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store compliance checks.
+
+## Optional cloud-save service
+
+The Vercel project uses `backend/` as its root directory and serves the API at `https://api.ece-tycoon.sagaportal.online`. Its Neon connection is held only in the Production Secret `GAME_API_DATABASE_URL` and uses a restricted database role. The API supports guest-session creation, session validation/revocation, and revision-checked save upload/restore. Guest tokens are hashed in the database and stored in Android SecureStore. Cloud upload/restore is manual, with confirmation and optimistic revision checks; no automatic background sync is performed. The API rate-limits guest creation using a SHA-256 hash of the client network address. The `backend/README.md` documents the API contract and local type-check command.
+
+Adding Expo SecureStore is a native dependency. A new Android binary is required before guest cloud saving can run on a device; no EAS build is started by this source change.
 
 ## Save behavior
 
