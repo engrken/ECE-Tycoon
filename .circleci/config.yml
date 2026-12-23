@@ -1,0 +1,46 @@
+version: 2.1
+
+functions:
+  node: github.com/circleci-functions/setup-node@v0.6.0
+
+jobs:
+  build-and-test:
+    docker:
+      - image: cimg/base:current
+    resource_class: medium.gen2
+    steps:
+      - checkout
+      - node:
+          with:
+            node-version: "22"
+      - run:
+          name: Install dependencies
+          command: |
+            if [ -f package-lock.json ]; then
+              npm ci
+            else
+              npm install --no-package-lock
+            fi
+      - run:
+          name: TypeScript typecheck
+          command: npm run typecheck
+      - run:
+          name: Expo Doctor
+          command: npm run doctor
+      - run:
+          name: Export Android JavaScript bundle
+          command: npx expo export --platform android
+      - run:
+          name: Smarter Testing (when a test suite exists)
+          command: |
+            if node -e 'const scripts = require("./package.json").scripts || {}; process.exit(scripts.test || Object.keys(scripts).some((name) => name.startsWith("test:")) ? 0 : 1);'; then
+              circleci testsuite doctor "ci tests"
+              circleci testsuite run "ci tests"
+            else
+              echo "No test script is currently defined; Smarter Testing is skipped rather than inventing a test suite."
+            fi
+
+workflows:
+  build-and-test:
+    jobs:
+      - build-and-test
