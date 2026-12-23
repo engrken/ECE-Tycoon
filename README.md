@@ -77,11 +77,13 @@ The runtime artwork catalog is mapped in [`src/assets/artwork.ts`](./src/assets/
 
 All game audio is generated locally with the Python standard library and bundled as WAV files; no remote audio URLs or third-party sound files are used. Regenerate the audio with `npm run audio:generate` (Python 3 required).
 
-## GitHub Actions verification
+## Manual Android tester build
 
-The `cloud-save-foundation` branch contains a validation-only GitHub Actions job on the standard `ubuntu-24.04` runner. It installs app and backend dependencies, runs the app TypeScript check and Expo Doctor, exports the Android JavaScript bundle, and type-checks the Node 26 backend.
+The workflow **Build ECE Tycoon Test APK** validates the app TypeScript, runs Expo Doctor, generates Android native code with Expo Prebuild, compiles the release-variant APK with Gradle, verifies the package ID/version/embedded JavaScript/signature, and uploads the APK plus checksum metadata as a 3-day artifact.
 
-The workflow is **manual-only** (`workflow_dispatch`); it does not run on pushes or pull requests. It requires the `confirm_validation` checkbox and only runs its job when the selected branch is `cloud-save-foundation`. GitHub exposes the manual Run workflow control only after the workflow file is present on the repository's default branch. Once available there, select `cloud-save-foundation` in the branch picker and confirm a run only when validation is explicitly approved. Dependency caching and artifact uploads are disabled. The workflow does not build an Android binary, deploy the Vercel API, or publish a release.
+The workflow is **manual-only** (`workflow_dispatch`). It has no push, pull-request, schedule, or release trigger. It requires the `confirm_tester_build` checkbox (default false) and only runs when the selected branch is exactly `cloud-save-foundation`. Workflow PR [#3](https://github.com/engrken/ECE-Tycoon/pull/3) must be merged before GitHub exposes the Run workflow control on the default branch. After that, select **Build ECE Tycoon Test APK**, choose `cloud-save-foundation`, tick the approval checkbox, and trigger one build.
+
+The repository is public, so the standard `ubuntu-24.04` runner is free and unlimited. No EAS cloud build, dependency caching, paid runner, deployment, or Play Store submission is used. The artifact is accessible to repository readers, so download the APK and share the file directly with the intended internal testers; it is not a private invite-only download page.
 
 ## Requirements
 

@@ -3,7 +3,7 @@
 **Target build:** 1.0.8 (Android version code 4)  
 **Package:** `com.benchtofab.ecetycoon`  
 **Release channel:** TEST  
-**Distribution:** Android APK for invited testers; not a Play Store release.
+**Distribution:** Android APK shared directly with invited testers; not a Play Store release. The temporary GitHub artifact itself is readable by repository readers.
 
 ## Build and installation status
 
@@ -16,7 +16,7 @@ The first APK is produced by the manual-only GitHub Actions workflow **Build ECE
 The APK uses the Expo-generated Android debug/test signing configuration. It is suitable for internal device testing, not Google Play. A future production release needs a private production signing key; if the signing certificate changes, testers must uninstall the test build before installing that production release.
 
 On the Android device:
-1. Open the EAS install link and download the APK.
+1. Download the APK file shared by the project owner. (The GitHub Actions artifact can also be downloaded by anyone with repository read access while it is retained.)
 2. Approve the Android “install unknown apps” prompt for the browser or file manager when asked.
 3. Install and launch **Bench to Fab: ECE Tycoon**.
 4. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON. This protects local progress because the first tester build does not have cloud recovery.
@@ -73,7 +73,7 @@ Do not include passwords, tokens, personal documents, or other sensitive informa
 
 Do not mark the tester release as complete until:
 1. One approved source-validation pass is green.
-2. The EAS internal APK build succeeds using the standard/free build worker and existing signing credentials.
+2. The manual GitHub Actions build completes successfully on the standard public Ubuntu runner and uploads the verified APK artifact.
 3. The APK installs and opens on a physical Android device.
 4. The manual checklist has been exercised, with blocker issues fixed or recorded.
 5. The exact APK/build URL and tested commit SHA are recorded in the release notes.
