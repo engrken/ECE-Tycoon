@@ -18,7 +18,7 @@ export const FACILITIES: Facility[] = [
   { id: 'reflow-hall', name: 'REFLOW HALL', short: 'REFLOW', sector: 2, unlockCost: 480000, income: 19000, subtitle: 'Thermal solder processing' },
   { id: 'aoi-center', name: 'AOI CENTER', short: 'INSPECT', sector: 2, unlockCost: 1400000, income: 46000, subtitle: 'Optical quality assurance' },
   { id: 'rf-chamber', name: 'RF CHAMBER', short: 'RF', sector: 3, unlockCost: 4500000, income: 125000, subtitle: 'Antenna and RF validation' },
-  { id: 'power-grid', name: 'POWER GRID LAB', short: 'GRID', sector: 3, unlockCost: 13000000, income: 360000, subtitle: 'Inverters and storage systems' },
+  { id: 'power-grid', name: 'POWER CONVERSION LAB', short: 'POWER', sector: 3, unlockCost: 13000000, income: 360000, subtitle: 'Inverters and storage systems' },
   { id: 'iot-plant', name: 'IoT INTEGRATION', short: 'IoT', sector: 4, unlockCost: 40000000, income: 950000, subtitle: 'Embedded production systems' },
   { id: 'sensor-foundry', name: 'SENSOR FOUNDRY', short: 'SENSORS', sector: 4, unlockCost: 120000000, income: 2800000, subtitle: 'Smart sensing modules' },
   { id: 'wafer-fab', name: 'WAFER FAB', short: 'FAB', sector: 5, unlockCost: 400000000, income: 9000000, subtitle: 'Advanced semiconductor process' }

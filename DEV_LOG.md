@@ -77,7 +77,8 @@
 - Wired UI taps, tab changes, station taps, upgrades, facility unlocks, dispatches, gacha reveals, task rewards, level-ups, Tape-Out, and the Settings Test Sound control.
 - Mute now dims the Music and Sounds controls while preserving their saved values.
 - Added the SDK 58-compatible `expo-audio` dependency and config plugin with microphone, recording, and background playback disabled. This requires a fresh native Android build for the module to be included; no cloud build was run.
-- The audio is fully offline, self-generated, and bundled in the repository. No external URLs, streaming services, microphone permissions, or sound licensing dependencies are required.
+- The audio is fully offline, self-generated, and bundled in the repository. No external URLs, streaming services, microphone permissions, or sound licensing dependencies are required. Coin pops are pitch-varied by ±5% and rate-limited to 70ms; batch dispatches, gacha reveals, and Tape-Out also trigger the enabled haptic adapter.
+- Renamed the RF-sector lab to POWER CONVERSION LAB while retaining its original facility ID so saved unlock progress remains valid.
 
 
 ## 2026-12-23 — Consistent shell HUD and reward badge
