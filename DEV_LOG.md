@@ -377,3 +377,13 @@
 - Confirmed `api.ece-tycoon.sagaportal.online` is already attached to the `ece-tycoon` Vercel project and reports verified.
 - Corrected the security review: the API domain is not a pending setup item. The remaining known deployment blocker is the existing Vercel Root Directory setting (`backend`) against the current `main` baseline, which does not yet contain `backend/`.
 - No Vercel environment variables, project settings, domains, deployments, or Neon data/privileges were changed.
+
+
+## 2026-12-23 — Move destructive cleanup behind restricted database functions
+
+- Removed direct application-role DELETE statements from the API's guest-account deletion and hourly cleanup paths.
+- The API now calls `game_cloud.delete_guest_account_for_token(text)`, which only deletes an account when the supplied SHA-256 token hash belongs to an active, non-revoked session.
+- The API now calls `game_cloud.prune_expired_cloud_data()`, preserving the global one-hour maintenance slot, 30-day expiry/revocation retention, 50-account cleanup cap, and 100-row stale rate-limit cap.
+- Expanded the reviewed-but-unapplied SQL operator script to create both functions as `SECURITY DEFINER`, set a fixed search path, fully qualify table references, revoke function execution from `PUBLIC`, and grant only `EXECUTE` to `ece_tycoon_api`.
+- The app role grant plan now contains no table-level DELETE; table operations are limited to column-scoped SELECT/INSERT/UPDATE and the two explicit function calls. The functions are owned by the migration executor, which must be `neondb_owner`.
+- No SQL was executed in Neon. The functions and narrowed grants are not installed; the updated API must not be deployed until an operator has reviewed and applied the companion SQL after separate disposable-database testing.

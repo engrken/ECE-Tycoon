@@ -206,63 +206,9 @@ async function findGuestId(db: Pool, request: Request): Promise<string | null> {
 }
 
 async function pruneExpiredCloudData(db: Pool): Promise<void> {
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-
-    // The reserved marker claims a global maintenance slot at most once per hour.
-    const maintenance = await client.query<{ clientHash: string }>(
-      `INSERT INTO game_cloud.guest_session_limits AS maintenance_slot
-         (client_hash, window_started_at, attempts)
-       VALUES ($1, now(), 1)
-       ON CONFLICT (client_hash) DO UPDATE
-         SET window_started_at = now(), attempts = 1
-       WHERE maintenance_slot.window_started_at <= now() - interval '1 hour'
-       RETURNING client_hash AS "clientHash"`,
-      ['ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'],
-    );
-
-    if (maintenance.rows.length === 0) {
-      await client.query('ROLLBACK');
-      return;
-    }
-
-    // Retain inaccessible guest data for at least 30 days after expiry or revocation.
-    await client.query(
-      `DELETE FROM game_cloud.guest_accounts AS account
-        WHERE account.id IN (
-          SELECT candidate.id
-            FROM game_cloud.guest_accounts AS candidate
-           WHERE NOT EXISTS (
-             SELECT 1
-               FROM game_cloud.guest_sessions AS session
-              WHERE session.guest_id = candidate.id
-                AND COALESCE(session.revoked_at, session.expires_at) > now() - interval '30 days'
-           )
-           ORDER BY candidate.created_at ASC
-           LIMIT 50
-        )`,
-    );
-
-    // Rate-limit fingerprints are no longer useful after the one-hour window.
-    await client.query(
-      `DELETE FROM game_cloud.guest_session_limits AS rate_limit
-        WHERE rate_limit.client_hash IN (
-          SELECT stale.client_hash
-            FROM game_cloud.guest_session_limits AS stale
-           WHERE stale.window_started_at < now() - interval '48 hours'
-           ORDER BY stale.window_started_at ASC
-           LIMIT 100
-        )`,
-    );
-
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
+  // The SECURITY DEFINER function owns the bounded maintenance transaction;
+  // the API role receives EXECUTE rather than direct DELETE privileges.
+  await db.query('SELECT game_cloud.prune_expired_cloud_data()');
 }
 
 async function createGuestSession(db: Pool, request: Request): Promise<Response> {
@@ -349,20 +295,11 @@ async function sessionRoute(db: Pool, request: Request): Promise<Response> {
   const tokenHash = sha256(token);
 
   if (request.method === 'DELETE') {
-    const deleted = await db.query<{ id: string }>(
-      `DELETE FROM game_cloud.guest_accounts
-        WHERE id = (
-          SELECT guest_id
-            FROM game_cloud.guest_sessions
-           WHERE token_hash = $1
-             AND revoked_at IS NULL
-             AND expires_at > now()
-           LIMIT 1
-        )
-        RETURNING id::text AS id`,
+    const deleted = await db.query<{ deleted: boolean }>(
+      'SELECT game_cloud.delete_guest_account_for_token($1) AS deleted',
       [tokenHash],
     );
-    return deleted.rows.length
+    return deleted.rows[0]?.deleted
       ? empty(204)
       : json(401, { error: 'session_expired_or_revoked' });
   }

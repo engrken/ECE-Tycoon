@@ -47,3 +47,12 @@ The current `ece_tycoon_api` role was inspected read-only and found to have tabl
 A narrower grant script is provided at [`sql/least-privilege-api-role.sql`](./sql/least-privilege-api-role.sql). It retains only the column access and table operations used by the API, including DELETE on the two dependent tables solely to support account foreign-key cascades. It is an operator-reviewed database permission change: **do not run it automatically**, from app startup, or in GitHub Actions. Review its SQL and verify the expected privileges on the target database before applying it with the owner/admin role. The app's `GAME_API_DATABASE_URL` credential must remain restricted to `ece_tycoon_api`.
 
 The account insert explicitly names its generated `id` column so it can use a column-level `INSERT` grant. No database privileges are changed by committing this file.
+
+
+## Database permission hardening (review only)
+
+The existing API role was inspected read-only and found to have broad table-level grants. The operator script at [`sql/least-privilege-api-role.sql`](./sql/least-privilege-api-role.sql) replaces those with column-level `SELECT`, `INSERT`, and `UPDATE` access. The app role receives no table-level `DELETE`.
+
+Instead, the script creates two `SECURITY DEFINER` functions owned by `neondb_owner`: `delete_guest_account_for_token(text)` deletes only the guest account belonging to a currently valid token, while `prune_expired_cloud_data()` preserves the hourly maintenance marker and its existing 30-day/50-account/100-fingerprint cleanup bounds. `PUBLIC` execution is revoked; `ece_tycoon_api` receives `EXECUTE` only. Both functions use a fixed safe search path and fully qualified table names.
+
+**Operator step only:** review and apply this SQL as `neondb_owner` only after testing against a separate disposable PostgreSQL database. It is not run from CI, application startup, or Vercel deployment. Once applied, deploy the matching API code; the application now calls these functions rather than issuing direct DELETE statements. No grants, functions, rows, or schema objects were changed by committing this source.

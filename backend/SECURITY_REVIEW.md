@@ -19,11 +19,11 @@ The existing `ece-tycoon` project currently has one branch, `main`, and the appl
 
 The `ece_tycoon_api` role was inspected directly without reading guest payloads. It is a login role, is not a superuser, cannot create databases or roles, does not bypass RLS, has `USAGE` on `game_cloud`, and does not have `CREATE` on that schema.
 
-The role currently has table-wide `SELECT`, `INSERT`, `UPDATE`, and `DELETE` grants on all four application tables. The source code does not use all of those operations on every table: it does not directly delete from `guest_sessions` or `game_saves`, and it does not update `guest_accounts`. Table-wide grants are therefore broader than necessary.
+The role currently has table-wide `SELECT`, `INSERT`, `UPDATE`, and `DELETE` grants on all four application tables. The API needs only selected column-level `SELECT`, `INSERT`, and `UPDATE` access. Its two delete workflows are being moved into fixed-purpose `SECURITY DEFINER` functions so the service role does not need table-level DELETE.
 
 ### Recommended least-privilege follow-up
 
-After a separate permission-change review, consider revoking only unused table-level DML privileges and preserving the operations the API needs. Do not apply blanket `REVOKE ALL`: inserts with `RETURNING`, cleanup predicates, session lookup, and revision-conflict handling require specific read privileges as well as writes. Re-check the API's SQL statements and role behavior before applying any grant change.
+The reviewed operator script revokes broad table DML, restores only column-level privileges needed by the queries, and installs two owner-owned functions: one deletes an account by a currently valid session-token hash; the other performs the bounded hourly retention/rate-limit cleanup. The app role receives EXECUTE but no direct DELETE privilege. The script is not applied and must be tested separately before any production permission change.
 
 No Neon grants, rows, schemas, or branches were modified during this review.
 
@@ -68,3 +68,12 @@ A follow-up read-only query of `pg_attribute.attacl` confirmed that the current 
 A non-decrypting Vercel metadata check confirmed both server-only Production variables are configured: `GAME_API_DATABASE_URL` and `GAME_API_RATE_LIMIT_PEPPER`. Their values were not decrypted or read. The custom API domain `api.ece-tycoon.sagaportal.online` is attached to the project and verified.
 
 The project still has a separate Root Directory blocker on `main`: the latest Production deployment was built from `a499003`, where the configured `backend/` root directory does not exist. PR #1 introduces that directory. No project settings, variables, domains, or deployments were changed during this check.
+
+
+## Privileged database routines — reviewed, not installed
+
+The API code now calls `game_cloud.delete_guest_account_for_token(text)` and `game_cloud.prune_expired_cloud_data()` rather than issuing DELETE statements directly. The companion SQL script creates these as `SECURITY DEFINER` functions with a fixed search path, fully qualified table references, execution revoked from `PUBLIC`, and EXECUTE granted only to `ece_tycoon_api`.
+
+The delete function accepts only the SHA-256 hash of the presented token and deletes the account only when that token hash maps to a non-revoked, unexpired session. The cleanup function preserves the global one-hour maintenance marker, minimum 30-day retention since expiry/revocation, 50-account batch cap, and 100-row rate-limit fingerprint cleanup cap.
+
+These routines are not present in Neon yet. Before deploying the updated API, an operator must review and apply the SQL as `neondb_owner`, after testing the function bodies on a disposable PostgreSQL database. No Neon function, grant, row, schema, or branch was changed in this work.
