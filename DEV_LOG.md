@@ -624,7 +624,7 @@
 - Removed placeholder price fields from the Shop catalog. The only displayed price is the localized `displayPrice` returned by Google Play.
 - Updated regression checks to recognize a No Ads entitlement only after it is present in a trusted local save; external user/cloud imports strip all purchase flags before Play restore.
 - Cleaned stale backend security/release documentation so it states that the Android app acknowledges a non-consumable only after persisting the server-verified entitlement.
-- The systems regression harness currently contains 50 authored scenarios; the suite remains unexecuted.
+- The systems regression harness currently contains 51 authored scenarios after the gameplay-reset entitlement regression was added; the suite remains unexecuted.
 
 
 ## 2026-12-23 — Preserve verified lifetime ownership through gameplay reset
