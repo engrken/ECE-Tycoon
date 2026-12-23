@@ -78,6 +78,7 @@ jobs:
 
 workflows:
   build-and-test:
+    unless: << pipeline.parameters.run_circleci_report >>
     jobs:
       - build-and-test
 
