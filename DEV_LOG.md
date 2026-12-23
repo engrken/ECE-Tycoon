@@ -254,3 +254,13 @@
 - Reopening Settings clears stale SecureStore error notices when a fresh session lookup starts and succeeds.
 - Source-level review completed; dependency-backed typecheck, Expo Doctor, API runtime validation, and Android device QA remain outstanding.
 
+
+
+## 2026-12-23 — TypeScript preflight and consolidated CI readiness
+
+- Added a wildcard PNG module declaration using React Native's `ImageSourcePropType`, covering all 83 statically imported runtime artwork assets already present in the repository.
+- Switched the status-bar component to the installed Expo SDK 58 `expo-status-bar` package and its `style="dark"` API; retained the app's existing light canvas background at the root.
+- Added strict non-negative integer-map normalization to save migration. Upgrade levels, R&D levels, engineer stars (capped at five), engineer mastery, and daily task reward maps now retain valid numeric entries and discard malformed values before they reach the version-4 save schema.
+- Consolidated the CircleCI validation config onto the cloud-save development branch: app typecheck, Expo Doctor, Android JavaScript bundle export, and Node 26 backend typecheck. Install steps explicitly use npm without generating lockfiles; the workflow does not build or deploy.
+- Focused strict TypeScript smoke check passed for the PNG declaration, Expo StatusBar prop shape, and numeric migration helper. Full dependency-backed app/backend checks remain for the single CircleCI run.
+- No additional dependencies, lockfiles, native modules, EAS build, GitHub Actions run, Vercel deployment, PR merge, or production release were initiated.

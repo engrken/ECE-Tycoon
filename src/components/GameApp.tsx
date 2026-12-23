@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Animated, AppState, BackHandler, Modal, Pressable,
-  Image, ImageBackground, ScrollView, StatusBar, StyleSheet, Text, View, type ImageSourcePropType
+  Image, ImageBackground, ScrollView, StyleSheet, Text, View, type ImageSourcePropType
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useGameStore } from '../store/useGameStore';
@@ -251,7 +252,7 @@ export function GameApp(){
         <Btn title="RESET SAVE AND START OVER" onPress={()=>Alert.alert('Start a new game?','This deletes the unreadable local save and its recovery copy. This action cannot be undone.',[{text:'Cancel',style:'cancel'},{text:'Reset save',style:'destructive',onPress:()=>void useGameStore.getState().reset()}])}/>
       </Card></View>
     : tab==='floor'?floor():tab==='facilities'?facilities():tab==='rd'?research():tab==='team'?team():shop();
-  return <SafeAreaView style={S.root} edges={['top','left','right','bottom']}><StatusBar barStyle="dark-content" backgroundColor={C.canvas}/><View style={S.shell}>
+  return <SafeAreaView style={S.root} edges={['top','left','right','bottom']}><StatusBar style="dark"/><View style={S.shell}>
     <View style={S.header}>
       <View style={S.row}><View style={{flexDirection:'row',gap:6,flex:1}}><View style={S.pill}><Image source={ARTWORK.currency.credits} style={{width:20,height:20}}/><Text style={S.pillText}>{compact(game.credits)}</Text></View><View style={S.pill}><Image source={ARTWORK.currency.gems} style={{width:20,height:20}}/><Text style={S.pillText}>{compact(game.gems)}</Text></View></View><Pressable style={S.icon} onPress={()=>setModal('tasks')}><Image source={ARTWORK.ui.hudTasks} style={{width:24,height:24}} resizeMode="contain"/>{claimableCount>0&&<View style={{position:'absolute',right:4,top:4,width:8,height:8,borderRadius:5,backgroundColor:C.green,borderWidth:1,borderColor:'#fff'}}/>}</Pressable><Pressable style={S.icon} onPress={()=>setModal('settings')}><Image source={ARTWORK.ui.hudSettings} style={{width:24,height:24}} resizeMode="contain"/></Pressable></View>
       <Pressable style={S.card} onPress={()=>setModal('profile')}><View style={S.row}><Text style={S.label}>Lv. {game.careerLevel} · {rankForLevel(game.careerLevel)}</Text><Text style={S.tiny}>{game.prestigeCount?PROCESS_NODES[Math.min(game.prestigeCount,PROCESS_NODES.length-1)]:'CAREER XP'}</Text></View><Meter value={game.careerXp} max={xpForNextLevel(game.careerLevel)}/></Pressable>

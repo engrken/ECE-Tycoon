@@ -21,6 +21,15 @@ const defaults: GameState = {
 };
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const asNonNegativeIntRecord = (value: unknown, maximum = Number.MAX_SAFE_INTEGER): Record<string, number> => {
+  const result: Record<string, number> = {};
+  for (const [key, item] of Object.entries(asRecord(value))) {
+    if (typeof item === 'number' && Number.isSafeInteger(item) && item >= 0) {
+      result[key] = Math.min(item, maximum);
+    }
+  }
+  return result;
+};
 const sumLevels = (value: unknown) => Object.values(asRecord(value)).reduce<number>(
   (total, level) => total + (typeof level === 'number' && Number.isFinite(level) && level > 0 ? Math.floor(level) : 0), 0
 );
@@ -52,8 +61,9 @@ function migrateV3ToV4(source: Record<string, unknown>): Record<string, unknown>
   const legacyTotal = Math.min(10, Object.values(legacyRewards).reduce((sum, value) => sum + value, 0));
   const total = typeof source.dailyTaskGemsClaimed === 'number' && Number.isInteger(source.dailyTaskGemsClaimed)
     ? Math.max(0, Math.min(10, source.dailyTaskGemsClaimed)) : legacyTotal;
+  const existingRewards = asNonNegativeIntRecord(source.dailyTaskGemRewards);
   return { ...source, dailyTaskGemsClaimed: total,
-    dailyTaskGemRewards: Object.keys(asRecord(source.dailyTaskGemRewards)).length ? asRecord(source.dailyTaskGemRewards) : legacyRewards,
+    dailyTaskGemRewards: Object.keys(existingRewards).length ? existingRewards : legacyRewards,
     saveVersion: 4 };
 }
 export function migrateSave(raw: unknown): GameState {
@@ -77,10 +87,11 @@ export function migrateSave(raw: unknown): GameState {
   const current = { ...defaults, ...migrated } as GameState;
   current.saveVersion = SAVE_SCHEMA_VERSION;
   current.contentVersion = CONTENT_VERSION;
-  current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...(current.upgradeLevels || {}) };
-  current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...(current.rdLevels || {}) };
-  current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asRecord(current.engineerStars) };
-  current.engineerMastery = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asRecord(current.engineerMastery) };
+  current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.upgradeLevels) };
+  current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.rdLevels) };
+  current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerStars, 5) };
+  current.engineerMastery = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerMastery) };
+  current.dailyTaskGemRewards = asNonNegativeIntRecord(current.dailyTaskGemRewards);
   if (!Array.isArray(current.unlockedFacilityIds)) throw new Error('Invalid unlocked facility list');
   current.unlockedFacilityIds = [...new Set(current.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
   if (!current.unlockedFacilityIds.includes('garage-bench')) current.unlockedFacilityIds.unshift('garage-bench');

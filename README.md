@@ -2,6 +2,8 @@
 
 A standalone, offline-first Android idle tycoon built with React Native, Expo SDK 58, and TypeScript. The project is configured for the existing Expo account/project `rupert2133s-team/ece-tycoon` and Android package `com.benchtofab.ecetycoon`.
 
+See [DEVELOPMENT_TIMELINE.md](./DEVELOPMENT_TIMELINE.md) for the completed milestones, current validation stage, and proposed development cycle.
+
 ## Included in this source build
 
 - Five-tab game shell: Shop, Facilities, Floor, R&D, and Team, using locally bundled custom navigation artwork.
@@ -15,7 +17,11 @@ A standalone, offline-first Android idle tycoon built with React Native, Expo SD
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
 
-The project includes a manifest-backed raster artwork catalog. Editable SVGs, source Android resources, and Play Store marketing graphics are retained outside the runtime bundle and excluded from EAS uploads. Updated app identity artwork is configured through Expo's app icon, adaptive icon, and splash settings. The project includes periodic foreground checkpoints and a last-known-good local backup. If both local save copies fail validation, the simulation pauses instead of overwriting the original data. Save migrations run sequentially through v4, reject future-version saves, and additively merge new engineer mastery and daily-task reward fields. Each of the 15 facilities has its own ECE production-station labels; sector gates, weighted gacha odds, Wildcard Shards, and post-max Mastery progression are implemented. All game audio is generated locally with the Python standard library and bundled as WAV assets; no audio URLs or third-party sound files are used. TypeScript, Expo Doctor, APK/AAB, and physical-device QA still require a separate local verification pass.
+The project includes a manifest-backed raster artwork catalog. Editable SVGs, source Android resources, and Play Store marketing graphics are retained outside the runtime bundle and excluded from EAS uploads. Updated app identity artwork is configured through Expo's app icon, adaptive icon, and splash settings. The project includes periodic foreground checkpoints and a last-known-good local backup. If both local save copies fail validation, the simulation pauses instead of overwriting the original data. Save migrations run sequentially through v4, reject future-version saves, and additively merge new engineer mastery and daily-task reward fields. Each of the 15 facilities has its own ECE production-station labels; sector gates, weighted gacha odds, Wildcard Shards, and post-max Mastery progression are implemented. All game audio is generated locally with the Python standard library and bundled as WAV assets; no audio URLs or third-party sound files are used. CircleCI is configured to run app and backend TypeScript checks, Expo Doctor, and an Android JavaScript bundle export. Native APK/AAB builds and physical-device QA remain separate release-readiness steps.
+
+## CircleCI verification
+
+The development pipeline installs the app and backend dependencies without generating lockfiles, runs the app TypeScript check and Expo Doctor, exports the Android JavaScript bundle, and type-checks the Node 26 backend. It does not build an Android binary, deploy the Vercel API, or publish a release. The pipeline is intentionally a single-job validation pass; no GitHub Actions workflow or paid runner is required.
 
 ## Requirements
 
