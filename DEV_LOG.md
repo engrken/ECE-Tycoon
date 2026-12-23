@@ -68,3 +68,13 @@
 - Exposed post-level-60 Mastery purchases for floor upgrades and R&D after the first Tape-Out. Before prestige, the capped UI now explains that Tape-Out unlocks mastery instead of leaving a dead MAX button.
 - The existing store already supported post-prestige purchases above level 60; this update makes those controls reachable and labels levels as Mastery +N.
 - No dependencies, native modules, workflow runs, cloud builds, or deployment operations were added.
+
+
+## 2026-12-23 — Locally generated audio kit
+
+- Added an offline deterministic Python standard-library generator and 19 bundled mono 16-bit WAV assets: 18 UI/gameplay SFX plus a 48-second 22.05 kHz ambient music loop with an equal-power wrap crossfade.
+- Added an `expo-audio` playback adapter with preloaded local assets, music/SFX volume controls, mute handling, a 70ms coin-pop cooldown, and automatic music pause/resume on Android AppState transitions.
+- Wired UI taps, tab changes, station taps, upgrades, facility unlocks, dispatches, gacha reveals, task rewards, level-ups, Tape-Out, and the Settings Test Sound control.
+- Mute now dims the Music and Sounds controls while preserving their saved values.
+- Added the SDK 58-compatible `expo-audio` dependency and config plugin with microphone, recording, and background playback disabled. This requires a fresh native Android build for the module to be included; no cloud build was run.
+- The audio is fully offline, self-generated, and bundled in the repository. No external URLs, streaming services, microphone permissions, or sound licensing dependencies are required.

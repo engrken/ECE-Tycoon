@@ -1,6 +1,6 @@
 # Bench to Fab: ECE Tycoon
 
-A standalone, offline-first Android idle tycoon built with React Native, Expo SDK 58, and TypeScript. The project is configured for the existing Expo account/project `rupert2133s-team/ece-tycoon` and Android package `com.benchtofab.eetycoon`.
+A standalone, offline-first Android idle tycoon built with React Native, Expo SDK 58, and TypeScript. The project is configured for the existing Expo account/project `rupert2133s-team/ece-tycoon` and Android package `com.benchtofab.ecetycoon`.
 
 ## Included in this source build
 
@@ -13,9 +13,9 @@ A standalone, offline-first Android idle tycoon built with React Native, Expo SD
 - Local-only AsyncStorage save, sequential migration entry point, Zod import validation, JSON export/import, and reset confirmation.
 - Offline earnings with an eight-hour base cap and a Patent Tree extension hook.
 - Mock rewarded-ad and billing adapters; no live ad network or payment SDK is initialized.
-- Portrait lock, safe-area layout, Android hardware Back handling, and haptics adapter.
+- Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
 
-The first source milestone also includes periodic foreground checkpoints and a last-known-good local backup. If both local save copies fail validation, the simulation pauses and does not overwrite the original data. Save schema v2 migrates legacy v0/v1 saves sequentially, rejects future-version saves, and adds lifetime purchase/unlock statistics. Sector-specific visuals, bundled sound effects, and physical-device QA remain follow-on work. Full gacha odds/duplicate-shard presentation, complete Patent Tree balancing, distinct per-sector floor art, bundled SFX, and physical-device QA remain follow-on work.
+The project includes periodic foreground checkpoints and a last-known-good local backup. If both local save copies fail validation, the simulation pauses instead of overwriting the original data. Save migrations run sequentially through v3, reject future-version saves, and additively merge new engineer mastery fields. Each of the 15 facilities has its own ECE production-station labels; sector gates, weighted gacha odds, Wildcard Shards, and post-max Mastery progression are implemented. All game audio is generated locally with the Python standard library and bundled as WAV assets; no audio URLs or third-party sound files are used. TypeScript, Expo Doctor, APK/AAB, and physical-device QA still require a separate local verification pass.
 
 ## Requirements
 
@@ -31,6 +31,8 @@ npx expo install --fix
 npm run typecheck
 npx expo start
 ```
+
+Regenerate the bundled audio assets at any time with `npm run audio:generate` (Python 3 standard library only).
 
 For an Android development build:
 
@@ -51,11 +53,11 @@ For a Play Store AAB:
 npm run build:aab
 ```
 
-Before the first EAS build, sign in to the `rupert2133s-team` Expo account and run `npm run eas:link` to link this local config to the existing `ece-tycoon` EAS project. This command links by account and slug; it should not create a second project when the supplied project exists. The Android package ID is `com.benchtofab.eetycoon` and is intended as an editable placeholder. Configure the final app identity, signing ownership, privacy policy, support contact, store listing, and real billing/ad SDKs only after those decisions are confirmed.
+Before the first EAS build, sign in to the `rupert2133s-team` Expo account and run `npm run eas:link` to link this local config to the existing `ece-tycoon` EAS project. This command links by account and slug; it should not create a second project when the supplied project exists. The Android package ID is `com.benchtofab.ecetycoon` and is intended as an editable placeholder. Configure the final app identity, signing ownership, privacy policy, support contact, store listing, and real billing/ad SDKs only after those decisions are confirmed.
 
 ## Offline and monetization boundaries
 
-The game does not require a backend, portal, login, or remote database. `MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store compliance checks.
+The game does not require a backend, portal, login, remote database, internet connection, microphone, or background audio service. `MockAdAdapter` and `MockBillingAdapter` are the defaults. The app can be played in debug/mock mode without creating an AdMob app or Play Billing products. Do not replace those adapters with live services without adding the relevant consent, disclosure, product IDs, and store compliance checks.
 
 ## Save behavior
 

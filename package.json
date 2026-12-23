@@ -11,7 +11,8 @@
     "doctor": "npx expo-doctor",
     "eas:link": "npx eas-cli init --account rupert2133s-team --non-interactive",
     "build:apk": "npx eas-cli build --platform android --profile preview",
-    "build:aab": "npx eas-cli build --platform android --profile production"
+    "build:aab": "npx eas-cli build --platform android --profile production",
+    "audio:generate": "python scripts/generate_audio.py"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -27,7 +28,8 @@
     "react-native-safe-area-context": "~5.11.1",
     "zustand": "^5.0.8",
     "zod": "^4.1.0",
-    "expo-splash-screen": "~58.0.11"
+    "expo-splash-screen": "~58.0.11",
+    "expo-audio": "~58.0.12"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
