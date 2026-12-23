@@ -27,7 +27,7 @@ import { compact, peso, pluralize } from '../engine/format';
 import { rankForLevel, xpForNextLevel } from '../engine/progression';
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
-import { batchCapacity } from '../engine/prestige';
+import { batchCapacity, boardsPerBatch } from '../engine/prestige';
 import { gameAudio } from '../lib/adapters/audio';
 import {
   createGuestCloudSession, deleteGuestCloudAccount, fetchGuestCloudSave, getStoredCloudSession, uploadGuestCloudSave,
@@ -165,7 +165,7 @@ export function GameApp(){
           <Meter value={game.batchProgress%capacity} max={capacity} color={C.green}/>
           <Text style={S.tiny}>{game.totalDispatches} batches dispatched · {game.boardsInspected} boards inspected</Text>
         </ImageBackground>
-        <View style={S.row}><Text style={S.label}>Batch throughput</Text><Text style={S.good}>+18 XP · {peso(batchPayout(game,1))} / batch</Text></View>
+        <View style={S.row}><Text style={S.label}>Batch capacity</Text><Text style={S.good}>{capacity} work slots · {boardsPerBatch(game)} boards / dispatch</Text></View><View style={S.row}><Text style={S.label}>Batch payout</Text><Text style={S.good}>+18 XP · {peso(batchPayout(game,1))} credits</Text></View>
       </Card>
       <Segments items={['FACILITY','LINE','STATIONS']} value={group} onChange={v=>setGroup(v as UpgradeGroup)}/>
       <View style={S.row}>{upgrades.map(u=>{const level=game.upgradeLevels[u.id]||0,cost=upgradeCost(u.baseCost,u.growth,level),masteryReady=game.prestigeCount>=1;return <View key={u.id} style={S.smallCard}>
