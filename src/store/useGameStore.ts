@@ -213,8 +213,25 @@ export const useGameStore = create<Store>((set, get) => ({
     return item.name;
   },
   buyMockProduct: (id) => set(({ game }) => {
-    let g = { ...game, ownedPerks: [...new Set([...game.ownedPerks, id])] };
-    if (id === 'master-engineers') g = { ...g, engineerIds: [...new Set([...g.engineerIds, 'mika','aya','bea','sam'])] };
+    const permanent = ['no-forced-ads','double-income','master-engineers'].includes(id);
+    if (permanent && game.ownedPerks.includes(id)) return { game };
+    let g = { ...game, ownedPerks: permanent ? [...new Set([...game.ownedPerks, id])] : game.ownedPerks };
+    if (id === 'master-engineers') {
+      const packIds = ['mika','aya','bea','sam'];
+      const engineerIds = new Set(g.engineerIds);
+      const engineerStars = { ...g.engineerStars };
+      let wildcardShards = g.wildcardShards;
+      for (const engineerId of packIds) {
+        const stars = engineerStars[engineerId] || 0;
+        if (stars >= 5) wildcardShards += 1;
+        else {
+          engineerIds.add(engineerId);
+          engineerStars[engineerId] = Math.max(1, stars + 1);
+        }
+      }
+      g = { ...g, engineerIds: [...engineerIds], engineerStars, wildcardShards,
+        dailyCollectionCount: g.dailyCollectionCount + packIds.length };
+    }
     if (id.startsWith('gems-')) g = { ...g, gems: g.gems + Number(id.slice(5)) };
     if (id.startsWith('coins-')) g = { ...g, credits: g.credits + Number(id.slice(6)) };
     return { game: g };

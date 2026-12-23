@@ -150,3 +150,9 @@
 ## 2026-12-23 — Engineer roster interaction fix
 
 - Corrected the JSX expression around the four-slot Active Roster and made each assigned role card tappable, opening the selected engineer's profile, swap, and mastery controls.
+
+
+## 2026-12-23 — Mock store entitlement and engineer pack integrity
+
+- Permanent mock offers (No Forced Ads, Double Income, Master Engineers Pack) are now one-time entitlements; repeat taps are rejected in the store layer and the UI shows OWNED.
+- Master Engineers Pack grants Mika, Aya, Bea, and Sam at 1/5 stars. Existing pack engineers advance a star, and a duplicate already at 5/5 converts into one Wildcard Shard. The pack updates daily card-collection progress by four.
