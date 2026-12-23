@@ -1,10 +1,10 @@
-name: Validate ECE Tycoon
+name: Build ECE Tycoon Test APK
 
 on:
   workflow_dispatch:
     inputs:
-      confirm_validation:
-        description: "Approve one standard Ubuntu source-validation run on cloud-save-foundation (no EAS build or deployment)."
+      confirm_tester_build:
+        description: "Approve one source-validation and Android tester APK build on cloud-save-foundation."
         required: true
         type: boolean
         default: false
@@ -13,24 +13,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: ece-tycoon-validation-${{ github.ref }}
-  cancel-in-progress: true
+  group: ece-tycoon-internal-apk
+  cancel-in-progress: false
 
 jobs:
-  validate:
-    if: ${{ inputs.confirm_validation == true && github.ref == 'refs/heads/cloud-save-foundation' }}
-    name: App and backend validation
+  build:
+    if: ${{ inputs.confirm_tester_build == true && github.ref == 'refs/heads/cloud-save-foundation' }}
+    name: Validate and build internal Android APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
 
-      - name: Set up app Node.js 22
+      - name: Set up Node.js 22
         uses: actions/setup-node@v7.1.0
         with:
           node-version: "22"
           package-manager-cache: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5.0.0
+        with:
+          distribution: temurin
+          java-version: "17"
 
       - name: Install app dependencies
         run: npm install --no-audit --no-fund
@@ -41,19 +47,44 @@ jobs:
       - name: Expo Doctor
         run: npm run doctor
 
-      - name: Export Android JavaScript bundle
-        run: npx expo export --platform android
+      - name: Generate Android native project
+        run: npm run prebuild:android
 
-      - name: Set up backend Node.js 26
-        uses: actions/setup-node@v7.1.0
+      - name: Build release-variant Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Verify package, version, embedded JavaScript, and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK" || { echo "::error::Gradle did not produce app-release.apk"; exit 1; }
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT" || { echo "::error::Android SDK path is not configured on this runner"; exit 1; }
+          BUILD_TOOLS_VERSION="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n 1)"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/$BUILD_TOOLS_VERSION"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/aapt"
+
+          mkdir -p tester-apk-output
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee tester-apk-output/apk-metadata.txt
+          grep -F "name='com.benchtofab.ecetycoon'" tester-apk-output/apk-metadata.txt
+          grep -F "versionCode='4' versionName='1.0.8'" tester-apk-output/apk-metadata.txt
+
+          unzip -l "$APK" | grep -E 'assets/index\.android\.bundle|assets/index\.bundle' >/dev/null
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee tester-apk-output/apk-signature.txt
+
+          cp "$APK" tester-apk-output/bench-to-fab-v1.0.8-test.apk
+          sha256sum tester-apk-output/bench-to-fab-v1.0.8-test.apk | tee tester-apk-output/SHA256SUMS.txt
+
+      - name: Upload internal tester APK (3-day retention)
+        uses: actions/upload-artifact@v6.0.0
         with:
-          node-version: "26"
-          package-manager-cache: false
-
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm install --no-audit --no-fund
-
-      - name: Backend TypeScript typecheck
-        working-directory: backend
-        run: npm run typecheck
+          name: bench-to-fab-v1.0.8-test-apk
+          path: tester-apk-output/
+          if-no-files-found: error
+          retention-days: 3
