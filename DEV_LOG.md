@@ -13,8 +13,8 @@
 
 ## 2026-12-23 — Active production station gameplay
 
-- Replaced the station-card XP-only interaction with a real production action that advances the current batch by 5%.
-- A station action awards 2 career XP; if it completes a batch, normal dispatch counters, inspected-board counts, and dispatch XP are also applied.
+- Replaced the station-card XP-only interaction with a real production action that advances the current batch by 5% baseline; Rush Diagnostics adds 0.5 percentage point per research level, capped at +5 points.
+- A station action awards 2 career XP; if it completes a batch, batch payout, normal dispatch counters, inspected-board counts, and dispatch XP are also applied.
 - Added a 4-second global UI cooldown so manual station work is meaningful without allowing unlimited tap-driven progression.
 - Added the station interaction and cooldown to the internal tester checklist and README.
 - No dependency, save-schema, native-project, backend, workflow, or signing changes. No GitHub Actions run or APK build was triggered.
