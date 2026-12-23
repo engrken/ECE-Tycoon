@@ -285,3 +285,14 @@
 - Updated both CircleCI npm install commands to allow job-local lockfile generation. CI dependency caching remains disabled; these generated workspace lockfiles are not committed to the repository.
 - Pipeline #21 failed in Expo Doctor after 16/20 checks passed. The reported config, peer-dependency, and package-version issues are addressed in this change; the next validation will determine whether the remaining Expo Doctor checks and later CI steps pass.
 - No EAS build/update/submit/deploy, Vercel deployment, GitHub Actions run, PR merge, or paid resource was initiated.
+
+## 2026-12-23 — Migrate source validation from CircleCI to GitHub Actions
+
+- Replaced the CircleCI pipeline with one GitHub Actions validation job on the standard `ubuntu-24.04` hosted runner, scoped only to pushes on `cloud-save-foundation`.
+- The workflow performs the same four checks: app TypeScript typecheck, Expo Doctor, Android JavaScript bundle export, and Node 26 backend TypeScript typecheck.
+- Kept the workflow validation-only: no EAS commands, Android APK/AAB build, Vercel deployment, store submission, or release actions.
+- Disabled dependency caching and did not add artifacts. npm creates temporary workspace lockfiles during each install so Expo Doctor can verify the lockfile check; those generated files are not committed.
+- The repository is public, so standard GitHub-hosted runners are free under GitHub's current Actions billing rules. No larger runner, paid action, paid tier, or additional service is used.
+- Removed the CircleCI config from the development branch. The earlier CircleCI pipeline #23 remained blocked before job execution; this migration avoids relying on that scheduler.
+- The push containing this workflow is the single consolidated validation trigger. Later source changes should continue to be batched before pushes.
+- No EAS build/update/submit/deploy, Vercel deployment, PR merge, or paid operation was initiated.

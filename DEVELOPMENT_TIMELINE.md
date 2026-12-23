@@ -17,7 +17,7 @@ This document distinguishes completed repository work from the proposed remainin
 | 23 Dec · 02:45–02:59 | Visual asset integration · v1.0.6 | Manifest-backed local artwork, app icon, adaptive icon and splash assets; 16 engineers, equipment, sectors, UI and shop art. |
 | 23 Dec · 03:48–04:10 | Optional cloud-save foundation · v1.0.7 | Vercel Node API, anonymous device-bound guest sessions, Neon persistence, token hashing, request limits, save validation, revision checks and deletion/retention controls. |
 | 23 Dec · 04:29–05:50 | Cloud/local save hardening | SecureStore hydration guard, serialized AsyncStorage writes, reset/restore race protection, and mutually exclusive import/cloud operations. |
-| 23 Dec · 06:18 onward | CI and source-validation preparation | CircleCI setup branch established; current batch consolidates the pipeline with the cloud-save development line and fixes the discovered TypeScript blockers. |
+| 23 Dec · 06:18 onward | CI and source-validation preparation | Consolidated app/backend checks, resolved TypeScript and Expo Doctor findings, and migrated validation from blocked CircleCI scheduling to a free standard GitHub Actions runner. |
 
 ## Current project status
 
@@ -31,7 +31,7 @@ This document distinguishes completed repository work from the proposed remainin
 
 | Cycle | Estimated effort | Work and exit criteria |
 |---|---:|---|
-| 1. Source and CI stabilization · current | 1 consolidated CI run | Resolve source type errors; confirm app/backend typechecks, Expo Doctor, and Android JS bundle export. Diagnose any CircleCI scheduler/plan block from the returned job log rather than repeating runs. |
+| 1. Source and CI stabilization · current | 1 consolidated CI run | Resolve source type errors; confirm app/backend typechecks, Expo Doctor, and Android JS bundle export. Confirm one GitHub Actions validation run completes on the standard Ubuntu runner; diagnose the first failing check without triggering repeated runs. |
 | 2. Cloud API verification | 1–2 working days | Exercise health/session/save routes, malformed and oversized payloads, expiry, rate limits, revision conflicts, explicit deletion, and cleanup boundaries. Keep tests mocked or read-only until a deployment is separately approved. |
 | 3. Android acceptance | 1–2 working days after a permitted binary is available | Validate first launch, offline play, app restart, save migration/recovery, SecureStore session hydration, upload, restore, conflict messaging, deletion, and reset/import race behavior on a physical device. |
 | 4. Game and UX polish | 2–3 working days | Balance progression and reward rates; review smaller screens, accessibility/contrast, onboarding, and error states; reconcile What's New and user-facing privacy wording. |
@@ -52,7 +52,7 @@ These are planning estimates, not committed delivery dates. The device-acceptanc
 ## Resource and release constraints
 
 - Preserve the $0.00 operating target. Do not upgrade plans, purchase credits, use paid runners, or introduce paid services.
-- Do not autonomously run EAS build/update/submit/deploy commands or GitHub Actions workflows.
-- Avoid preview deployments and unnecessary Vercel builds. Use one consolidated CircleCI validation pass.
+- Do not autonomously run EAS build/update/submit/deploy commands or manually dispatch GitHub Actions workflows. The branch-scoped GitHub Actions workflow runs source checks only on pushes to `cloud-save-foundation`.
+- Avoid preview deployments and unnecessary Vercel builds. Use one consolidated GitHub Actions validation pass on a standard hosted Ubuntu runner; do not enable caching or upload artifacts.
 - Do not merge PR #1 or deploy the cloud API as part of CI.
 - Keep local AsyncStorage authoritative; cloud upload/restore remains manual and user-confirmed.
