@@ -5,6 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { migrateSave } from '../validation/migrations';
 import { validateSave } from '../validation/saveSchema';
 import type { GameState } from '../../types/game';
+import { withActiveCountryCampaignSnapshot } from '../../engine/campaigns';
 
 const KEY = '@bench-to-fab/save';
 
@@ -49,7 +50,7 @@ export async function loadSave(): Promise<GameState | null> {
   }
 }
 export function persistSave(state: GameState): Promise<void> {
-  const snapshot = { ...state, lastSavedAt: Date.now() };
+  const snapshot = { ...withActiveCountryCampaignSnapshot(state), lastSavedAt: Date.now() };
   return enqueueSaveWrite(async () => {
     const current = await AsyncStorage.getItem(KEY);
     if (current) {
@@ -62,7 +63,7 @@ export function persistSave(state: GameState): Promise<void> {
 export async function exportSave(state: GameState) {
   if (!FileSystem.documentDirectory) throw new Error('Local documents storage is unavailable.');
   const file = `${FileSystem.documentDirectory}bench-to-fab-save-${Date.now()}.json`;
-  await FileSystem.writeAsStringAsync(file, JSON.stringify({ ...state, lastSavedAt: Date.now() }, null, 2));
+  await FileSystem.writeAsStringAsync(file, JSON.stringify({ ...withActiveCountryCampaignSnapshot(state), lastSavedAt: Date.now() }, null, 2));
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file, { mimeType: 'application/json', dialogTitle: 'Export Bench to Fab save' });
   return file;
 }
