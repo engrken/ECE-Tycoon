@@ -1,3 +1,13 @@
+## 2026-12-23 — Country-specific automation cadence and save schema v8
+
+- Fixed the Auto-Unlock Upgrades Patent Tree timer to use the active country's campaign playtime instead of the player-wide playtime counter. Switching countries no longer advances or phase-shifts another country's automation cadence.
+- Added campaignPlaySeconds to the national campaign snapshot and fresh-campaign baseline. Each country's timer is saved/restored independently and remains through Tape-Out within that national campaign.
+- Added schema v7→v8 migration. Old saves start the new campaign timer at zero rather than copying the historic shared playtime into the active nation; existing country upgrades, Patent Credits, Patent Tree nodes, and factory progress are retained.
+- Made timer interval detection resilient to fractional tick timing and delayed frames; elapsed 15-second boundaries are counted, and missed intervals can be processed without relying on exact modulo equality.
+- Extended the zero-dependency systems suite with fresh timer, country switch/restore, migration, and elapsed-interval checks.
+- No new packages, native modules, backend changes, workflow triggers, EAS operations, APK builds, deployments, Neon mutations, or PR merges. Systems tests, typecheck, Expo Doctor, and device QA remain unrun.
+
+
 ## 2026-12-23 — Country progression regression harness and visual asset backlog
 
 - Added a dependency-free systems test runner using the TypeScript compiler already declared by the app. It covers campaign activation guards, fresh-country baselines, independent progress save/restore, player-wide data retention, snapshot immutability, schema-v6 Patent Tree migration isolation, schema-v7 snapshot retention, invalid country fallback, and future-schema rejection.
