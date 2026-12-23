@@ -19,8 +19,6 @@ import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, withPatentDropBonus, type 
 import { SHOP_OFFERS } from '../data/shop';
 import { DAILY_TASKS } from '../data/tasks';
 import { PATENT_NODES, PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
-import { adService } from '../lib/adapters/ads';
-import { billing } from '../lib/adapters/billing';
 import { tapHaptic, successHaptic } from '../lib/adapters/haptics';
 import { exportSave, importSave, persistSave } from '../lib/adapters/storage';
 import { batchPayout, incomePerMinute, researchCost, upgradeCost } from '../engine/economy';
@@ -28,7 +26,7 @@ import { compact, peso, pluralize } from '../engine/format';
 import { rankForLevel, xpForNextLevel } from '../engine/progression';
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
-import { AD_FREE_DAILY_REWARD_LIMIT, adFreeRewardsRemaining, canStartRewardedAd, hasAdFreeEntitlement, rewardedAdCooldownRemainingMs, rewardedAdsRemaining } from '../engine/monetization';
+import { SHOP_OFFERS } from '../data/shop';
 import { batchCapacity, boardsPerBatch } from '../engine/prestige';
 import { gameAudio } from '../lib/adapters/audio';
 import {
@@ -89,24 +87,13 @@ export function GameApp(){
   const [group,setGroup]=useState<UpgradeGroup>('FACILITY'),[sector,setSector]=useState(1),[selectedFacilityId,setSelectedFacilityId]=useState('garage-bench');
   const [teamMode,setTeamMode]=useState('ENGINEERS'),[category,setCategory]=useState('Bench');
   const [hireTier,setHireTier]=useState<GachaTier>('basic'),[crateTier,setCrateTier]=useState<GachaTier>('basic');
-  const [reveal,setReveal]=useState(''),[notice,setNotice]=useState(''),[adSeconds,setAdSeconds]=useState(5);
-  const [busy,setBusy]=useState(false),cancelled=useRef(false),busyLock=useRef(false);
+  const [reveal,setReveal]=useState(''),[notice,setNotice]=useState('');
   const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
-  const noAdsEntitled=hasAdFreeEntitlement(game.ownedPerks);
-  const noAdsClaimsRemaining=adFreeRewardsRemaining(game.dailyAdFreeClaims);
-  const rewardedAdsLeft=rewardedAdsRemaining(game.dailyRewardedAdsShown);
-  const rewardedCooldownMs=rewardedAdCooldownRemainingMs(game.lastRewardedAdAt,Date.now());
-  const canWatchRewardedAd=canStartRewardedAd(game.dailyRewardedAdsShown,game.lastRewardedAdAt,Date.now());
-  const rewardedCooldownSeconds=Math.ceil(rewardedCooldownMs/1000);
-  const rewardPolicyLabel=noAdsEntitled
-    ? `NO ADS ACTIVE · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} INSTANT CLAIMS LEFT TODAY`
-    : rewardedAdsLeft===0
-      ? 'OPTIONAL ADS LIMIT REACHED · RESETS AT MIDNIGHT'
-      : rewardedCooldownMs>0
-        ? `OPTIONAL ADS ONLY · NEXT AD IN ${Math.floor(rewardedCooldownSeconds/60)}:${String(rewardedCooldownSeconds%60).padStart(2,'0')}`
-        : `OPTIONAL REWARDED ADS ONLY · ${rewardedAdsLeft}/3 LEFT TODAY · 10-MINUTE BREAK`;
-  const rewardActionBlocked=noAdsEntitled?noAdsClaimsRemaining===0:!canWatchRewardedAd;
+  const noAdsEntitled=false;
+  const noAdsClaimsRemaining=0;
+  const rewardPolicyLabel='REWARDED ADS UNAVAILABLE · NO SIMULATED ADS ARE SHOWN';
+  const rewardActionBlocked=true;
   const active=FACILITIES.find(f=>f.id===game.activeFacilityId)||FACILITIES[0];
   const activeCountry=getCountryCampaign(game.activeCountryId);
   const taskProgress=(id:string)=>id==='dispatch'?game.dailyDispatches:id==='inspect'?game.dailyBoardsInspected:id==='play'?Math.floor(game.dailyPlaySeconds/60):id==='upgrade'?game.dailyUpgradeCount:id==='research'?game.dailyResearchCount:game.dailyCollectionCount;
@@ -136,101 +123,14 @@ export function GameApp(){
   useEffect(()=>{if(hydrated&&game.careerLevel>previousLevel.current){void successHaptic(game.settings.haptics);gameAudio.play('level_up');}previousLevel.current=game.careerLevel;},[game.careerLevel,game.settings.haptics,hydrated]);
   useEffect(()=>{if(!hydrated)return;if(previousDispatches.current===null){previousDispatches.current=game.totalDispatches;return;}if(game.totalDispatches>previousDispatches.current){gameAudio.play('batch_dispatch');void successHaptic(game.settings.haptics);previousDispatches.current=game.totalDispatches;}},[game.totalDispatches,hydrated]);
   useEffect(()=>{if(modal&&!previousModal.current)gameAudio.play('ui_modal_open');else if(!modal&&previousModal.current)gameAudio.play('ui_modal_close');previousModal.current=modal;},[modal]);
-  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(modal){if(modal==='ad')cancelled.current=true;setModal(null);return true;}if(tab!=='floor'){setTab('floor');return true;}Alert.alert('Exit Bench to Fab?','Progress is saved automatically.',[{text:'Stay',style:'cancel'},{text:'Exit',style:'destructive',onPress:()=>void persistSave(useGameStore.getState().game)}]);return true;});return()=>sub.remove();},[modal,tab]);
+  useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(modal){setModal(null);return true;}if(tab!=='floor'){setTab('floor');return true;}Alert.alert('Exit Bench to Fab?','Progress is saved automatically.',[{text:'Stay',style:'cancel'},{text:'Exit',style:'destructive',onPress:()=>void persistSave(useGameStore.getState().game)}]);return true;});return()=>sub.remove();},[modal,tab]);
   useEffect(()=>{const animation=Animated.loop(Animated.timing(dot,{toValue:1,duration:4200,useNativeDriver:true}));animation.start();return()=>animation.stop();},[]);
 
-  const grantReward=(kind:'income'|'speed'|'gem'|'engineer'|'equipment'|'offline')=>{
-    const s=useGameStore.getState();
-    if(kind==='income'||kind==='speed'){s.applyBoost(kind);notify(`${kind==='income'?'Income':'Speed'} x2 active for 2 minutes`);}
-    else if(kind==='gem'){if(!s.claimDailyGems())return false;gameAudio.play('coin_pop');notify('+5 Silicon Cores');}
-    else if(kind==='engineer'){const pulled=s.pullEngineer(0,true);if(pulled==='No pull available')return false;revealPull(pulled,'engineer');}
-    else if(kind==='equipment'){const pulled=s.pullEquipment(0,true);if(pulled==='No crate available')return false;revealPull(pulled,'equipment');}
-    else {if(offline<=0)return false;s.setOfflineClaimed(2);gameAudio.play('coin_pop');notify('Offline earnings doubled');}
-    void successHaptic(s.game.settings.haptics);
-    return true;
+  const reward=(kind:'income'|'speed'|'gem'|'engineer'|'equipment'|'offline')=>{
+    notify(kind==='offline'
+      ? 'Double offline rewards are unavailable until a real rewarded-ad provider is configured.'
+      : 'Real rewarded ads are not configured yet. No ad was shown and no reward was granted.');
   };
-  const reward=async(kind:'income'|'speed'|'gem'|'engineer'|'equipment'|'offline')=>{
-    if(busyLock.current)return;
-    const current=useGameStore.getState().game;
-    const adFree=hasAdFreeEntitlement(current.ownedPerks);
-    if(kind==='gem'&&current.dailyGemClaims>=3){notify('Daily gem claim limit reached');return;}
-    if(kind==='engineer'&&current.dailyEngineerPulls>=3){notify('Daily free hire limit reached');return;}
-    if(kind==='equipment'&&current.dailyEquipmentPulls>=2){notify('Daily free crate limit reached');return;}
-    if(kind==='offline'&&offline<=0)return;
-    if(adFree&&current.dailyAdFreeClaims>=AD_FREE_DAILY_REWARD_LIMIT){notify('Daily ad-free reward claims used · resets at midnight');return;}
-    if(!adFree&&!canStartRewardedAd(current.dailyRewardedAdsShown,current.lastRewardedAdAt,Date.now())){
-      const remaining=rewardedAdsRemaining(current.dailyRewardedAdsShown);
-      const waitMs=rewardedAdCooldownRemainingMs(current.lastRewardedAdAt,Date.now());
-      notify(remaining===0?'Optional rewarded-ad limit reached · resets at midnight':`Next optional rewarded ad in about ${Math.max(1,Math.ceil(waitMs/60000))} min`);
-      return;
-    }
-    busyLock.current=true;
-    setBusy(true);
-    if(adFree){
-      try{
-        const s=useGameStore.getState();
-        if(!s.claimAdFreeReward()){notify('Daily ad-free reward claims used · resets at midnight');return;}
-        if(!grantReward(kind)){notify('This reward is not available right now');return;}
-        if(kind==='offline')setModal(null);
-        // Persist the claim counter and granted reward in one checkpoint, not as two separate saves.
-        await s.checkpoint();
-      }catch{
-        notify('Reward granted, but saving failed. Keep the app open and retry a save.');
-      }finally{busyLock.current=false;setBusy(false);}
-      return;
-    }
-    cancelled.current=false;setAdSeconds(5);setModal('ad');
-    let seconds=5;const timer=setInterval(()=>{seconds=Math.max(0,seconds-1);setAdSeconds(seconds);},1000);
-    try{
-      let adWasShown=false;
-      let result:{completed:boolean};
-      try{
-        result=await adService.showRewarded(()=>{
-          if(adWasShown)return;
-          const store=useGameStore.getState();
-          adWasShown=store.recordRewardedAd(Date.now());
-          if(adWasShown){
-            void store.checkpoint().catch(()=>notify('The ad limit could not be saved yet. Keep the app open and retry a save.'));
-          }
-        });
-      }catch{
-        if(!cancelled.current)notify('Rewarded ad was unavailable. Please try again later.');
-        return;
-      }
-      if(!adWasShown){
-        if(!cancelled.current)notify('Rewarded ad was unavailable. Please try again later.');
-        return;
-      }
-      if(result.completed&&!cancelled.current){
-        if(grantReward(kind)){
-          if(kind==='offline')setModal(null);
-          try{
-            await useGameStore.getState().checkpoint();
-          }catch{
-            notify('Reward granted, but saving failed. Keep the app open and retry a save.');
-          }
-        }else notify('This reward is not available right now');
-      }else if(!cancelled.current){
-        notify('Complete the rewarded placement to receive its reward.');
-      }
-    }finally{clearInterval(timer);busyLock.current=false;setBusy(false);if(!cancelled.current)setModal(current=>current==='ad'?null:current);}
-  };
-  const purchase=(id:string,title:string)=>Alert.alert('Test Purchase',`Mock billing only. ${title}${SHOP_OFFERS.find(o=>o.id===id)?` (${SHOP_OFFERS.find(o=>o.id===id)?.price}, one-time)`:''} will be granted locally. This TEST build will not open Google Play Billing or charge money.`,[
-    {text:'Cancel',style:'cancel'},
-    {text:'Confirm test purchase',onPress:()=>{
-      if(busyLock.current)return;
-      busyLock.current=true;
-      setBusy(true);
-      void billing.purchaseProduct(id).then(async result=>{
-        if(result.success&&result.productId===id){
-          const store=useGameStore.getState();
-          if(!store.buyMockProduct(id)){notify('Product is invalid or this one-time offer is already owned');return;}
-          await store.checkpoint();
-          notify(`${title} added · test mode only`);
-        }else notify('Mock product is invalid or unavailable');
-      }).catch(()=>notify('Mock purchase or local save failed')).finally(()=>{busyLock.current=false;setBusy(false);});
-    }}
-  ]);
 
   const floor=()=>{
     const upgrades=FLOOR_UPGRADES[group];
@@ -240,7 +140,7 @@ export function GameApp(){
     const speedTimer=boostClock(game.speedBoostEndsAt),incomeTimer=boostClock(game.boostEndsAt);
     return <ScrollView contentContainerStyle={S.content}>
       <View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>{active.name}</Text><Text style={S.title}>Production floor</Text></View></View>
-      <View style={S.row}><Btn title={noAdsEntitled?`+5 CORES · CLAIM · ${noAdsClaimsRemaining} LEFT`:'+5 CORES · WATCH AD'} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={game.dailyGemClaims>=3||rewardActionBlocked} onPress={()=>reward('gem')}/><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:noAdsEntitled?'⚡ SPEED ×2 · CLAIM':'⚡ SPEED ×2 · WATCH AD'} disabled={rewardActionBlocked} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:noAdsEntitled?'↗ INCOME ×2 · CLAIM':'↗ INCOME ×2 · WATCH AD'} disabled={rewardActionBlocked} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View>
+      <View style={S.row}><Btn title={noAdsEntitled?`+5 CORES · CLAIM · ${noAdsClaimsRemaining} LEFT`:'ADS UNAVAILABLE'} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={true} onPress={()=>reward('gem')}/><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:noAdsEntitled?'⚡ SPEED ×2 · CLAIM':'⚡ SPEED ×2 · ADS UNAVAILABLE'} disabled={true} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:noAdsEntitled?'↗ INCOME ×2 · CLAIM':'↗ INCOME ×2 · ADS UNAVAILABLE'} disabled={true} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View>
       <Text style={S.tiny}>{rewardPolicyLabel}</Text>
       <Card>
         <View style={S.row}><View><Text style={S.eyebrow}>LIVE LINE STATUS</Text><Text style={S.title}>{production.lineTitle}</Text></View><View style={{alignItems:'flex-end'}}><Text style={S.good}>● LINE OPEN</Text><Text style={S.tiny}>Batch {Math.floor(game.totalDispatches)+1}</Text></View></View>
@@ -341,23 +241,38 @@ export function GameApp(){
       {teamMode==='ENGINEERS'?<><Card><View style={S.row}><View><Text style={S.eyebrow}>TOTAL BOOST</Text><Text style={S.title}>+{Math.round(engineerTotalBoost*100)}% active roster</Text></View><Text style={S.good}>{owned.length}/{ENGINEERS.length} hired</Text></View><View style={S.separator}/><Text style={S.label}>ACTIVE ROSTER</Text><View style={S.grid}>{(['Lead','Diagnostics','Supply','QA'] as const).map(role=>{const id=game.activeTeam[role],e=ENGINEERS.find(x=>x.id===id),stars=e?game.engineerStars[e.id]||0:0,mastery=e?game.engineerMastery[e.id]||0:0;return <Pressable key={role} disabled={!e} onPress={()=>{if(e){setReveal(e.id);setModal('card-detail');}}} style={[S.smallCard,{width:'23.5%'}]}><Image source={ARTWORK.roles[role]} style={{width:36,height:36}} resizeMode="contain"/><Text style={S.eyebrow}>{role.toUpperCase()}</Text><Text numberOfLines={2} style={S.label}>{e?e.name:'Unassigned'}</Text><Text style={S.tiny}>{e?e.rarity+' · '+stars+'/5★ · M+'+mastery:'OPEN SLOT'}</Text><Text style={S.good}>{e?'+'+Math.round(engineerPower(e,stars,mastery)*100)+'%':'—'}</Text></Pressable>;})}</View><Btn title={bestAssigned?'BEST TEAM ALREADY ASSIGNED':'ASSIGN BEST'} kind={bestAssigned?'soft':'green'} disabled={bestAssigned} onPress={()=>{useGameStore.getState().assignBest();notify('Best available engineers assigned');}}/></Card>
         <Card><View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>RECRUITMENT</Text><Text style={S.title}>Engineer Hiring</Text></View><Btn title="ⓘ DROP RATES" kind="soft" onPress={()=>setModal('odds-engineer')}/></View><Text style={S.sub}>Duplicates raise stars. A duplicate beyond 5/5 becomes a Wildcard Shard.</Text>
           <View style={{flexDirection:'row',justifyContent:'space-around'}}><Image source={ARTWORK.gacha.hireBasic} style={{width:104,height:90}} resizeMode="contain"/><Image source={ARTWORK.gacha.hirePremium} style={{width:104,height:90}} resizeMode="contain"/></View><Segments items={['BASIC HIRE','PREMIUM HIRE']} value={hireTier==='basic'?'BASIC HIRE':'PREMIUM HIRE'} onChange={v=>setHireTier(v==='BASIC HIRE'?'basic':'premium')}/>
-          <View style={S.row}><Btn title={noAdsEntitled?`NO-ADS HIRE · ${noAdsClaimsRemaining} LEFT`:`WATCH AD HIRE · ${game.dailyEngineerPulls}/3`} kind="green" disabled={game.dailyEngineerPulls>=3||hireTier==='premium'||rewardActionBlocked} onPress={()=>void reward('engineer')}/><Btn title={hireTier==='basic'?'HIRE · 6 GEMS':'PREMIUM · 25 GEMS'} disabled={game.gems<(hireTier==='basic'?6:25)} onPress={()=>revealPull(useGameStore.getState().pullEngineer(hireTier==='basic'?6:25,false,hireTier==='premium'),'engineer')}/></View>
+          <View style={S.row}><Btn title="REWARDED ADS UNAVAILABLE" kind="green" disabled={true} onPress={()=>void reward('engineer')}/><Btn title={hireTier==='basic'?'HIRE · 6 GEMS':'PREMIUM · 25 GEMS'} disabled={game.gems<(hireTier==='basic'?6:25)} onPress={()=>revealPull(useGameStore.getState().pullEngineer(hireTier==='basic'?6:25,false,hireTier==='premium'),'engineer')}/></View>
           <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Image source={ARTWORK.currency.wildcard} style={{width:22,height:22}}/><Text style={S.tiny}>Wildcard Shards: {game.wildcardShards} · Max-star duplicates convert automatically into shards.</Text></View>
         </Card>
         <View style={S.grid}>{ENGINEERS.map(e=>{const stars=game.engineerStars[e.id]||0,has=game.engineerIds.includes(e.id);return <Pressable key={e.id} disabled={!has} onPress={()=>{setReveal(e.id);setModal('card-detail');}} style={[S.smallCard,{width:'23.5%',opacity:has?1:.48,borderColor:e.rarity==='Legendary'?'#E5B951':e.rarity==='Epic'?C.violet:e.rarity==='Rare'?C.blue:C.line}]}><Image source={ARTWORK.engineers[e.id]} style={{width:'100%',height:76,opacity:has?1:0.35}} resizeMode="contain"/><Text numberOfLines={2} style={S.label}>{has?e.name:'Not received'}</Text><Text style={S.tiny}>{e.rarity} · {stars}/5★ · M+{game.engineerMastery[e.id]||0}</Text><Text style={S.good}>{has?'+'+Math.round(engineerPower(e,stars,game.engineerMastery[e.id]||0)*100)+'% '+e.role:'Not received'}</Text></Pressable>;})}</View>
       </>:<><Card><View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>TOTAL BOOST</Text><Text style={S.title}>{Math.round(EQUIPMENT.filter(e=>game.equipmentIds.includes(e.id)).reduce((s,e)=>s+e.boost,0)*100)}% total · {owned.length}/{EQUIPMENT.length}</Text></View><Btn title="ⓘ ODDS" kind="soft" onPress={()=>setModal('odds-equipment')}/></View>{(['Assembly Speed','Batch Income','Diagnostic Speed','Station Income','QA Speed'] as const).map(stat=>{const value=EQUIPMENT.filter(e=>game.equipmentIds.includes(e.id)&&e.stat===stat).reduce((sum,e)=>sum+e.boost,0);return <View key={stat} style={S.row}><Text style={S.sub}>{stat}</Text><Text style={S.good}>+{Math.round(value*100)}%</Text></View>;})}<Text style={S.sub}>All owned tools stack passively across facilities and contribute to the matching production stat.</Text>
           <View style={{flexDirection:'row',justifyContent:'space-around'}}><Image source={ARTWORK.gacha.equipmentBasic} style={{width:104,height:90}} resizeMode="contain"/><Image source={ARTWORK.gacha.equipmentPremium} style={{width:104,height:90}} resizeMode="contain"/></View><Segments items={['BASIC CRATE','PREMIUM CRATE']} value={crateTier==='basic'?'BASIC CRATE':'PREMIUM CRATE'} onChange={v=>setCrateTier(v==='BASIC CRATE'?'basic':'premium')}/>
-          <Btn title={noAdsEntitled?`NO-ADS CRATE · ${noAdsClaimsRemaining} LEFT`:`WATCH AD CRATE · ${game.dailyEquipmentPulls}/2`} kind="green" disabled={game.dailyEquipmentPulls>=2||crateTier==='premium'||rewardActionBlocked} onPress={()=>void reward('equipment')}/>
+          <Btn title="REWARDED ADS UNAVAILABLE" kind="green" disabled={true} onPress={()=>void reward('equipment')}/>
           <Btn title={crateTier==='basic'?'OPEN CRATE · 3 GEMS':'PREMIUM CRATE · 10 GEMS'} disabled={game.gems<(crateTier==='basic'?3:10)} onPress={()=>revealPull(useGameStore.getState().pullEquipment(crateTier==='basic'?3:10,false,crateTier==='premium'),'equipment')}/>
           <Text style={S.tiny}>{crateTier==='basic'?'Balanced tools and common equipment':'Better odds for Epic and Legendary equipment'}</Text>
         </Card>
         <Segments items={['Bench','Factory','RF/Comms','Fab']} value={category} onChange={setCategory}/><View style={S.row}><Text style={S.label}>{category} Collection</Text><Text style={S.good}>{EQUIPMENT.filter(e=>e.category===category&&game.equipmentIds.includes(e.id)).length}/{EQUIPMENT.filter(e=>e.category===category).length} owned</Text></View><View style={S.grid}>{EQUIPMENT.filter(e=>e.category===category).map(e=>{const has=game.equipmentIds.includes(e.id);return <Pressable key={e.id} disabled={!has} onPress={()=>{setReveal(e.id);setModal('card-detail');}} style={[S.smallCard,{width:'23.5%',opacity:has?1:.45,borderColor:e.boost>.26?'#E5B951':e.boost>.20?C.violet:e.boost>.10?C.blue:C.line}]}><Image source={ARTWORK.equipment[e.id]} style={{width:'100%',height:76,opacity:has?1:0.35}} resizeMode="contain"/><Text numberOfLines={2} style={S.label}>{e.name}</Text><Text style={S.tiny}>{e.stat}</Text><Text style={S.good}>{has?`+ ${Math.round(e.boost*100)}%`:'Not received'}</Text></Pressable>;})}</View></>}
     </ScrollView>;
   };
-  const shop=()=> <ScrollView contentContainerStyle={S.content}><Text style={S.title}>Shop</Text><Card><Text style={S.eyebrow}>FEATURED OFFERS · MOCK BILLING</Text>{SHOP_OFFERS.map(o=>{const owned=game.ownedPerks.includes(o.id);return <View key={o.id} style={{gap:6}}><Image source={ARTWORK.banners[o.id]} style={{width:'100%',height:96,borderRadius:12}} resizeMode="cover"/><View style={S.row}><View style={{flex:1}}><Text style={S.label}>{o.title}</Text><Text style={S.sub}>{o.detail}</Text><Text style={S.tiny}>{o.purchaseType}</Text></View><Text style={S.good}>{o.price}</Text></View><Btn title={owned?'OWNED':'TEST PURCHASE'} disabled={owned||busy} kind={owned?'soft':'blue'} onPress={()=>purchase(o.id,o.title)}/></View>;})}{noAdsEntitled&&<Text style={S.good}>AD-FREE ACTIVE · {noAdsClaimsRemaining}/{AD_FREE_DAILY_REWARD_LIMIT} daily claims remaining</Text>}</Card>
+  const shop=()=> <ScrollView contentContainerStyle={S.content}>
+    <Text style={S.title}>Shop</Text>
+    <Card>
+      <Text style={S.eyebrow}>GOOGLE PLAY STORE · NOT CONNECTED</Text>
+      <Text style={S.label}>Real purchases will appear here once the Play products and server verification are configured.</Text>
+      <Text style={S.sub}>No local test grants, placeholder prices, or imported purchase entitlements are accepted.</Text>
+      {SHOP_OFFERS.map(offer=><View key={offer.id} style={{gap:6}}>
+        <Image source={ARTWORK.banners[offer.id]} style={{width:'100%',height:96,borderRadius:12}} resizeMode="cover"/>
+        <View style={S.row}><View style={{flex:1}}><Text style={S.label}>{offer.title}</Text><Text style={S.sub}>{offer.detail}</Text><Text style={S.tiny}>{offer.purchaseType}</Text></View><Text style={S.good}>NOT AVAILABLE</Text></View>
+        <Btn title="NOT AVAILABLE YET" disabled={true} kind="soft" onPress={()=>notify('Google Play Billing is not configured. No purchase was opened.')}/>
+      </View>)}
+    </Card>
+    <Card>
+      <Text style={S.eyebrow}>OPTIONAL STORE ITEMS</Text>
+      <Text style={S.sub}>Gem and credit bundles will be listed only when fixed Google Play product IDs and verified delivery are ready.</Text>
+      <Btn title="IN-APP PURCHASES NOT CONFIGURED" disabled={true} kind="soft" onPress={()=>notify('No purchase was opened.')}/>
+    </Card>
     <Text style={S.tiny}>{rewardPolicyLabel}</Text>
-    <Card><Text style={S.eyebrow}>SILICON CORES</Text><View style={S.row}><Text style={S.label}>Daily reward pack · 5 Gems</Text><Btn title={noAdsEntitled?`CLAIM · ${noAdsClaimsRemaining} LEFT`:`WATCH AD · ${game.dailyGemClaims}/3`} kind="green" disabled={game.dailyGemClaims>=3||rewardActionBlocked} onPress={()=>void reward('gem')}/></View>{[[50,215],[125,429]].map(([n,p])=><View key={n} style={S.row}><Text style={S.label}>{n} Gems · ₱{p}.00</Text><Btn title="TEST" onPress={()=>purchase(`gems-${n}`,`${n} Gems`)}/></View>)}</Card>
-    <Card><Text style={S.eyebrow}>CREDIT BUNDLES</Text>{[[Math.max(1,Math.floor(income*10)),'Workshop Starter'],[Math.max(1,Math.floor(income*60)),'Factory Crate'],[Math.max(1,Math.floor(income*280)),'Fab Capital']].map(([n,label])=><View key={label} style={S.row}><Text style={S.label}>{label}</Text><Btn title={`TEST · +${compact(Number(n))}`} onPress={()=>purchase(`coins-${n}`,String(label))}/></View>)}</Card></ScrollView>;
+  </ScrollView>;
 
   const content=loadError
     ? <View style={[S.content,{flex:1,justifyContent:'center'}]}><Card>
@@ -376,11 +291,11 @@ export function GameApp(){
     <View style={{flex:1}}>{hydrated?content:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><ActivityIndicator color={C.blue}/><Text style={S.sub}>Opening your workshop…</Text></View>}</View>
     <View style={S.dock}>{TABS.map(t=><Pressable key={t.id} onPress={()=>setTab(t.id)} style={[S.tab,tab===t.id&&S.tabActive]}><Image source={t.artwork} style={{width:25,height:25}} resizeMode="contain"/><Text style={[S.tabText,tab===t.id&&{color:C.blue}]}>{t.label}</Text></Pressable>)}</View>
     {!!notice&&<View style={{position:'absolute',bottom:72,alignSelf:'center',backgroundColor:C.ink,paddingHorizontal:16,paddingVertical:10,borderRadius:20}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{notice}</Text></View>}
-    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} offlineElapsedMs={offlineElapsedMs} reveal={reveal} notify={notify} adSeconds={adSeconds} cancelAd={()=>{cancelled.current=true;}} rewardOffline={()=>void reward('offline')}/>
+    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} offlineElapsedMs={offlineElapsedMs} reveal={reveal} notify={notify} rewardOffline={()=>void reward('offline')}/>
   </View></SafeAreaView>;
 }
 
-function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,adSeconds,cancelAd,rewardOffline}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;offlineElapsedMs:number;reveal:string;notify:(v:string)=>void;adSeconds:number;cancelAd:()=>void;rewardOffline:()=>void}){
+function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,rewardOffline}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;offlineElapsedMs:number;reveal:string;notify:(v:string)=>void;rewardOffline:()=>void}){
   const [subtab,setSubtab]=useState('TASKS');
   const [cloudSession,setCloudSession]=useState<CloudSessionInfo|null>(null);
   const [cloudSessionLoadState,setCloudSessionLoadState]=useState<'checking'|'ready'|'error'>('checking');
@@ -539,8 +454,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
     );
   };
   const body=()=>{
-    if(modal==='offline')return <><Text style={S.title}>Welcome back, Engineer!</Text><Card><Text style={S.eyebrow}>OFFLINE PRODUCTION</Text><Text style={S.title}>{offlineHours}h {offlineMinutes}m elapsed</Text><Text style={{fontSize:28,fontWeight:'900',color:C.greenDeep}}>+{peso(offline)}</Text><Text style={S.sub}>Your facilities continued producing. Offline time is capped at 8 hours, extendable to 24 hours with the Patent Tree.</Text></Card><Text style={S.tiny}>{rewardPolicyLabel}</Text><Btn title={`CLAIM ${peso(offline)}`} kind="green" onPress={()=>{store.setOfflineClaimed();gameAudio.play('coin_pop');close();}}/><Btn title={hasAdFreeEntitlement(game.ownedPerks)?`CLAIM ×2 · NO-ADS BENEFIT · ${adFreeRewardsRemaining(game.dailyAdFreeClaims)} LEFT`:`CLAIM ×2 · WATCH REWARDED AD · ${peso(offline*2)}`} kind="soft" disabled={hasAdFreeEntitlement(game.ownedPerks)?adFreeRewardsRemaining(game.dailyAdFreeClaims)===0:!canWatchRewardedAd} onPress={rewardOffline}/></>;
-    if(modal==='ad')return <><Text style={S.title}>Reward countdown</Text><Text style={S.sub}>Mock rewarded-ad mode. No video or internet connection is needed.</Text><View style={{padding:20,alignItems:'center'}}><ActivityIndicator color={C.blue}/><Text style={S.label}>Reward in {adSeconds}s</Text></View><Btn title="CANCEL" kind="soft" onPress={()=>{cancelAd();close();}}/></>;
+    if(modal==='offline')return <><Text style={S.title}>Welcome back, Engineer!</Text><Card><Text style={S.eyebrow}>OFFLINE PRODUCTION</Text><Text style={S.title}>{offlineHours}h {offlineMinutes}m elapsed</Text><Text style={{fontSize:28,fontWeight:'900',color:C.greenDeep}}>+{peso(offline)}</Text><Text style={S.sub}>Your facilities continued producing. Offline time is capped at 8 hours, extendable to 24 hours with the Patent Tree.</Text></Card><Text style={S.tiny}>{rewardPolicyLabel}</Text><Btn title={`CLAIM ${peso(offline)}`} kind="green" onPress={()=>{store.setOfflineClaimed();gameAudio.play('coin_pop');close();}}/><Btn title="DOUBLE CLAIM UNAVAILABLE · REAL ADS NOT CONFIGURED" kind="soft" disabled={true} onPress={rewardOffline}/></>;
     if(modal==='odds-engineer'||modal==='odds-equipment'){
       const baseRates=modal==='odds-engineer'?ENGINEER_GACHA_RATES:EQUIPMENT_GACHA_RATES;
       const rates={basic:withPatentDropBonus(baseRates.basic,game.patentNodes.includes('drop-rates')),premium:withPatentDropBonus(baseRates.premium,game.patentNodes.includes('drop-rates'))};
@@ -579,7 +493,7 @@ function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,a
 <Text style={S.tiny}>Cloud sync never runs automatically. Upload and restore require confirmation. Local AsyncStorage remains the offline source of truth.</Text>
 {!!cloudNote&&<Text style={S.good}>{cloudNote}</Text>}
 </Card>
-</> : <><Text style={S.eyebrow}>TEST BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL-ONLY TESTING</Text><Text style={S.sub}>Your progress is saved on this device. Use EXPORT SAVE (JSON) before reinstalling the app or resetting progress.</Text><Text style={S.sub}>Guest Cloud Save is temporarily disabled in this tester build while the backend's database security work is completed.</Text><Text style={S.sub}>This TEST build shows no real ads and takes no payments. Free players may choose at most 3 simulated rewarded ads per local day, shared across reward types, with a 10-minute cooldown; ads never open automatically. There are no forced, launch, interstitial, banner, pop-up, or auto-play ads. The lifetime No Ads offer disables every ad placement and provides 5 instant ad-free reward claims per day.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){store.replace(imported);replaced=true;await persistSave(useGameStore.getState().game);notify('Save imported successfully');}}catch(error){if(replaced){store.replace(previous);await persistSave(useGameStore.getState().game).catch(()=>undefined);}Alert.alert('Import rejected',error instanceof Error?error.message:'This save could not be imported. Your current progress was preserved.');}finally{setCloudBusy(false);}}}/><Btn title="RESTORE PURCHASES" kind="soft" onPress={async()=>{await billing.restorePurchases();notify('Mock purchases have no Play Store receipt to restore');}}/><Btn title="RESET PROGRESS" disabled={cloudBusy} onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Export your save as JSON first if you may want to restore it later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset().then(close).catch(()=>Alert.alert('Reset incomplete','The game was reset in memory, but the local storage update could not be confirmed. Keep the app open and try again.'));}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · {RELEASE_CHANNEL} BUILD · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','This tester build stores game progress locally on this device. Guest Cloud Save is disabled in this build, and no email or phone number is collected. Export your save as JSON before uninstalling or resetting the app. No real ads or payments are used in this TEST build. Free players can choose up to three simulated rewarded ads per local day, with a ten-minute cooldown and no automatic prompts. The lifetime No Ads entitlement removes all ad placements and includes five daily instant reward claims.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
+</> : <><Text style={S.eyebrow}>INTERNAL BUILD</Text><Card style={{backgroundColor:C.paleBlue,borderColor:C.blue}}><Text style={S.eyebrow}>LOCAL GAMEPLAY · LIVE SERVICES NOT CONNECTED</Text><Text style={S.sub}>Progress is saved on this device. Export your JSON save before reinstalling or resetting progress.</Text><Text style={S.sub}>Cloud Save remains disabled until database-enforced player isolation is implemented and reviewed.</Text><Text style={S.sub}>No simulated videos, fake purchase grants, or local No Ads entitlements are available. Real rewarded ads and Google Play purchases remain disabled until their production providers, consent, store products, and server-side verification are configured.</Text></Card></>}<Text style={S.eyebrow}>SAVE DATA</Text><Btn title="EXPORT SAVE (JSON)" kind="soft" onPress={()=>void exportSave(game).then(()=>notify('Export sheet opened'))}/><Btn title={cloudBusy?'PLEASE WAIT...':'IMPORT SAVE'} kind="soft" disabled={cloudBusy} onPress={async()=>{if(cloudBusy)return;setCloudBusy(true);const previous=useGameStore.getState().game;let replaced=false;try{const imported=await importSave();if(imported){store.replace(imported);replaced=true;await persistSave(useGameStore.getState().game);notify('Save imported successfully');}}catch(error){if(replaced){store.replace(previous);await persistSave(useGameStore.getState().game).catch(()=>undefined);}Alert.alert('Import rejected',error instanceof Error?error.message:'This save could not be imported. Your current progress was preserved.');}finally{setCloudBusy(false);}}}/><Btn title="RESTORE PURCHASES · NOT CONFIGURED" kind="soft" disabled={true} onPress={()=>notify('Purchase restoration is unavailable until Google Play ownership verification is configured.')}/><Btn title="RESET PROGRESS" disabled={cloudBusy} onPress={()=>Alert.alert('Reset save?','All locally saved progress on this device will be deleted. Export your save as JSON first if you may want to restore it later.',[{text:'Cancel',style:'cancel'},{text:'Reset',style:'destructive',onPress:()=>{void store.reset().then(close).catch(()=>Alert.alert('Reset incomplete','The game was reset in memory, but the local storage update could not be confirmed. Keep the app open and try again.'));}}])}/><Text style={S.tiny}>Bench to Fab · v{CONTENT_VERSION} · {RELEASE_CHANNEL} BUILD · Offline-first local save</Text><Btn title="WHAT'S NEW" kind="soft" onPress={()=>setModal('whatsnew')}/><Btn title="PRIVACY POLICY" kind="soft" onPress={()=>Alert.alert('Privacy','This internal build stores game progress locally on this device. Cloud Save, rewarded advertising, and Google Play purchases are not active. No simulated ad videos or fake purchase grants are used. Export your save as JSON before uninstalling or resetting the app. Review the published privacy policy before any future online services are enabled.')}/><Btn title="CLOSE" kind="soft" onPress={close}/></>;
     if(modal==='whatsnew')return <><Text style={S.title}>What’s New · v{CONTENT_VERSION}</Text><Card><Text style={S.label}>New ECE production progression</Text><Text style={S.sub}>Sectors unlock in order, and each facility has its own engineering station flow.</Text><Text style={S.label}>Expanded engineer mastery</Text><Text style={S.sub}>The 16-engineer roster, Wildcard Shards, and uncapped post-star mastery feed the income model.</Text><Text style={S.label}>Offline audio and daily tasks</Text><Text style={S.sub}>Locally generated sound effects and a 48-second ambient loop are bundled with the game. Daily tasks now show icons, pluralized progress, a midnight reset, and a 10-gem reward cap.</Text><Text style={S.label}>Patent Tree effects</Text><Text style={S.sub}>Faster Start, extra batch capacity, base yield, improved drop rates, automatic upgrades, and the 24-hour offline cap now have functional effects.</Text><Text style={S.label}>New visual asset library</Text><Text style={S.sub}>ECE engineer portraits, role badges, equipment illustrations, sector art, shop banners, currency icons, and tactile hardware UI artwork are now bundled locally for offline use.</Text><Text style={S.label}>Initial tester release</Text><Text style={S.sub}>This build focuses on offline gameplay and local saves. Guest Cloud Save is temporarily disabled while database isolation is hardened. Ads and purchases remain simulated. The proposed lifetime No Ads pass has five daily ad-free reward claims; no payment is taken in this TEST build. Use Settings to export a JSON backup and send feedback.</Text></Card><Btn title="LET'S BUILD" onPress={()=>{store.replace({...game,lastSeenContentVersion:CONTENT_VERSION});close();}}/></>;
     return <><Text style={S.title}>Bench to Fab</Text><Btn title="CLOSE" onPress={close}/></>;
   };
