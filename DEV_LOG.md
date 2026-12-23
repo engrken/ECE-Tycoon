@@ -1,3 +1,10 @@
+## 2026-12-23 — Testable Tape-Out prestige calculation
+
+- Extracted Tape-Out threshold, Patent Credit award, Faster Start opening balance, and national factory reset into the pure game-engine function calculateTapeOut.
+- The Zustand store now delegates to that calculation before saving the updated game, preserving the existing return value and save behavior.
+- Added deterministic regression checks for threshold eligibility and 2.5× threshold scaling, one/multiple Patent Credit awards, Faster Start, factory reset, preservation of national Patent Tree/automation time/timed boosts, player-wide state, and immutable input state.
+- No prestige thresholds, award formulas, monetization, dependencies, save schema, build workflows, or release configuration were changed. The local suite remains unexecuted; no Actions run or APK build was triggered.
+
 ## 2026-12-23 — Core economy and reward regression coverage
 
 - Expanded the local systems suite to cover base facility income, assigned engineer/equipment boosts, timed-income expiry, national Patent Tree yield, production and station upgrades, R&D discount caps, batch payouts, gacha probability totals/boundaries, equipment rarity, engineer mastery, daily-login milestones, and rank thresholds.
