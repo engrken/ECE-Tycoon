@@ -135,6 +135,7 @@ The same local `npm run test:systems` command also validates deterministic econo
 - [ ] Free players can complete no more than three rewarded placements per local day across all reward types; a fourth completed ad is blocked until midnight.
 - [ ] A ten-minute cooldown is enforced between completed rewarded placements, including across midnight; a backwards device-clock change cannot shorten it.
 - [ ] Rewarded ads never appear automatically, interrupt production, launch at startup, or use banner/interstitial/pop-up placements.
+- [ ] The frequency/cooldown status is visible on the Floor, Team, Shop, and Welcome Back reward screens; buttons are consistently blocked during cooldown or after the daily cap.
 - [ ] The No Ads shop offer is displayed as ₱149.00 one-time/lifetime, not a subscription, and the test purchase explicitly says no charge occurs.
 - [ ] Purchase the mock No Ads offer and confirm the legacy entitlement key `no-forced-ads` is retained in the save.
 - [ ] No Ads users receive instant claims without opening the ad modal or calling the ad adapter.

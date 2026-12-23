@@ -8,6 +8,7 @@
 - The only allowed format is an **optional rewarded ad**. The player must tap a clearly labelled reward button; the game never prompts, interrupts, or auto-opens an ad.
 - Free players may complete at most **3 rewarded ads per local calendar day**, shared across all reward actions, with a **10-minute minimum cooldown** between completed ads. Three is a ceiling, not a target; watching zero ads is always fine.
 - The daily allowance is consumed only after a rewarded placement completes successfully. Cancelled or unavailable placements do not grant a reward or consume a completed-view slot.
+- The cap/cooldown status is visible wherever rewarded actions are offered, including the production floor, team recruitment, shop rewards, and the offline-reward panel.
 - The daily counter resets at local midnight, but the 10-minute cooldown carries across midnight. The local clock remains a TEST/offline limitation and is not tamper-resistant.
 - In the TEST build, the rewarded-ad adapter is a five-second local simulation. It does not contact an ad network and does not display video.
 - A future production ad adapter requires a separate consent/privacy review and store-policy check before it can replace the mock adapter.

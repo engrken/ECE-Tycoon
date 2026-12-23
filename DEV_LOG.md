@@ -557,3 +557,5 @@
 - The lifetime No Ads entitlement continues to disable every ad placement and provides up to **5 instant ad-free reward claims per day**, shared across eligible reward actions. Existing gem/hire/crate limits remain intact.
 - Added save schema v10 with safe migration for the rewarded-ad daily count and last-completed timestamp. The daily count resets with existing local-day counters; the cooldown timestamp is retained.
 - Added deterministic coverage for the three-per-day cap, ten-minute cooldown boundaries, clock rollback, malformed counter/timestamp values, and v9→v10 migration. The test harness has not been run; TypeScript, Expo Doctor, APK build, and physical-device QA remain pending. No Actions run, EAS operation, deployment, Neon mutation, paid service, or merge was initiated.
+
+- Follow-up UI audit found the income boost and secondary reward screens needed consistent disabled-state/status messaging. The shared frequency state is now displayed on Floor, Team, Shop, and Welcome Back screens, and all ad-backed buttons use the same cap/cooldown gate.
