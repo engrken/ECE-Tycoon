@@ -36,7 +36,8 @@
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }
-      ]
+      ],
+      "./plugins/withPlayUploadSigning"
     ],
     "experiments": {
       "typedRoutes": false
