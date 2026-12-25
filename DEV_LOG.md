@@ -5,9 +5,9 @@
 - Added four looping floor-worker roles (Lead, Diagnostics, Supply, QA). Each role shows a generic floor technician until an owned engineer is assigned to that role; then the assigned engineer portrait is shown. Subtle body bobbing and rotating tool cues provide visible work activity.
 - Added three moving PCB panels along the conveyor when Settings → Unit Paths is enabled, animated machine/status indicators, and a manufacturing-stage indicator derived from the existing batch progress.
 - Updated README and the art backlog. This phase uses the current local asset pack; richer full-scene environment artwork and detailed per-machine animation are still pending.
-- Added pending physical-device acceptance checks to `TESTING.md`, including Unit Paths, engineer assignment, sector-matched machinery, station cooldown, and performance. Current v1.0.9 APK status is corrected in the guide: workflow 51734307804 passed its build gates, but the installed app is reported to stop at startup.
+- Added pending device-acceptance checks to `TESTING.md`, including Unit Paths, engineer assignment, sector-matched machinery, station cooldown, and performance. At the time of this entry, the installed v1.0.9 APK was reported to stop at startup; the later Logcat diagnosis and PR #5 fix supersede that historical status.
 - Opened [draft PR #4](https://github.com/engrken/ECE-Tycoon/pull/4) against `cloud-save-foundation`. It remains unmerged and mergeable; the current v1.0.9 APK does not include this feature.
-- Changes are isolated on `feature/animated-production-floor`, based on `cloud-save-foundation`. The implementation has been source-reviewed, but no app TypeScript check, systems suite, Expo Doctor, physical-device QA, or Android build has been run for this branch. The last v1.0.9 APK is still reported to stop at startup; that release-blocking issue has not been diagnosed without device crash logs.
+- Changes are isolated on `feature/animated-production-floor`, based on `cloud-save-foundation`. The implementation has been source-reviewed, but no app TypeScript check, systems suite, Expo Doctor, Android build, or animation-specific device QA has been run for this branch. The startup crash was subsequently traced to a getter-only Expo Audio `playbackRate` property, fixed through `setPlaybackRate()` in PR #5, and the tester has confirmed the corrected app now launches on the Pixel 8 emulator.
 - No GitHub Actions workflow, EAS operation, paid service, build, deployment, store submission, or merge was triggered.
 
 ## 2026-12-25 — Resolve tester-build TypeScript errors in Play billing and GameSheet scope
@@ -808,3 +808,13 @@
 
 
 - One-shot reproducibility hardening after run #51732900421: pinned the Expo Doctor invocation to the exact `1.21.9` version observed in that run (`npx --yes expo-doctor@1.21.9`) rather than allowing `npx` to resolve an unpinned latest release. The next manual workflow run will therefore use the same Doctor version when checking the corrected Expo config.
+
+
+## 2026-12-25 — Follow up animated-floor work after resolving Android startup crash
+
+- Confirmed the earlier startup failure was separate from the animated-floor feature. PR #5 fixed the Expo Audio setter crash, and the tester reports that the corrected APK now opens on the Pixel 8 emulator.
+- Re-reviewed the pending production-floor scene: all 15 facility production configurations have four stations; all sector-specific station equipment IDs exist in both the equipment catalog and artwork map; all five sectors have artwork.
+- Verified that worker, conveyor, and workstation animation loops have cleanup handlers, and the Floor scene is conditionally rendered so leaving the Floor tab unmounts it and stops those loops.
+- The animated-floor source remains unvalidated by the full app TypeScript check, 57-scenario systems suite, Expo Doctor, Android build, and feature-specific device QA. These remain the next acceptance gates; no claim of a completed gameplay-performance test is made.
+- The earlier startup-crash notes in this entry are historical and are superseded by the PR #5 fix and successful Pixel 8 emulator launch.
+- No GitHub Actions workflow was dispatched or rerun, no APK/AAB was built, no EAS operation or deployment occurred, no paid resource was used, and no merge was performed as part of this follow-up.
