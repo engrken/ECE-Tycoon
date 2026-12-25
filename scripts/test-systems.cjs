@@ -189,7 +189,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
     prestigeCount: 2, runLifetimeCredits: 6500,
     unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'], activeFacilityId: 'diagnostic-bay',
     upgradeLevels: { 'dispatch-speed': 4 }, rdLevels: { 'rd-automation': 3 },
-    boostEndsAt: 111, speedBoostEndsAt: 222, batchProgress: 33,
+    boostEndsAt: 111, speedBoostEndsAt: 222, batchProgress: 13, // Valid in-flight progress below the current 24-slot dispatch capacity.
     patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
     countryCampaigns: { 'south-korea': legacyKorea }
   });
@@ -204,6 +204,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
   assert.equal(migrated.countryCampaigns['south-korea'].campaignPlaySeconds, 0);
   assert.equal(migrated.countryCampaigns['south-korea'].credits, 800);
   assert.deepEqual(migrated.countryCampaigns['south-korea'].upgradeLevels, { 'dispatch-speed': 2 });
+  assert.equal(migrated.batchProgress, 13, 'legacy in-flight progress below capacity should be preserved');
 });
 test('schema v7 migration retains independent Patent Trees in saved country snapshots', () => {
   const migrated = migrationModule.migrateSave({
@@ -294,7 +295,7 @@ test('income modifiers stack only from owned and assigned player assets', () => 
   });
   const equipped = economyState({ equipmentIds: ['dmm'] });
   assert.ok(Math.abs(economyModule.incomePerMinute(staffed, 1000) - 12.4608) < 1e-9);
-  assert.equal(economyModule.incomePerMinute(equipped, 1000), 12.6);
+  assert.ok(Math.abs(economyModule.incomePerMinute(equipped, 1000) - 12.6) < 1e-9);
   assert.ok(economyModule.incomePerMinute(base, 1000) < economyModule.incomePerMinute(staffed, 1000));
 });
 
@@ -328,7 +329,8 @@ test('offline earnings do not apply a timed boost that expired before the absenc
   const twoHours = 2 * 60 * 60 * 1000;
   const game = economyState({ boostEndsAt: start - 1 });
   const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
-  assert.equal(result.credits, 12 * 2);
+  // The boost expired before the two-hour absence, so base income is earned for 120 minutes.
+  assert.equal(result.credits, 12 * 120);
 });
 
 test('offline earnings respect the 8-hour or 24-hour cap before calculating production', () => {
@@ -359,7 +361,7 @@ test('Patent Tree and Patent Credits income bonuses remain explicit multipliers'
   const localYield = economyState({ patentNodes: ['base-yield'] });
   const unspentCredits = economyState({ patentCredits: 2 });
   assert.equal(economyModule.incomePerMinute(localYield, 1000), 15);
-  assert.equal(economyModule.incomePerMinute(unspentCredits, 1000), 14.4);
+  assert.ok(Math.abs(economyModule.incomePerMinute(unspentCredits, 1000) - 14.4) < 1e-9);
   assert.equal(economyModule.incomePerMinute(noPatent, 1000), 12);
 });
 
