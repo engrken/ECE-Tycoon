@@ -88,18 +88,18 @@ jobs:
 
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$SDK_ROOT" || { echo "::error::Android SDK path is not configured on this runner"; exit 1; }
-          BUILD_TOOLS_VERSION="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' | sort -V | tail -n 1)"
+          BUILD_TOOLS_VERSION="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n 1)"
           BUILD_TOOLS="$SDK_ROOT/build-tools/$BUILD_TOOLS_VERSION"
           test -x "$BUILD_TOOLS/apksigner"
           test -x "$BUILD_TOOLS/aapt"
 
           mkdir -p tester-apk-output
-          printf 'Source branch: %s\\nSource commit: %s\\nSigning: Expo debug/test key\\n' "$ECE_TYCOON_SOURCE_BRANCH" "$ECE_TYCOON_SOURCE_COMMIT" > tester-apk-output/source-revision.txt
+          printf 'Source branch: %s\nSource commit: %s\nSigning: Expo debug/test key\n' "$ECE_TYCOON_SOURCE_BRANCH" "$ECE_TYCOON_SOURCE_COMMIT" > tester-apk-output/source-revision.txt
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee tester-apk-output/apk-metadata.txt
           grep -F "name='com.benchtofab.ecetycoon'" tester-apk-output/apk-metadata.txt
           grep -F "versionCode='5' versionName='1.0.9'" tester-apk-output/apk-metadata.txt
 
-          unzip -l "$APK" | grep -E 'assets/index\\.android\\.bundle|assets/index\\.bundle' >/dev/null
+          unzip -l "$APK" | grep -E 'assets/index\.android\.bundle|assets/index\.bundle' >/dev/null
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee tester-apk-output/apk-signature.txt
 
           cp "$APK" tester-apk-output/bench-to-fab-v1.0.9-test.apk
