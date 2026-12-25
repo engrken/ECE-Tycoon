@@ -298,6 +298,7 @@ function DispatchLotTray({
   const pressPulse = useRef(new Animated.Value(0)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const slotCount = Math.max(1, Math.min(24, Math.round(boardsPerBatch)));
+  const boardsPerSlot = Math.ceil(boardsPerBatch / slotCount);
   const filledSlots = celebrating ? slotCount : Math.floor(clamp(progressFraction, 0, 0.9999) * slotCount);
   const displayedBoards = celebrating ? boardsPerBatch : Math.min(boardsPerBatch, Math.floor(clamp(progressFraction, 0, 0.9999) * boardsPerBatch));
 
@@ -346,7 +347,7 @@ function DispatchLotTray({
           </View>
           <View style={styles.trayRight}>
             <Text style={styles.trayStatus}>{celebrating ? 'LOT SHIPPED' : 'READY FOR QA RELEASE'}</Text>
-            <Text style={styles.trayTap}>TAP · LOT STATUS</Text>
+            <Text style={styles.trayTap}>{boardsPerSlot > 1 ? boardsPerSlot + " BOARDS / SLOT" : "TAP · LOT STATUS"}</Text>
           </View>
         </View>
         <View style={styles.slotGrid}>
