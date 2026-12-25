@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_tester_build:
-        description: "Approve one source-validation and Android tester APK build on cloud-save-foundation."
+        description: "Approve one tester APK build. Dispatch from main; the workflow checks out cloud-save-foundation as the game source."
         required: true
         type: boolean
         default: false
@@ -18,13 +18,23 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ inputs.confirm_tester_build == true && github.ref == 'refs/heads/cloud-save-foundation' }}
+    if: ${{ inputs.confirm_tester_build == true && github.ref == 'refs/heads/main' }}
     name: Validate and build internal Android APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - name: Check out source
+      - name: Check out Philippines-first game source
         uses: actions/checkout@v7.0.1
+        with:
+          ref: cloud-save-foundation
+          persist-credentials: false
+
+      - name: Record game source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ECE_TYCOON_SOURCE_BRANCH=cloud-save-foundation" >> "$GITHUB_ENV"
+          echo "ECE_TYCOON_SOURCE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v7.1.0
@@ -77,6 +87,7 @@ jobs:
           test -x "$BUILD_TOOLS/aapt"
 
           mkdir -p tester-apk-output
+          printf 'Source branch: %s\nSource commit: %s\n' "$ECE_TYCOON_SOURCE_BRANCH" "$ECE_TYCOON_SOURCE_COMMIT" > tester-apk-output/source-revision.txt
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee tester-apk-output/apk-metadata.txt
           grep -F "name='com.benchtofab.ecetycoon'" tester-apk-output/apk-metadata.txt
           grep -F "versionCode='5' versionName='1.0.9'" tester-apk-output/apk-metadata.txt
