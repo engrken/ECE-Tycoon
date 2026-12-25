@@ -827,3 +827,14 @@
 - Current merged source still needs app TypeScript, all 57 systems tests, Expo Doctor, Android prebuild, a new manual APK build, and emulator/physical-device acceptance. No new workflow or build was triggered as part of this merge.
 - No EAS operation, deployment, paid service, AAB build, Play Console upload, or merge into `main` was performed.
 
+## 2026-12-25 — Circular serpentine workcell and dynamic dispatch tray
+
+- Replaced the earlier four rectangular station panels inside `ProductionFloorScene` with a 2×2 serpentine pipeline: Diagnostics → Rework → Calibration → Final QA. The surrounding Floor HUD, boost controls, upgrade content, career bar, and bottom navigation are unchanged.
+- Added reusable circular worker nodes with a 40-segment radial progress ring, assigned team-engineer portrait, role fallback icon, status badge, active/complete/waiting states, press bounce, and ripple. Role mapping follows the game roster: Diagnostics, Supply, Lead, QA.
+- Each ring projects one quarter of the existing global batch progress. The app still has one authoritative `batchProgress` field; no independent worker/station queues, persistent state, or new economy were added.
+- Added incoming queue dots, three moving PCB tokens, dashed/chevron S-curve guides, and a dispatch tray. Unit Paths controls only guide visibility; PCB token movement continues when the setting is off. Token speed reflects current production upgrades and Speed ×2 state.
+- The dispatch tray uses the actual dynamic `boardsPerBatch()` value (12 at the starting Garage Bench, adjusted by the existing capacity and Auto-Testing Jigs progression), fills from global batch progress, and celebrates real `totalDispatches` changes with the existing batch payout and +18 XP label.
+- Node taps call the existing `processStation()` action and preserve the current 5% base / up to 10% Rush Diagnostics progress and global 4-second cooldown. The proposed +18% tap amount was not added because that would change the established balance.
+- Used React Native's existing `Animated` implementation and Expo Haptics already installed in the app. No `react-native-svg`, Reanimated, or other dependency was added. No `setState` call runs on animation frames; state updates are limited to layout, reduced-motion preference, and dispatch events. Continuous loops are stopped on backgrounding, reduced-motion, or component unmount.
+- Full local TypeScript check and device visual/performance testing remain pending. The repository has no lint script or ESLint dependency, so no lint command was available without introducing a new dependency. No Actions workflow, APK/AAB build, EAS operation, deployment, paid service, or Play submission was triggered.
+
