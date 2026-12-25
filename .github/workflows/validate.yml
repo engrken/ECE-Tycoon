@@ -47,6 +47,9 @@ jobs:
       - name: App TypeScript typecheck
         run: npm run typecheck
 
+      - name: Run deterministic gameplay and save regression suite
+        run: npm run test:systems
+
       - name: Expo Doctor
         run: npm run doctor
 
