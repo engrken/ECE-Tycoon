@@ -81,6 +81,7 @@ function WorkerStationNode({
   const pressScale = useRef(new Animated.Value(1)).current;
   const ripple = useRef(new Animated.Value(0)).current;
   const completionFlash = useRef(new Animated.Value(0)).current;
+  const ringProgress = useRef(new Animated.Value(progress)).current;
   const previousComplete = useRef(isComplete);
 
   useEffect(() => {
@@ -101,6 +102,21 @@ function WorkerStationNode({
     badge.start();
     return () => { breathing.stop(); badge.stop(); };
   }, [appActive, reducedMotion, isActive, breath, badgePulse]);
+
+  useEffect(() => {
+    if (!appActive || reducedMotion) {
+      ringProgress.setValue(progress);
+      return;
+    }
+    const animation = Animated.timing(ringProgress, {
+      toValue: clamp(progress, 0, 100),
+      duration: 860,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [progress, appActive, reducedMotion, ringProgress]);
 
   useEffect(() => {
     if (isComplete && !previousComplete.current && appActive && !reducedMotion) {
@@ -126,8 +142,7 @@ function WorkerStationNode({
   const rippleOpacity = ripple.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.52, 0] });
   const status = isComplete ? 'COMPLETE' : isActive ? 'WORKING' : 'WAITING FOR INPUT';
   const statusColor = isActive ? accent : isComplete ? '#15803D' : '#8291A3';
-  const litSegments = Math.round(clamp(progress, 0, 100) / 100 * RING_SEGMENTS);
-  const ringColor = isActive || isComplete ? accent : '#AAB7C5';
+  const ringColor = accent;
 
   const handlePress = () => {
     if (!reducedMotion) {
@@ -153,17 +168,30 @@ function WorkerStationNode({
               const angle = segment / RING_SEGMENTS * Math.PI * 2 - Math.PI / 2;
               const left = RING_CENTER + Math.cos(angle) * RING_RADIUS - 2;
               const top = RING_CENTER + Math.sin(angle) * RING_RADIUS - 3.5;
-              const filled = segment < litSegments;
-              return <View key={segment} style={[
-                styles.ringSegment,
-                {
-                  left,
-                  top,
-                  backgroundColor: filled ? ringColor : '#DCE5ED',
-                  opacity: isActive || isComplete ? 1 : 0.62,
-                  transform: [{ rotate: (segment / RING_SEGMENTS * 360 + 90) + 'deg' }]
-                }
-              ]} />;
+              const segmentStart = segment / RING_SEGMENTS * 100;
+              const segmentEnd = (segment + 1) / RING_SEGMENTS * 100;
+              const inputRange = segment === 0
+                ? [0, segmentEnd]
+                : [segmentStart - 0.001, segmentStart, segmentEnd];
+              const outputRange = segment === 0 ? [0, 1] : [0, 0, 1];
+              const fillOpacity = ringProgress.interpolate({
+                inputRange,
+                outputRange,
+                extrapolate: 'clamp'
+              });
+              return (
+                <View key={segment} style={[
+                  styles.ringSegment,
+                  {
+                    left,
+                    top,
+                    backgroundColor: '#DCE5ED',
+                    transform: [{ rotate: (segment / RING_SEGMENTS * 360 + 90) + 'deg' }]
+                  }
+                ]}>
+                  <Animated.View style={[styles.ringSegmentFill, { backgroundColor: ringColor, opacity: fillOpacity }]} />
+                </View>
+              );
             })}
             </Animated.View>
             <Animated.View pointerEvents="none" style={[styles.completeGlow, { borderColor: accent, opacity: flashOpacity }]} />
@@ -603,7 +631,8 @@ const styles = StyleSheet.create({
   ringWrap: { width: RING_SIZE, height: RING_SIZE, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
   ringTicksWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   completeGlow: { position: 'absolute', width: 68, height: 68, borderRadius: 36, borderWidth: 3 },
-  ringSegment: { position: 'absolute', width: 4, height: 7, borderRadius: 3 },
+  ringSegment: { position: 'absolute', width: 4, height: 7, borderRadius: 3, overflow: 'hidden' },
+  ringSegmentFill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 3 },
   avatarDisc: {
     width: 56,
     height: 56,
