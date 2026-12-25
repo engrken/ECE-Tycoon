@@ -89,6 +89,10 @@ jobs:
 
       - name: Build signed Android App Bundle
         working-directory: android
+        env:
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:bundleRelease
@@ -130,7 +134,7 @@ jobs:
           unzip -l "$AAB" | grep -F "base/manifest/AndroidManifest.xml" >/dev/null
           unzip -l "$AAB" | grep -E "base/assets/index\.android\.bundle|base/assets/index\.bundle" >/dev/null
 
-          jarsigner -verify -verbose "$AAB" > tester-aab-output/jarsigner-verification.txt
+          jarsigner -verify -verbose "$AAB" > tester-aab-output/jarsigner-verification.txt 2>&1
           grep -F "jar verified." tester-aab-output/jarsigner-verification.txt
           keytool -printcert -jarfile "$AAB" | tee tester-aab-output/upload-certificate.txt
 
