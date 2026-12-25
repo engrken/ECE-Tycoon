@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useIAP, getAvailablePurchases, type Purchase } from 'expo-iap';
 import {
   ActivityIndicator, Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable,
-  Image, ImageBackground, ScrollView, StyleSheet, Text, View, type ImageSourcePropType
+  Image, ScrollView, StyleSheet, Text, View, type ImageSourcePropType
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
