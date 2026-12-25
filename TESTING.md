@@ -119,7 +119,7 @@ The current regression suite checks:
 - invalid/planned active-country IDs fall back to the Philippines; and
 - future save versions fail closed.
 
-This test command is manual and local-only. It is not added to any automatically triggered workflow and has not been run as part of this change. Physical-device acceptance remains separate.
+This test command is manual and local-only. It is not added to any automatically triggered workflow and has not been run as part of this change. The current harness contains 57 authored scenarios. Physical-device acceptance remains separate.
 
 
 - With the Auto-Unlock Upgrades Patent Tree node unlocked, switching from the Philippines to another playable country must pause the first country's automation timer and resume it at its saved interval when returning. Fractional or delayed tick intervals should trigger each elapsed 15-second boundary once, not miss or double-trigger intervals.
@@ -127,7 +127,7 @@ This test command is manual and local-only. It is not added to any automatically
 
 ## Core gameplay math checks
 
-The same local `npm run test:systems` command also validates deterministic economy and progression rules: facility income, team/equipment multipliers, timed boost expiry, Patent Tree/patent-credit yield, production speed, manual station progress, R&D discounts, batch payouts, gacha odds and roll boundaries, equipment rarity classification, engineer mastery, daily login milestones, and career-rank thresholds. Daily login rewards must remain finite for malformed or extreme inputs. These checks do not change balance values or access backend services.
+The same local `npm run test:systems` command also validates deterministic economy and progression rules: facility income, team/equipment multipliers, timed boost expiry, Patent Tree/patent-credit yield, production speed, manual station progress, R&D discounts, batch payouts, gacha odds and roll boundaries, equipment rarity classification, engineer mastery, daily login milestones, and career-rank thresholds. Numeric-safety coverage verifies that currency/reward additions saturate at the save validator's safe-number ceiling, non-finite rewards do not corrupt a save, delayed foreground ticks are bounded, and progression purchases stop at the shared 5,000-level save limit. Daily login rewards must remain finite for malformed or extreme inputs. These checks do not change balance values or access backend services.
 
 - Tape-Out below the campaign's current threshold must be rejected; the threshold scales by 2.5 for each completed Tape-Out.
 - A successful Tape-Out must award the calculated Patent Credits, reset the national facilities/upgrades/R&D/batch progress to Garage Bench, preserve the national Patent Tree and automation clock, and keep player-wide career/collection/settings intact.
