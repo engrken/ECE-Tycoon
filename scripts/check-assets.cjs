@@ -179,6 +179,7 @@ const engineerCount = assertMapMatchesCatalog('ENGINEER_ARTWORK', engineerIds);
 const equipmentCount = assertMapMatchesCatalog('EQUIPMENT_ARTWORK', equipmentIds);
 const facilityCount = assertMapMatchesCatalog('FACILITY_ARTWORK', facilityIds);
 const sectorCount = assertMapMatchesCatalog('SECTOR_ARTWORK', sectorIds);
+const floorCount = assertMapMatchesCatalog('FLOOR_ARTWORK', sectorIds);
 const roleCount = assertMapMatchesCatalog('ROLE_ARTWORK', roleIds);
 
 if (errors.length > 0) {
@@ -190,7 +191,7 @@ if (errors.length > 0) {
     'Artwork manifest check passed: ' + imports.length + ' local PNG imports; ' +
     engineerCount + ' engineers; ' + equipmentCount + ' equipment items; ' +
     facilityCount + ' facilities; ' +
-    sectorCount + ' sectors; ' + roleCount + ' role badges.'
+    sectorCount + ' sectors; ' + floorCount + ' floor environments; ' + roleCount + ' role badges.'
   );
   console.log('Visual appearance and in-app rendering still require human review.');
 }

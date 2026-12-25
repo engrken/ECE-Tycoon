@@ -484,6 +484,13 @@ export function ProductionFloorScene(props: Props) {
         </View>
       </View>
 
+      <Image
+        source={ARTWORK.floors[sector] || ARTWORK.floors[1]}
+        style={styles.environment}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
+
       <View style={styles.workcell} onLayout={handleWorkcellLayout}>
         <View style={styles.pipelineRow}>
           <WorkerStationNode
@@ -593,6 +600,12 @@ const styles = StyleSheet.create({
     padding: 9,
     gap: 8,
     overflow: 'hidden'
+  },
+  environment: {
+    width: '100%',
+    height: undefined,
+    aspectRatio: 4,
+    borderRadius: 10
   },
   incomingStrip: {
     minHeight: 34,

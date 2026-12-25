@@ -34,6 +34,8 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 - Integrate into the Facilities node cards and selected-facility detail panel without changing unlock order, prices, passive income, or sector requirements.
 
 ### P4 — Production-floor environments and station feedback
+**Art update: five 1080x270 sector environment bands (`assets/floor/`, `scripts/generate_floor.py`) now show above the workcell; APK and device visual QA still pending. The notes below about a floor sector illustration predate this.**
+
 **Status: phase 1 merged; circular serpentine pipeline upgrade implemented on `feat/circular-serpentine-workcell` and awaiting APK validation.**
 - The live Floor scene now changes its color treatment and sector illustration for repair, PCB assembly, RF/Comms, embedded/IoT, and semiconductor-fab facilities.
 - The workcell now uses a 2×2 serpentine line with four circular worker nodes. Each node shows the assigned team engineer portrait or a role-icon fallback, a 40-segment radial stage-progress ring, status badge, and tap-to-boost feedback.
@@ -44,7 +46,7 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 - Keep production, batch capacity, dispatch/payout rules, and station cooldown in the existing game store/economy. Animation must remain visual-only and lightweight React Native; do not bake UI text into artwork.
 
 ### P5 — Semiconductor fabrication environment
-**Status: pending.**
+**Status: cleanroom floor band and new sector-five badge integrated; device visual QA still pending.**
 - Build a cleanroom-focused wafer-fab scene with wafer carriers, lithography track, photomask alignment, etch, metrology, automated probing, and packaging cues.
 - Show only machinery and process stages that match implemented progression/data.
 - Reuse the same art language and performance budget as the other sector scenes.

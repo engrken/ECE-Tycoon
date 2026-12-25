@@ -99,6 +99,12 @@ import facilityIotPlant from '../../assets/facilities/iot-plant.png';
 import facilitySensorFoundry from '../../assets/facilities/sensor-foundry.png';
 import facilityWaferFab from '../../assets/facilities/wafer-fab.png';
 
+import floor1 from '../../assets/floor/floor_1.png';
+import floor2 from '../../assets/floor/floor_2.png';
+import floor3 from '../../assets/floor/floor_3.png';
+import floor4 from '../../assets/floor/floor_4.png';
+import floor5 from '../../assets/floor/floor_5.png';
+
 export const ENGINEER_ARTWORK:Record<string,ImageSourcePropType>={mika:eng01,enzo:eng02,aya:eng03,noah:eng04,bea:eng05,raf:eng06,lex:eng07,sam:eng08,kit:eng09,toni:eng10,jules:eng11,rei:eng12,camila:eng13,luis:eng14,priya:eng15,theo:eng16};
 export const EQUIPMENT_ARTWORK:Record<string,ImageSourcePropType>={
  'soldering-iron':bench01,dmm:bench02,'hot-air':bench03,'logic-analyzer':bench04,oscilloscope:bench05,'thermal-camera':bench06,
@@ -110,6 +116,7 @@ export const SECTOR_ARTWORK:Record<number,ImageSourcePropType>={1:sector1,2:sect
 export const FACILITY_ARTWORK:Record<string,ImageSourcePropType>={
  'garage-bench':facilityGarageBench,'diagnostic-bay':facilityDiagnosticBay,'phone-repair':facilityPhoneRepair,'audio-amp':facilityAudioAmp,'psu-lab':facilityPsuLab,'plc-workshop':facilityPlcWorkshop,'avionics-depot':facilityAvionicsDepot,'smt-line':facilitySmtLine,'reflow-hall':facilityReflowHall,'aoi-center':facilityAoiCenter,'rf-chamber':facilityRfChamber,'power-grid':facilityPowerGrid,'iot-plant':facilityIotPlant,'sensor-foundry':facilitySensorFoundry,'wafer-fab':facilityWaferFab
 };
+export const FLOOR_ARTWORK:Record<number,ImageSourcePropType>={1:floor1,2:floor2,3:floor3,4:floor4,5:floor5};
 export const ROLE_ARTWORK:Record<string,ImageSourcePropType>={Lead:roleLead,Diagnostics:roleDiagnostics,Supply:roleSupply,QA:roleQa};
 const TASK_ICONS:Record<string,ImageSourcePropType>={dispatch:taskBatch,inspect:taskInspect,play:taskTime,upgrade:taskUpgrade,research:taskRd,collect:taskCards};
 export const UI_ARTWORK={navShop,navFacilities,navFloor,navRd,navTeam,boostBonus,boostIncome,boostSpeed,hudRankings,hudSettings,hudTasks,iconCheck,iconLock,taskIcons:TASK_ICONS};
@@ -117,4 +124,4 @@ export const CURRENCY_ARTWORK={credits:credit,gems:gem,patent,wildcard};
 export const GACHA_ARTWORK={hireBasic,hirePremium,equipmentBasic,equipmentPremium};
 export const BANNER_ARTWORK:Record<string,ImageSourcePropType>={'no-forced-ads':bannerNoAds,'double-income':bannerDoubleIncome,'master-engineers':bannerEngineersPack,'lab-grant':bannerLabGrant,'tape-out':bannerTapeOut};
 export const BACKGROUND_ARTWORK={floorTile,campusMap};
-export const ARTWORK={engineers:ENGINEER_ARTWORK,equipment:EQUIPMENT_ARTWORK,sectors:SECTOR_ARTWORK,facilities:FACILITY_ARTWORK,roles:ROLE_ARTWORK,ui:UI_ARTWORK,currency:CURRENCY_ARTWORK,gacha:GACHA_ARTWORK,banners:BANNER_ARTWORK,backgrounds:BACKGROUND_ARTWORK};
+export const ARTWORK={engineers:ENGINEER_ARTWORK,equipment:EQUIPMENT_ARTWORK,sectors:SECTOR_ARTWORK,facilities:FACILITY_ARTWORK,floors:FLOOR_ARTWORK,roles:ROLE_ARTWORK,ui:UI_ARTWORK,currency:CURRENCY_ARTWORK,gacha:GACHA_ARTWORK,banners:BANNER_ARTWORK,backgrounds:BACKGROUND_ARTWORK};
