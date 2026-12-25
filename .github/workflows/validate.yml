@@ -77,9 +77,6 @@ jobs:
       - name: Expo Doctor
         run: npm run doctor
 
-      - name: Generate Android native project
-        run: npm run prebuild:android
-
       - name: Verify Play upload signing secrets and materialize keystore
         shell: bash
         env:
@@ -100,6 +97,9 @@ jobs:
           chmod 600 "$KEYSTORE_PATH"
           keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_UPLOAD_STORE_PASSWORD" -alias "$ANDROID_UPLOAD_KEY_ALIAS" >/dev/null
           echo "ANDROID_UPLOAD_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Generate Android native project
+        run: npm run prebuild:android
 
       - name: Build signed Android App Bundle
         working-directory: android
