@@ -765,3 +765,13 @@
 
 
 - Follow-up workflow audit confirmed the generated keystore path is exported to later steps through `GITHUB_ENV`, and the three Gradle-consumed signing values are explicitly injected into the bundle step (the base64 keystore itself is not forwarded after materialization). The AAB signer fingerprint is compared with the selected keystore certificate before artifact upload. Main and development workflow copies are byte-identical and remain manual-only.
+
+
+## 2026-12-25 — Prioritize direct-install APK smoke testing before Google Play AAB
+
+- Added a separate manual-only `.github/workflows/test-apk.yml` workflow on both `main` and `cloud-save-foundation`. It always checks out `cloud-save-foundation`, requires the default-false `confirm_apk_smoke_test` checkbox, and has no push/PR/schedule/release triggers.
+- The APK workflow runs artwork validation, the full app TypeScript check, the 57-scenario gameplay/save harness, Expo Doctor, Android prebuild, Gradle `:app:assembleRelease`, package/version/embedded-bundle checks, `apksigner verify`, and uploads a three-day `bench-to-fab-v1.0.9-test-apk` artifact. It uses a standard GitHub-hosted `ubuntu-24.04` runner, no EAS, no paid runner, no Play secrets, and no Play Console publish/upload action.
+- Hardened `withPlayUploadSigning`: without a materialized Play upload-key path it explicitly keeps the release APK variant on `signingConfigs.debug`; with the path present it configures the release AAB variant to use `signingConfigs.release`. The AAB workflow now materializes the registered upload keystore before Expo prebuild so the config plugin can correctly select the Play key. Debug build signing is preserved in both branches.
+- Exercised the config plugin against a Gradle fixture for both modes: APK mode produced one debug signing assignment, no Play keystore reference, and balanced Gradle braces; AAB mode injected the upload keystore and selected release signing while leaving the debug variant on its debug key.
+- Added `npm run build:apk` alongside the later `build:aab` script. Updated TESTING.md and DEVELOPMENT_TIMELINE.md so direct APK installation/device QA is the next gate and Play AAB upload is deferred until APK acceptance.
+- The previous Actions run passed artwork validation and app `tsc --noEmit`, then failed in the systems harness with TS5112. The harness fix (`--ignoreConfig`) is committed, but the full systems suite and this APK workflow have not yet been executed against the current commit. No APK/AAB artifact exists. No workflow dispatch/rerun, EAS command, Android build, Play Console operation, deployment, merge of PR #1, or paid resource use was performed.
