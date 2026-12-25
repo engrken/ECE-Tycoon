@@ -126,7 +126,6 @@ export function GameApp(){
     connected:iapConnected,products:iapProducts,fetchProducts:iapFetchProducts,
     requestPurchase:iapRequestPurchase,finishTransaction:iapFinishTransaction,reconnect:iapReconnect,
   }=useIAP({
-    autoFinishTransactions:false,
     onPurchaseSuccess:(purchase)=>setIncomingPurchase(purchase),
     onPurchaseError:(error)=>{setIapBusy(false);notify(error.message||'Google Play purchase was cancelled or failed.');},
     onError:(error)=>notify(error.message||'Google Play billing is unavailable.'),
@@ -165,7 +164,8 @@ export function GameApp(){
         const verification=await verifyGooglePlayPurchase(purchase);
         if(!verification.verified)continue;
         verifiedPerks.push(...verification.entitlements);
-        if(purchase.isAcknowledgedAndroid!==true)toAcknowledge.push(purchase);
+        const isAcknowledged = 'isAcknowledgedAndroid' in purchase && purchase.isAcknowledgedAndroid === true;
+        if(!isAcknowledged)toAcknowledge.push(purchase);
       }
       if(verifiedPerks.length>0){
         await useGameStore.getState().applyVerifiedEntitlements(verifiedPerks);
@@ -240,7 +240,8 @@ export function GameApp(){
         }
         await useGameStore.getState().applyVerifiedEntitlements(verification.entitlements);
         entitlementSaved=true;
-        if(incomingPurchase.isAcknowledgedAndroid!==true){
+        const isAcknowledged = 'isAcknowledgedAndroid' in incomingPurchase && incomingPurchase.isAcknowledgedAndroid === true;
+        if(!isAcknowledged){
           await iapFinishTransaction({purchase:incomingPurchase,isConsumable:false});
         }
         if(active)notify('Purchase verified and activated.');
@@ -428,7 +429,7 @@ export function GameApp(){
       <Text style={S.sub}>Prices come directly from Google Play for this account and region. Purchases activate only after server verification.</Text>
       {ENABLE_PLAY_BILLING&&!iapConnected&&<Btn title={iapReconnectBusy?'RECONNECTING TO GOOGLE PLAY…':'RETRY GOOGLE PLAY CONNECTION'} kind="soft" disabled={iapReconnectBusy} onPress={()=>void retryPlayStoreConnection()}/>}
       {SHOP_OFFERS.map(offer=>{
-        const product=iapProducts.find(item=>item.id===offer.productId&&item.store==='google');
+        const product=iapProducts.find(item=>item.id===offer.productId&&item.platform==='android');
         const owned=game.ownedPerks.includes(offer.id);
         const price=product?.displayPrice;
         const enabled=ENABLE_PLAY_BILLING&&iapConnected&&iapBillingReady&&Boolean(product)&&!iapBusy&&!iapRestoreBusy&&!owned;
@@ -463,11 +464,11 @@ export function GameApp(){
     <View style={{flex:1}}>{hydrated?content:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><ActivityIndicator color={C.blue}/><Text style={S.sub}>Opening your workshop…</Text></View>}</View>
     <View style={S.dock}>{TABS.map(t=><Pressable key={t.id} onPress={()=>setTab(t.id)} style={[S.tab,tab===t.id&&S.tabActive]}><Image source={t.artwork} style={{width:25,height:25}} resizeMode="contain"/><Text style={[S.tabText,tab===t.id&&{color:C.blue}]}>{t.label}</Text></Pressable>)}</View>
     {!!notice&&<View style={{position:'absolute',bottom:72,alignSelf:'center',backgroundColor:C.ink,paddingHorizontal:16,paddingVertical:10,borderRadius:20}}><Text style={{color:'#fff',fontWeight:'800',fontSize:11}}>{notice}</Text></View>}
-    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} offlineElapsedMs={offlineElapsedMs} reveal={reveal} notify={notify} rewardPolicyLabel={rewardPolicyLabel} rewardOffline={()=>void reward('offline')} tutorialStep={tutorialStep} setTutorialStep={setTutorialStep}/>
+    <GameSheet modal={modal} setModal={setModal} game={game} offline={offline} offlineElapsedMs={offlineElapsedMs} reveal={reveal} notify={notify} rewardPolicyLabel={rewardPolicyLabel} rewardOffline={()=>void reward('offline')} tutorialStep={tutorialStep} setTutorialStep={setTutorialStep} hasNoAdsEntitlement={hasNoAdsEntitlement} noAdsClaimsRemaining={noAdsClaimsRemaining} restorePlayPurchases={restorePlayPurchases} iapRestoreBusy={iapRestoreBusy} iapConnected={iapConnected} iapBillingReady={iapBillingReady} iapBusy={iapBusy} iapStatus={iapStatus}/>
   </View></SafeAreaView>;
 }
 
-function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,rewardPolicyLabel,rewardOffline,tutorialStep,setTutorialStep}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;offlineElapsedMs:number;reveal:string;notify:(v:string)=>void;rewardPolicyLabel:string;rewardOffline:()=>void;tutorialStep:number;setTutorialStep:React.Dispatch<React.SetStateAction<number>>}){
+function GameSheet({modal,setModal,game,offline,offlineElapsedMs,reveal,notify,rewardPolicyLabel,rewardOffline,tutorialStep,setTutorialStep,hasNoAdsEntitlement,noAdsClaimsRemaining,restorePlayPurchases,iapRestoreBusy,iapConnected,iapBillingReady,iapBusy,iapStatus}:{modal:string|null;setModal:React.Dispatch<React.SetStateAction<string|null>>;game:GameState;offline:number;offlineElapsedMs:number;reveal:string;notify:(v:string)=>void;rewardPolicyLabel:string;rewardOffline:()=>void;tutorialStep:number;setTutorialStep:React.Dispatch<React.SetStateAction<number>>;hasNoAdsEntitlement:boolean;noAdsClaimsRemaining:number;restorePlayPurchases:(announce?:boolean)=>Promise<void>;iapRestoreBusy:boolean;iapConnected:boolean;iapBillingReady:boolean;iapBusy:boolean;iapStatus:string}){
   const [subtab,setSubtab]=useState('TASKS');
   const [cloudSession,setCloudSession]=useState<CloudSessionInfo|null>(null);
   const [cloudSessionLoadState,setCloudSessionLoadState]=useState<'checking'|'ready'|'error'>('checking');
