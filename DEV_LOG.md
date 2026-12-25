@@ -1,3 +1,10 @@
+## 2026-12-25 — Correct manual APK workflow dispatch/ref handling
+
+- Diagnosed skipped manual run `51726275202`: GitHub accepted the workflow dispatch from `main`, but the job skipped because the workflow incorrectly required the workflow ref itself to be `cloud-save-foundation`. Selecting the app branch in the Actions UI also fails because the workflow definition is intentionally present only on the default branch.
+- Updated `.github/workflows/validate.yml` on `main` to require the explicit confirmation checkbox and a dispatch from `main`, then check out `cloud-save-foundation` explicitly as the game source. The workflow records the checked-out source branch and commit in the APK artifact metadata.
+- Retained manual-only trigger, standard Ubuntu runner, full 57-scenario regression gate, Gradle APK verification, and no EAS/paid services. The workflow has not been dispatched again; no APK has been built.
+- Updated this tester guide and development timeline to instruct dispatch from `main`, with the app source pinned to `cloud-save-foundation`. No changes to gameplay source or `main` app implementation; only the workflow file on `main` was corrected.
+
 ## 2026-12-25 — Gate the initial tester APK on all gameplay regression scenarios
 
 - Strengthened PR #3's manual-only Android tester workflow to execute `npm run test:systems` after app TypeScript and before Expo Doctor/native compilation.
