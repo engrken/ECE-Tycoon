@@ -32,11 +32,12 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 - Integrate into the Facilities node cards and selected-facility detail panel without changing unlock order, prices, passive income, or sector requirements.
 
 ### P4 — Production-floor environments and station feedback
-**Status: phase 1 implemented on `feature/animated-production-floor-current-base`; richer scene art remains pending.**
+**Status: phase 1 merged; circular serpentine pipeline upgrade implemented on `feat/circular-serpentine-workcell` and awaiting APK validation.**
 - The live Floor scene now changes its color treatment and sector illustration for repair, PCB assembly, RF/Comms, embedded/IoT, and semiconductor-fab facilities.
-- Four animated floor-worker roles (Lead, Diagnostics, Supply, and QA) remain visible. An active hired engineer's portrait replaces the generic technician for that role; otherwise a generic floor technician is shown. The movement is a lightweight native-driver work loop, not a gameplay/stat simulation.
-- Each of the four workstations now displays sector-matched bundled equipment art and a pulsing machine/status cue. The active manufacturing stage follows the existing batch-progress value, and station taps still use the existing 4-second production-boost action.
-- When Unit Paths is enabled, three PCB panels move along the conveyor. The switch controls only this optional visual effect.
+- The workcell now uses a 2×2 serpentine line with four circular worker nodes. Each node shows the assigned team engineer portrait or a role-icon fallback, a 40-segment radial stage-progress ring, status badge, and tap-to-boost feedback.
+- The nodes project the one saved batch-progress value in four sequential quarters. This remains visual-only; production, payout, XP, dispatch, and the 4-second tap cooldown remain controlled by the existing game store.
+- Three PCB tokens move through the path. Unit Paths hides the dashed/chevron guides only; it does not stop token movement. Token speed follows production-upgrade multipliers and the active Speed ×2 boost.
+- The dispatch tray fills according to the real dynamic boards-per-batch value (12 at the starting Garage Bench) and flashes/pops only when the existing dispatch counter advances. No mock dispatch or separate queue is created.
 - The underlying floor-tile texture is still used as a subtle surface. Original full-scene facility environments, richer character/tool articulation, and detailed individual machine-cycle animations remain future art work.
 - Keep production, batch capacity, dispatch/payout rules, and station cooldown in the existing game store/economy. Animation must remain visual-only and lightweight React Native; do not bake UI text into artwork.
 

@@ -74,21 +74,36 @@ The workflow does **not** upload to Play Console, create a release, roll out a t
 
 **Later-release status:** No AAB has been built. The initial APK startup defect was fixed by PR #5, and the corrected APK was confirmed to launch on the Pixel 8 emulator. The animated production-floor phase 1 is now merged in PR #6. A fresh APK must first be built from the new merged source, then pass the gameplay/save and animated-floor device acceptance checklist. The Play AAB remains deferred until APK acceptance, Play versionCode review, and confirmation that the registered upload-key secrets are available. The workflow materializes the registered upload keystore only in the temporary runner, verifies its certificate against the AAB, and fails closed when secrets are missing; it never emits a debug-signed Play AAB.
 
-## Animated production-floor feature — phase 1 merged / fresh APK and QA pending
+## Animated production-floor feature — circular serpentine pipeline upgrade
 
-Phase 1 is merged into `cloud-save-foundation` through [PR #6](https://github.com/engrken/ECE-Tycoon/pull/6), merge commit `b5351708eb22adbc4395782bcaae0b3db7fd0d82`. The prior v1.0.9 APK artifact predates this merge and does not contain the complete animated-floor scene. A fresh APK from the current source is required before visual and performance acceptance.
+Phase 1 is merged into `cloud-save-foundation` through [PR #6](https://github.com/engrken/ECE-Tycoon/pull/6), merge commit `b5351708eb22adbc4395782bcaae0b3db7fd0d82`. This branch adds the circular worker-pipeline upgrade on top of that merged source; it is not yet included in an APK.
 
-For the next APK, verify:
-- [ ] The Floor shows Lead, Diagnostics, Supply, and QA technicians with subtle work-loop movement.
-- [ ] Assigning an owned engineer to a role replaces that role's generic technician with the correct engineer portrait; unassigned roles keep generic floor technicians.
-- [ ] Equipment images match the active sector: bench repair, PCB/EMS, RF/Comms, embedded/IoT, or semiconductor fab.
-- [ ] Machine indicators pulse and the highlighted process stage follows current batch progress.
-- [ ] Settings → Unit Paths controls the three moving PCB panels on the conveyor.
-- [ ] Tapping each workstation still gives the existing production boost and respects the 4-second cooldown.
-- [ ] Animations stay smooth on a mid-range Android phone and stop when leaving the Floor tab; monitor heat, battery, and memory during a longer session.
-- [ ] Idle income, batch payout, engineer boosts, batch capacity, country isolation, and save data are unchanged.
+### Design and source-of-truth rules
 
-These are pending acceptance checks, not completed device tests. The current Pixel 8 emulator launch confirmation applies to the PR #5 startup repair only; it does not constitute visual/performance acceptance of the PR #6 animated-floor feature.
+- The Floor workcell is arranged as a 2×2 serpentine flow: Diagnostics → Rework → Calibration → Final QA, ending at a dispatch lot tray.
+- Each circular node uses the currently assigned engineer portrait for its matching team role, with a role glyph fallback when unassigned. The node's radial segments and percentage project that stage's quarter of the existing batch progress.
+- The game still has one authoritative `batchProgress` value. The four nodes are a visual projection of that single batch; they do not create independent station queues, saved state, or new economic timers.
+- The dispatch tray fills from the same batch fraction and uses the actual dynamic `boardsPerBatch(game)` value. At the starting Garage Bench that is 12, while capacity and research upgrades can increase it.
+- Tapping any worker node calls the existing `processStation()` action, preserving its 5% base / up to 10% Rush Diagnostics boost and global 4-second cooldown. The brief's suggested +18% per-node action is intentionally not applied because it would change the existing game balance.
+- The tray payout uses the existing `batchPayout()` calculation and +18 XP dispatch award. Its celebration responds to the real `totalDispatches` counter.
+- `Unit Paths` hides only the dashed guide tracks; the visual PCB tokens continue moving. Native React Native `Animated` drives the loops. No SVG/Reanimated dependency was added.
+- App-background changes and reduced-motion preference stop the continuous loops; store background/offline calculations are unchanged.
+
+### Next APK acceptance checks
+
+- [ ] The four nodes render in the correct 2×2 serpentine order and use the Diagnostics, Supply, Lead, and QA engineer assignments respectively.
+- [ ] Assigned engineers show their actual team portraits; unassigned roles show the vector-style glyph fallback.
+- [ ] Each radial ring progresses clockwise through its quarter of the single batch's progress; completed nodes show COMPLETE, the active node shows WORKING, and later nodes show WAITING.
+- [ ] Three PCB tokens travel through the pipeline; their visual speed responds to production upgrades and the active Speed ×2 boost.
+- [ ] Unit Paths OFF removes dashed route guides but does not stop PCB movement.
+- [ ] The dispatch tray shows the correct dynamic board count (12 initially, increasing with upgrades), fills as batch progress advances, and briefly celebrates actual dispatches with the current payout and +18 XP.
+- [ ] Tapping any node animates the press and calls the existing station boost; verify the +5% base / up to +10% research bonus and the global 4-second cooldown.
+- [ ] Tapping the tray triggers only its visual ripple; it must not change progression or dispatch a batch.
+- [ ] Continuous animations stop when the app backgrounds or the Floor unmounts. With Android reduced-motion enabled, progress remains readable while pulsing/bouncing motion is suppressed.
+- [ ] Check 360px, 390px, and 430px portrait widths for clipped names, slot overflow, and overlap. Check a mid-range device for smoothness, heat, battery, and memory.
+- [ ] Idle income, batch payout, career XP, country isolation, batch capacity, save schema, and persistence are unchanged.
+
+These checks are pending. The Pixel 8 emulator launch confirmation applies to the PR #5 startup repair; it does not yet validate this newer circular-pipeline branch or its visual performance.
 
 ## Device testing and local save precautions
 
