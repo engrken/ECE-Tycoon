@@ -94,7 +94,7 @@ def _():
 @art('bench_02_digital_multimeter')
 def _():
     o = box(116, 58, 150, 252, GOLD, 18) + R(132, 76, 118, 74, '#DCFCE7', 6)
-    o += P('M150 98h16v18h-16zm0 18v18h16v-18M182 98h16v18h-16v18h16M214 98h16v36M214 116h16', w=5) + C(174, 134, 3, INK, 0)
+    o += ''.join(R(146 + i*24, 98, 16, 30, INK, 3, 0) for i in range(4)) + R(146, 136, 88, 6, GREY, 2, 0)
     o += C(191, 204, 40, NAVY) + P('M191 204L214 178', stroke=WHITE, w=9) + ''.join(C(x, y, 4, INK, 0) for x, y in [(140,188),(150,166),(232,166),(242,188),(140,224),(242,224)])
     o += jacks(156, 282, (CORAL, GREY, CORAL), 36)
     o += cable('M192 282C192 366 96 372 70 300', '#1F2333') + cable('M156 282C150 340 330 380 334 290', CORAL)

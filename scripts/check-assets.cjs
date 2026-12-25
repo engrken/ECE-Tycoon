@@ -8,6 +8,7 @@ const artworkFile = path.join(root, 'src', 'assets', 'artwork.ts');
 const engineersFile = path.join(root, 'src', 'data', 'engineers.ts');
 const equipmentFile = path.join(root, 'src', 'data', 'equipment.ts');
 const facilitiesFile = path.join(root, 'src', 'data', 'facilities.ts');
+const countriesFile = path.join(root, 'src', 'data', 'countries.ts');
 const errors = [];
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -28,6 +29,8 @@ const artwork = readSource(artworkFile, 'src/assets/artwork.ts');
 const engineers = readSource(engineersFile, 'src/data/engineers.ts');
 const equipment = readSource(equipmentFile, 'src/data/equipment.ts');
 const facilities = readSource(facilitiesFile, 'src/data/facilities.ts');
+
+const countries = readSource(countriesFile, 'src/data/countries.ts');
 
 const imports = [];
 const importPattern = /^import\s+([A-Za-z_$][\w$]*)\s+from\s+['"]([^'"]+)['"]\s*;?\s*$/gm;
@@ -168,6 +171,9 @@ function assertMapMatchesCatalog(name, expectedKeys) {
 const engineerIds = [...engineers.matchAll(/\bid:\s*'([^']+)'/g)].map(match => match[1]);
 const equipmentIds = [...equipment.matchAll(/^\s*\['([^']+)'/gm)].map(match => match[1]);
 const facilityIds = [...facilities.matchAll(/\bid:\s*'([^']+)'/g)].map(match => match[1]);
+// Only playable campaigns need art; planned countries are deferred on purpose.
+const playableCountryIds = [...countries.matchAll(/\bid:\s*'([^']+)'[^}]*?\bstatus:\s*'active'/g)].map(match => match[1]);
+if (playableCountryIds.length === 0) fail('Could not read a playable campaign in src/data/countries.ts.');
 const sectorBlock = facilities.match(/export const SECTORS\s*=\s*\[([\s\S]*?)\]\s*;/);
 const sectorIds = sectorBlock
   ? [...sectorBlock[1].matchAll(/\bid:\s*(\d+)/g)].map(match => match[1])
@@ -180,6 +186,7 @@ const equipmentCount = assertMapMatchesCatalog('EQUIPMENT_ARTWORK', equipmentIds
 const facilityCount = assertMapMatchesCatalog('FACILITY_ARTWORK', facilityIds);
 const sectorCount = assertMapMatchesCatalog('SECTOR_ARTWORK', sectorIds);
 const floorCount = assertMapMatchesCatalog('FLOOR_ARTWORK', sectorIds);
+const campaignCount = assertMapMatchesCatalog('CAMPAIGN_ARTWORK', playableCountryIds);
 const roleCount = assertMapMatchesCatalog('ROLE_ARTWORK', roleIds);
 
 if (errors.length > 0) {
@@ -191,7 +198,7 @@ if (errors.length > 0) {
     'Artwork manifest check passed: ' + imports.length + ' local PNG imports; ' +
     engineerCount + ' engineers; ' + equipmentCount + ' equipment items; ' +
     facilityCount + ' facilities; ' +
-    sectorCount + ' sectors; ' + floorCount + ' floor environments; ' + roleCount + ' role badges.'
+    sectorCount + ' sectors; ' + floorCount + ' floor environments; ' + campaignCount + ' campaigns; ' + roleCount + ' role badges.'
   );
   console.log('Visual appearance and in-app rendering still require human review.');
 }

@@ -838,3 +838,10 @@
 - Used React Native's existing `Animated` implementation and Expo Haptics already installed in the app. No `react-native-svg`, Reanimated, or other dependency was added. No `setState` call runs on animation frames; state updates are limited to layout, reduced-motion preference, and dispatch events. Continuous loops are stopped on backgrounding, reduced-motion, or component unmount.
 - Full local TypeScript check and device visual/performance testing remain pending. The repository has no lint script or ESLint dependency, so no lint command was available without introducing a new dependency. No Actions workflow, APK/AAB build, EAS operation, deployment, paid service, or Play submission was triggered.
 
+## 2026-12-25 — Production art pack (P1–P6)
+
+- P1: 16 engineer portraits replaced. P2: 24 equipment illustrations replaced. P3: 15 facility illustrations added to Facilities nodes and detail panel.
+- P4/P5: five sector environment bands added above the workcell, including a fab cleanroom; sector-five badge replaced. P6: Philippines campaign banner added. South Korea and Taiwan art deferred.
+- Art is drawn by the `scripts/generate_*.py` scripts (needs `rsvg-convert`) and bundled as local PNGs. No new npm dependency; no economy, save or progression change.
+- `npm run check:assets` now also covers facility, floor and playable-campaign mappings.
+- Typecheck, Expo Doctor, APK build and Pixel 8 visual/performance review remain pending. No Actions workflow or build was triggered.
