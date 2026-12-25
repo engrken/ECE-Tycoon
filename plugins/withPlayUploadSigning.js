@@ -77,9 +77,46 @@ const releaseSigningBlock = [
 ].join('\n');
 
 function withPlayUploadSigning(config) {
-  // Keep Expo's default debug keystore for direct-install APK smoke tests.
-  // The AAB workflow materializes the registered Play upload key before prebuild.
-  if (!process.env.ANDROID_UPLOAD_KEYSTORE_PATH) return config;
+  // Direct-install APK smoke tests use the standard Expo debug keystore.
+  // The Play AAB workflow exports the registered upload-key path before prebuild.
+  if (!process.env.ANDROID_UPLOAD_KEYSTORE_PATH) {
+    return withAppBuildGradle(config, (mod) => {
+      let source = mod.modResults.contents;
+      const androidBlock = findBlock(source, 'android');
+      const signingBlock = androidBlock
+        ? findBlock(source, 'signingConfigs', androidBlock.open + 1, androidBlock.close)
+        : null;
+      const debugSigning = signingBlock
+        ? findBlock(source, 'debug', signingBlock.open + 1, signingBlock.close)
+        : null;
+      if (!debugSigning) {
+        throw new Error('The Android debug signing config is missing; refusing to create an unsigned APK.');
+      }
+
+      const buildTypesBlock = androidBlock
+        ? findBlock(source, 'buildTypes', androidBlock.open + 1, androidBlock.close)
+        : null;
+      const releaseBuildType = buildTypesBlock
+        ? findBlock(source, 'release', buildTypesBlock.open + 1, buildTypesBlock.close)
+        : null;
+      if (!releaseBuildType) {
+        throw new Error('Could not find the Android release build type for debug-signed APK testing.');
+      }
+
+      let releaseBody = source.slice(releaseBuildType.open + 1, releaseBuildType.close);
+      const assignment = /^([ \\t]*)signingConfig\\s+signingConfigs\\.[A-Za-z0-9_]+\\s*$/m;
+      if (assignment.test(releaseBody)) {
+        releaseBody = releaseBody.replace(assignment, '$1signingConfig signingConfigs.debug');
+      } else {
+        releaseBody = '\\n            signingConfig signingConfigs.debug' + releaseBody;
+      }
+      source = source.slice(0, releaseBuildType.open + 1)
+        + releaseBody
+        + source.slice(releaseBuildType.close);
+      mod.modResults.contents = source;
+      return mod;
+    });
+  }
 
   return withAppBuildGradle(config, (mod) => {
     let source = mod.modResults.contents;
