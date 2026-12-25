@@ -52,6 +52,8 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 - Reuse the same art language and performance budget as the other sector scenes.
 
 ### P6 — Country campaign visual identities
+**Art update: Philippines campaign banner integrated on the Facilities campaign card (`assets/campaign/`, `scripts/generate_campaign.py`); device visual QA still pending. No South Korea or Taiwan art was made.**
+
 **Status: planned for phased release.**
 - Philippines is the first and only playable country in this build. Finish its campaign identity first.
 - Prepare distinct future visual themes for South Korea and Taiwan only when those campaigns are scheduled for release.

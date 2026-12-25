@@ -372,6 +372,7 @@ export function GameApp(){
           </View>
           <Text style={S.good}>● ACTIVE</Text>
         </View>
+        {ARTWORK.campaigns[activeCountry.id]&&<Image source={ARTWORK.campaigns[activeCountry.id]} style={{width:'100%',height:undefined,aspectRatio:3,borderRadius:12}} resizeMode="cover"/>}
         <Text style={S.sub}>Build {activeCountry.name} from its first Garage Bench through the electronics and semiconductor sectors. Every other country begins its own fresh industrial campaign using the same opening progression. Facilities, Credits, Patent Credits, Patent Tree unlocks, and Tape-Out progress are country-specific; your career and collected team remain player-wide.</Text>
         <Text style={S.eyebrow}>PLANNED INTERNATIONAL EXPANSION</Text>
         <View style={S.row}>
