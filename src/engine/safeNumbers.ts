@@ -1,5 +1,10 @@
 /** Clamp accumulated player values to the range accepted by the save schema. */
 export const MAX_SAFE_GAME_VALUE = Number.MAX_SAFE_INTEGER;
+export const MAX_SAVE_PROGRESSION_LEVEL = 5_000;
+
+export function canIncreaseProgressionLevel(level: number): boolean {
+  return Number.isSafeInteger(level) && level >= 0 && level < MAX_SAVE_PROGRESSION_LEVEL;
+}
 
 /** Add non-negative values without allowing an Infinity/unsafe save value. */
 export function addWithinSafeRange(left: number, right: number, maximum = MAX_SAFE_GAME_VALUE): number {

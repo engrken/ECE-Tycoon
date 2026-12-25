@@ -7,8 +7,7 @@ import type { CountryCampaignProgress, GameState } from '../../types/game';
 import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT } from '../../engine/monetization';
 import { batchCapacity } from '../../engine/prestige';
 import { MAX_CAREER_LEVEL, xpForNextLevel } from '../../engine/progression';
-
-const MAX_PROGRESSION_LEVEL = 5_000;
+import { MAX_SAVE_PROGRESSION_LEVEL } from '../../engine/safeNumbers';
 
 const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 'garage-bench' };
 const defaults: GameState = {
@@ -27,7 +26,7 @@ const defaults: GameState = {
 };
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const asNonNegativeIntRecord = (value: unknown, maximum = MAX_PROGRESSION_LEVEL): Record<string, number> => {
+const asNonNegativeIntRecord = (value: unknown, maximum = MAX_SAVE_PROGRESSION_LEVEL): Record<string, number> => {
   const result: Record<string, number> = {};
   for (const [key, item] of Object.entries(asRecord(value))) {
     if (typeof item === 'number' && Number.isSafeInteger(item) && item >= 0) {

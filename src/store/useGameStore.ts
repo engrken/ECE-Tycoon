@@ -17,7 +17,7 @@ import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
 import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT, canClaimAdFreeReward, monotonicRewardedAdTimestamp, sanitizeVerifiedEntitlements } from '../engine/monetization';
-import { addWithinSafeRange, clampTickSeconds } from '../engine/safeNumbers';
+import { addWithinSafeRange, clampTickSeconds, canIncreaseProgressionLevel } from '../engine/safeNumbers';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -124,7 +124,7 @@ export const useGameStore = create<Store>((set, get) => ({
           const level = next.rdLevels[item.id] || 0;
           return { ...item, kind: 'rd' as const, level, cost: researchCost(item.baseCost, item.growth, level, next) };
         })
-      ].filter(item => (item.level < 60 || next.prestigeCount >= 1) && item.cost <= next.credits)
+      ].filter(item => canIncreaseProgressionLevel(item.level) && (item.level < 60 || next.prestigeCount >= 1) && item.cost <= next.credits)
         .sort((a, b) => a.cost - b.cost);
       const choice = candidates[0];
       if (!choice) break;
@@ -168,7 +168,7 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   buyUpgrade: (id) => {
     const g = get().game, config = Object.values(FLOOR_UPGRADES).flat().find(x => x.id === id), level = g.upgradeLevels[id] || 0;
-    if (!config || (level >= 60 && g.prestigeCount < 1)) return false;
+    if (!config || !canIncreaseProgressionLevel(level) || (level >= 60 && g.prestigeCount < 1)) return false;
     const cost = upgradeCost(config.baseCost, config.growth, level); if (g.credits < cost) return false;
     set({ game: addXp({ ...g, credits: g.credits - cost, dailyUpgradeCount: g.dailyUpgradeCount + 1,
       totalUpgradesPurchased: g.totalUpgradesPurchased + 1,
@@ -182,7 +182,7 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   buyRd: (id) => {
     const g = get().game, config = RD_UPGRADES.find(x => x.id === id), level = g.rdLevels[id] || 0;
-    if (!config || !g.unlockedFacilityIds.includes(config.unlock) || (level >= 60 && g.prestigeCount < 1)) return false;
+    if (!config || !canIncreaseProgressionLevel(level) || !g.unlockedFacilityIds.includes(config.unlock) || (level >= 60 && g.prestigeCount < 1)) return false;
     const cost = researchCost(config.baseCost, config.growth, level, g); if (g.credits < cost) return false;
     set({ game: addXp({ ...g, credits: g.credits - cost, dailyResearchCount: g.dailyResearchCount + 1,
       totalResearchPurchased: g.totalResearchPurchased + 1,
@@ -347,6 +347,7 @@ export const useGameStore = create<Store>((set, get) => ({
     const g = get().game;
     if (!g.engineerIds.includes(id)) return false;
     const rank = g.engineerMastery[id] || 0;
+    if (!canIncreaseProgressionLevel(rank)) return false;
     const cost = engineerMasteryCost(rank);
     if (g.wildcardShards < cost) return false;
     set({ game: addXp({ ...g, wildcardShards: g.wildcardShards - cost,

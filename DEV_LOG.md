@@ -1,3 +1,10 @@
+## 2026-12-25 — Enforce the save-supported mastery ceiling
+
+- Centralized the existing 5,000 progression-level ceiling so the save validator, migrations, gameplay store, and UI use the same value.
+- Blocked Floor upgrades, R&D, engineer mastery, and auto-upgrade purchases from advancing beyond the save-supported level. The UI now displays a clear MAX state instead of allowing an action that could later make a save fail validation.
+- Added regression coverage for the final allowed level and the rejected boundary. Existing progression costs, rewards, and formulas remain unchanged.
+- Regression suite and full app validation have not been executed; no GitHub Actions, builds, EAS operations, deployments, paid services, or merges were triggered.
+
 ## 2026-12-25 — Gameplay numeric-safety hardening
 
 - Added a shared save-safe accumulator so Credits, Gems, Wildcard Shards, playtime, dispatch totals, reward counters, and lifetime totals cannot overflow the numeric ceiling enforced by the save validator.
