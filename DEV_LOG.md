@@ -1,3 +1,13 @@
+## 2026-12-25 — Add animated, sector-aware production-floor activity
+
+- Added `src/components/ProductionFloorScene.tsx` and integrated it into the existing Floor tab without changing the store, idle-income formula, batch dispatch, engineer boosts, station progress, or cooldown logic.
+- The scene uses the appropriate sector illustration and a sector-specific color treatment, and displays existing bundled equipment artwork for the four process stations in each industrial sector.
+- Added four looping floor-worker roles (Lead, Diagnostics, Supply, QA). Each role shows a generic floor technician until an owned engineer is assigned to that role; then the assigned engineer portrait is shown. Subtle body bobbing and rotating tool cues provide visible work activity.
+- Added three moving PCB panels along the conveyor when Settings → Unit Paths is enabled, animated machine/status indicators, and a manufacturing-stage indicator derived from the existing batch progress.
+- Updated README and the art backlog. This phase uses the current local asset pack; richer full-scene environment artwork and detailed per-machine animation are still pending.
+- Changes are isolated on `feature/animated-production-floor`, based on `cloud-save-foundation`. The implementation has been source-reviewed, but no app TypeScript check, systems suite, Expo Doctor, physical-device QA, or Android build has been run for this branch. The last v1.0.9 APK is still reported to stop at startup; that release-blocking issue has not been diagnosed without device crash logs.
+- No GitHub Actions workflow, EAS operation, paid service, build, deployment, store submission, or merge was triggered.
+
 ## 2026-12-25 — Resolve tester-build TypeScript errors in Play billing and GameSheet scope
 
 - Inspected failed manual Actions run `51727528363`. Dependency installation and `npm run check:assets` succeeded (83 imported PNGs, 16 engineers, 24 equipment, 5 sectors, 4 role badges); `npm run typecheck` then stopped the job. Systems tests, Expo Doctor, Android prebuild, Gradle, APK verification, and artifact upload were skipped.
