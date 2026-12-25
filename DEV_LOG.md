@@ -793,3 +793,6 @@
 - Fixed the configuration in commit `d161b9a6f08cfcf0ff6e90e86e191661827dbf25`: removed only the legacy top-level `splash` object and moved `resizeMode: "contain"` into the existing `expo-splash-screen` config plugin options. Kept the same splash image path, `imageWidth: 260`, and background color `#EEF4FA`.
 - Verified that `app.json` parses, no top-level `expo.splash` remains, the plugin retains all intended visual options, and `assets/backgrounds/splash_1080x1920.png` exists in the branch.
 - The config fix is source-reviewed against the Expo SDK 58 splash-screen documentation, which recommends the config plugin and documents `resizeMode` as a plugin option. It has **not yet been run through Expo Doctor or Android prebuild**. The next validation must confirm Expo Doctor passes before continuing to prebuild/Gradle. No further Actions run was triggered as part of this fix.
+
+
+- One-shot reproducibility hardening after run #51732900421: pinned the Expo Doctor invocation to the exact `1.21.9` version observed in that run (`npx --yes expo-doctor@1.21.9`) rather than allowing `npx` to resolve an unpinned latest release. The next manual workflow run will therefore use the same Doctor version when checking the corrected Expo config.
