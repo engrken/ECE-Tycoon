@@ -167,6 +167,7 @@ function assertMapMatchesCatalog(name, expectedKeys) {
 
 const engineerIds = [...engineers.matchAll(/\bid:\s*'([^']+)'/g)].map(match => match[1]);
 const equipmentIds = [...equipment.matchAll(/^\s*\['([^']+)'/gm)].map(match => match[1]);
+const facilityIds = [...facilities.matchAll(/\bid:\s*'([^']+)'/g)].map(match => match[1]);
 const sectorBlock = facilities.match(/export const SECTORS\s*=\s*\[([\s\S]*?)\]\s*;/);
 const sectorIds = sectorBlock
   ? [...sectorBlock[1].matchAll(/\bid:\s*(\d+)/g)].map(match => match[1])
@@ -176,6 +177,7 @@ const roleIds = [...new Set([...engineers.matchAll(/\brole:\s*'([^']+)'/g)].map(
 
 const engineerCount = assertMapMatchesCatalog('ENGINEER_ARTWORK', engineerIds);
 const equipmentCount = assertMapMatchesCatalog('EQUIPMENT_ARTWORK', equipmentIds);
+const facilityCount = assertMapMatchesCatalog('FACILITY_ARTWORK', facilityIds);
 const sectorCount = assertMapMatchesCatalog('SECTOR_ARTWORK', sectorIds);
 const roleCount = assertMapMatchesCatalog('ROLE_ARTWORK', roleIds);
 
@@ -187,6 +189,7 @@ if (errors.length > 0) {
   console.log(
     'Artwork manifest check passed: ' + imports.length + ' local PNG imports; ' +
     engineerCount + ' engineers; ' + equipmentCount + ' equipment items; ' +
+    facilityCount + ' facilities; ' +
     sectorCount + ' sectors; ' + roleCount + ' role badges.'
   );
   console.log('Visual appearance and in-app rendering still require human review.');

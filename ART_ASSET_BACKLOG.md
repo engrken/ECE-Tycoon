@@ -27,7 +27,8 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 - Include identifiable multimeter/probes, oscilloscope, logic analyzer, rework station, SMT pick-and-place, reflow oven, AOI/X-ray equipment, spectrum analyzer, VNA, EMC chamber, wafer slicer, spin coater, photomask aligner, etcher, probe station, and EUV stepper.
 
 ### P3 — Fifteen facility/building illustrations
-**Status: pending.**
+**Status: 15 illustrations integrated into the Facilities node cards and detail panel; in-app visual QA still pending.** Drawn by `scripts/generate_facilities.py`; PNGs in `assets/facilities/`.
+
 - Create one distinct building or facility illustration for each entry in src/data/facilities.ts.
 - Cover repair bench, diagnostic bay, phone repair, audio amplifier shop, PSU lab, PLC workshop, avionics depot, SMT line, reflow hall, AOI center, RF chamber, power-conversion lab, IoT plant, sensor foundry, and wafer fab.
 - Integrate into the Facilities node cards and selected-facility detail panel without changing unlock order, prices, passive income, or sector requirements.

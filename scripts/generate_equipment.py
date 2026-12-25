@@ -318,10 +318,11 @@ def _():
     o += box(214, 52, 88, 86, WHITE, 16) + R(228, 70, 60, 20, GOLD, 3, 4) + beacon(326, 108)
     return o
 
-SVG_DIR.mkdir(parents=True, exist_ok=True)
-for name, body in ART.items():
-    svg = SVG_DIR / f'{name}.svg'
-    ground = '<ellipse cx="192" cy="344" rx="150" ry="14" fill="#0F1E38" opacity="0.14"/>'
-    svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384" width="384" height="384">{ground}<g transform="translate(15 15) scale(0.92)">{body}</g></svg>\n')
-    subprocess.run(['rsvg-convert', str(svg), '-o', str(PNG_DIR / f'{name}.png')], check=True)
-print('wrote', len(ART), 'illustrations')
+if __name__ == '__main__':
+    SVG_DIR.mkdir(parents=True, exist_ok=True)
+    for name, body in ART.items():
+        svg = SVG_DIR / f'{name}.svg'
+        ground = '<ellipse cx="192" cy="344" rx="150" ry="14" fill="#0F1E38" opacity="0.14"/>'
+        svg.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384" width="384" height="384">{ground}<g transform="translate(15 15) scale(0.92)">{body}</g></svg>\n')
+        subprocess.run(['rsvg-convert', str(svg), '-o', str(PNG_DIR / f'{name}.png')], check=True)
+    print('wrote', len(ART), 'illustrations')

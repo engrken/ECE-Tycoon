@@ -83,6 +83,22 @@ import bannerTapeOut from '../../assets/banners/banner_tape_out.png';
 import floorTile from '../../assets/backgrounds/floor_pcb_tile_512x512.png';
 import campusMap from '../../assets/backgrounds/map_campus_bg_1080x1920.png';
 
+import facilityGarageBench from '../../assets/facilities/garage-bench.png';
+import facilityDiagnosticBay from '../../assets/facilities/diagnostic-bay.png';
+import facilityPhoneRepair from '../../assets/facilities/phone-repair.png';
+import facilityAudioAmp from '../../assets/facilities/audio-amp.png';
+import facilityPsuLab from '../../assets/facilities/psu-lab.png';
+import facilityPlcWorkshop from '../../assets/facilities/plc-workshop.png';
+import facilityAvionicsDepot from '../../assets/facilities/avionics-depot.png';
+import facilitySmtLine from '../../assets/facilities/smt-line.png';
+import facilityReflowHall from '../../assets/facilities/reflow-hall.png';
+import facilityAoiCenter from '../../assets/facilities/aoi-center.png';
+import facilityRfChamber from '../../assets/facilities/rf-chamber.png';
+import facilityPowerGrid from '../../assets/facilities/power-grid.png';
+import facilityIotPlant from '../../assets/facilities/iot-plant.png';
+import facilitySensorFoundry from '../../assets/facilities/sensor-foundry.png';
+import facilityWaferFab from '../../assets/facilities/wafer-fab.png';
+
 export const ENGINEER_ARTWORK:Record<string,ImageSourcePropType>={mika:eng01,enzo:eng02,aya:eng03,noah:eng04,bea:eng05,raf:eng06,lex:eng07,sam:eng08,kit:eng09,toni:eng10,jules:eng11,rei:eng12,camila:eng13,luis:eng14,priya:eng15,theo:eng16};
 export const EQUIPMENT_ARTWORK:Record<string,ImageSourcePropType>={
  'soldering-iron':bench01,dmm:bench02,'hot-air':bench03,'logic-analyzer':bench04,oscilloscope:bench05,'thermal-camera':bench06,
@@ -91,6 +107,9 @@ export const EQUIPMENT_ARTWORK:Record<string,ImageSourcePropType>={
  'wafer-slicer':fab01,'spin-coater':fab02,'mask-aligner':fab03,etcher:fab04,'probe-station':fab05,euv:fab06
 };
 export const SECTOR_ARTWORK:Record<number,ImageSourcePropType>={1:sector1,2:sector2,3:sector3,4:sector4,5:sector5};
+export const FACILITY_ARTWORK:Record<string,ImageSourcePropType>={
+ 'garage-bench':facilityGarageBench,'diagnostic-bay':facilityDiagnosticBay,'phone-repair':facilityPhoneRepair,'audio-amp':facilityAudioAmp,'psu-lab':facilityPsuLab,'plc-workshop':facilityPlcWorkshop,'avionics-depot':facilityAvionicsDepot,'smt-line':facilitySmtLine,'reflow-hall':facilityReflowHall,'aoi-center':facilityAoiCenter,'rf-chamber':facilityRfChamber,'power-grid':facilityPowerGrid,'iot-plant':facilityIotPlant,'sensor-foundry':facilitySensorFoundry,'wafer-fab':facilityWaferFab
+};
 export const ROLE_ARTWORK:Record<string,ImageSourcePropType>={Lead:roleLead,Diagnostics:roleDiagnostics,Supply:roleSupply,QA:roleQa};
 const TASK_ICONS:Record<string,ImageSourcePropType>={dispatch:taskBatch,inspect:taskInspect,play:taskTime,upgrade:taskUpgrade,research:taskRd,collect:taskCards};
 export const UI_ARTWORK={navShop,navFacilities,navFloor,navRd,navTeam,boostBonus,boostIncome,boostSpeed,hudRankings,hudSettings,hudTasks,iconCheck,iconLock,taskIcons:TASK_ICONS};
@@ -98,4 +117,4 @@ export const CURRENCY_ARTWORK={credits:credit,gems:gem,patent,wildcard};
 export const GACHA_ARTWORK={hireBasic,hirePremium,equipmentBasic,equipmentPremium};
 export const BANNER_ARTWORK:Record<string,ImageSourcePropType>={'no-forced-ads':bannerNoAds,'double-income':bannerDoubleIncome,'master-engineers':bannerEngineersPack,'lab-grant':bannerLabGrant,'tape-out':bannerTapeOut};
 export const BACKGROUND_ARTWORK={floorTile,campusMap};
-export const ARTWORK={engineers:ENGINEER_ARTWORK,equipment:EQUIPMENT_ARTWORK,sectors:SECTOR_ARTWORK,roles:ROLE_ARTWORK,ui:UI_ARTWORK,currency:CURRENCY_ARTWORK,gacha:GACHA_ARTWORK,banners:BANNER_ARTWORK,backgrounds:BACKGROUND_ARTWORK};
+export const ARTWORK={engineers:ENGINEER_ARTWORK,equipment:EQUIPMENT_ARTWORK,sectors:SECTOR_ARTWORK,facilities:FACILITY_ARTWORK,roles:ROLE_ARTWORK,ui:UI_ARTWORK,currency:CURRENCY_ARTWORK,gacha:GACHA_ARTWORK,banners:BANNER_ARTWORK,backgrounds:BACKGROUND_ARTWORK};

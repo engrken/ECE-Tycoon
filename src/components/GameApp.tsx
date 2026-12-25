@@ -402,7 +402,7 @@ export function GameApp(){
           const opened=game.unlockedFacilityIds.includes(f.id),active=game.activeFacilityId===f.id,isSelected=selected?.id===f.id;
           const slot=slots[index]||{left:'29%',top:10+index*88};
           return <Pressable key={f.id} onPress={()=>setSelectedFacilityId(f.id)} style={{position:'absolute',left:slot.left,top:slot.top,width:'43%',height:72,backgroundColor:isSelected?'#F4F0FF':'#FFFFFF',borderWidth:isSelected?2:1,borderColor:isSelected?C.violet:opened?'#A9D8BA':C.line,borderRadius:13,padding:7,justifyContent:'space-between'}}>
-            <View style={S.row}><Image source={opened?ARTWORK.ui.iconCheck:ARTWORK.ui.iconLock} style={{width:22,height:22}} resizeMode="contain"/><Text style={{fontSize:8,fontWeight:'900',color:opened?C.greenDeep:C.muted}}>{active?'ACTIVE':opened?'OPEN':sectorStatus.unlocked?'LOCKED':'SECTOR LOCKED'}</Text></View>
+            <View style={{flexDirection:'row',alignItems:'center',gap:4}}><Image source={ARTWORK.facilities[f.id]} style={{width:32,height:32,opacity:opened?1:0.45}} resizeMode="contain"/><View style={{flex:1}}/><Image source={opened?ARTWORK.ui.iconCheck:ARTWORK.ui.iconLock} style={{width:16,height:16}} resizeMode="contain"/><Text style={{fontSize:8,fontWeight:'900',color:opened?C.greenDeep:C.muted}}>{active?'ACTIVE':opened?'OPEN':sectorStatus.unlocked?'LOCKED':'SECTOR LOCKED'}</Text></View>
             <Text numberOfLines={1} style={{fontSize:9,fontWeight:'900',color:C.ink}}>{f.name}</Text>
             <Text numberOfLines={1} style={{fontSize:8,color:C.muted}}>{opened?`+${peso(f.income)}/min`:sectorStatus.unlocked?`${peso(f.unlockCost)} to unlock`:`Complete Sector ${sector-1}`}</Text>
           </Pressable>;
@@ -410,6 +410,7 @@ export function GameApp(){
         <View style={{position:'absolute',right:9,bottom:8,backgroundColor:'#D5E8E6',borderRadius:9,paddingHorizontal:8,paddingVertical:5}}><Text style={{fontSize:8,color:'#477B77',fontWeight:'900'}}>CIRCUIT CAMPUS · SECTOR {sector}</Text></View>
       </ImageBackground>
       {selected&&<Card>
+        <Image source={ARTWORK.facilities[selected.id]} style={{width:'100%',height:150}} resizeMode="contain"/>
         <View style={S.row}><View style={{flex:1}}><Text style={S.eyebrow}>SELECTED FACILITY</Text><Text style={S.title}>{selected.name}</Text><Text style={S.sub}>{selected.subtitle}</Text></View><Text style={game.unlockedFacilityIds.includes(selected.id)?S.good:S.tiny}>{game.unlockedFacilityIds.includes(selected.id)?'● OPEN':sectorStatus.unlocked?'LOCKED':'SECTOR LOCKED'}</Text></View>
         <View style={S.row}><Text style={S.sub}>Passive income</Text><Text style={S.good}>+{peso(selected.income)}/min</Text></View>
         {!sectorStatus.unlocked&&!game.unlockedFacilityIds.includes(selected.id)&&<Text style={S.sub}>Unlock all Sector {sectorStatus.requiredSector} facilities before opening this node.</Text>}
