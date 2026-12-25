@@ -3,11 +3,11 @@
 **Target build:** 1.0.9 (Android version code 5)  
 **Package:** `com.benchtofab.ecetycoon`  
 **Release channel:** INTERNAL  
-**Distribution:** Android APK shared directly with invited testers; not a Play Store release. The temporary GitHub artifact itself is readable by repository readers.
+**Distribution:** Signed Android App Bundle (AAB) downloaded from GitHub Actions and manually uploaded to Google Play Console Internal testing. The workflow does not publish or invite testers.
 
 ## Country campaign checks for the next device test
 
-These are acceptance checks for the next APK; they have **not** been device-tested yet.
+These are acceptance checks for the next Play Internal testing release; they have **not** been device-tested yet.
 
 - A fresh install identifies the Philippines as the active national campaign.
 - The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
@@ -121,12 +121,13 @@ Do not include passwords, tokens, personal documents, or other sensitive informa
 
 ## Release acceptance
 
-Do not mark the tester release as complete until:
-1. The manual GitHub Actions run completes the app TypeScript check and Expo Doctor successfully.
-2. The Gradle build succeeds and uploads a verified, installable APK artifact on the standard public Ubuntu runner.
-3. The APK installs and opens on a physical Android device.
-4. The manual checklist has been exercised, with blocker issues fixed or recorded.
-5. The exact APK/build URL and tested commit SHA are recorded in the release notes.
+Do not mark the Play Internal testing release as ready until:
+1. The manual GitHub Actions run completes the app TypeScript check, systems suite, and Expo Doctor successfully.
+2. Gradle creates a signed AAB using the registered Play upload key, and package, version, embedded bundle, and certificate fingerprint checks pass.
+3. The AAB is manually uploaded to the Google Play Internal testing track.
+4. The app installs and opens from the Play opt-in link on a physical Android device.
+5. The manual checklist has been exercised, with blocker issues fixed or recorded.
+6. The AAB artifact URL, source commit, version code, and upload certificate fingerprint are recorded in the release notes.
 
  
 ## Artwork manifest check
