@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIAP, getAvailablePurchases, type Purchase } from 'expo-iap';
 import {
-  ActivityIndicator, Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable,
-  Image, ScrollView, StyleSheet, Text, View, type ImageSourcePropType
+  ActivityIndicator, Alert, AppState, BackHandler, Linking, Modal, Pressable,
+  Image, ImageBackground, ScrollView, StyleSheet, Text, View, type ImageSourcePropType
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -100,7 +100,7 @@ export function GameApp(){
   const [teamMode,setTeamMode]=useState('ENGINEERS'),[category,setCategory]=useState('Bench');
   const [hireTier,setHireTier]=useState<GachaTier>('basic'),[crateTier,setCrateTier]=useState<GachaTier>('basic');
   const [reveal,setReveal]=useState(''),[notice,setNotice]=useState('');
-  const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
+  const previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
   const hasNoAdsEntitlement=game.ownedPerks.includes('no-forced-ads');
   const noAdsClaimsRemaining=adFreeRewardsRemaining(game.dailyAdFreeClaims);
@@ -280,7 +280,6 @@ export function GameApp(){
   useEffect(()=>{if(!hydrated)return;if(previousDispatches.current===null){previousDispatches.current=game.totalDispatches;return;}if(game.totalDispatches>previousDispatches.current){gameAudio.play('batch_dispatch');void successHaptic(game.settings.haptics);previousDispatches.current=game.totalDispatches;}},[game.totalDispatches,hydrated]);
   useEffect(()=>{if(modal&&!previousModal.current)gameAudio.play('ui_modal_open');else if(!modal&&previousModal.current)gameAudio.play('ui_modal_close');previousModal.current=modal;},[modal]);
   useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(modal){setModal(null);return true;}if(tab!=='floor'){setTab('floor');return true;}Alert.alert('Exit Bench to Fab?','Progress is saved automatically.',[{text:'Stay',style:'cancel'},{text:'Exit',style:'destructive',onPress:()=>void persistSave(useGameStore.getState().game)}]);return true;});return()=>sub.remove();},[modal,tab]);
-  useEffect(()=>{const animation=Animated.loop(Animated.timing(dot,{toValue:1,duration:4200,useNativeDriver:true}));animation.start();return()=>animation.stop();},[]);
 
   const reward=(kind:'income'|'speed'|'gem'|'engineer'|'equipment'|'offline')=>{
     if(!hasNoAdsEntitlement){
