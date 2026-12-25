@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIAP, getAvailablePurchases, type Purchase } from 'expo-iap';
 import {
-  ActivityIndicator, Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable,
+  ActivityIndicator, Alert, AppState, BackHandler, Linking, Modal, Pressable,
   Image, ImageBackground, ScrollView, StyleSheet, Text, View, type ImageSourcePropType
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -13,6 +13,7 @@ import { ARTWORK } from '../assets/artwork';
 import { FACILITIES, SECTORS, getSectorUnlockStatus } from '../data/facilities';
 import { PLANNED_COUNTRY_CAMPAIGNS, getCountryCampaign } from '../data/countries';
 import { FACILITY_PRODUCTION } from '../data/production';
+import { ProductionFloorScene } from './ProductionFloorScene';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
@@ -99,7 +100,7 @@ export function GameApp(){
   const [teamMode,setTeamMode]=useState('ENGINEERS'),[category,setCategory]=useState('Bench');
   const [hireTier,setHireTier]=useState<GachaTier>('basic'),[crateTier,setCrateTier]=useState<GachaTier>('basic');
   const [reveal,setReveal]=useState(''),[notice,setNotice]=useState('');
-  const dot=useRef(new Animated.Value(0)).current,previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
+  const previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
   const hasNoAdsEntitlement=game.ownedPerks.includes('no-forced-ads');
   const noAdsClaimsRemaining=adFreeRewardsRemaining(game.dailyAdFreeClaims);
@@ -279,7 +280,6 @@ export function GameApp(){
   useEffect(()=>{if(!hydrated)return;if(previousDispatches.current===null){previousDispatches.current=game.totalDispatches;return;}if(game.totalDispatches>previousDispatches.current){gameAudio.play('batch_dispatch');void successHaptic(game.settings.haptics);previousDispatches.current=game.totalDispatches;}},[game.totalDispatches,hydrated]);
   useEffect(()=>{if(modal&&!previousModal.current)gameAudio.play('ui_modal_open');else if(!modal&&previousModal.current)gameAudio.play('ui_modal_close');previousModal.current=modal;},[modal]);
   useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(modal){setModal(null);return true;}if(tab!=='floor'){setTab('floor');return true;}Alert.alert('Exit Bench to Fab?','Progress is saved automatically.',[{text:'Stay',style:'cancel'},{text:'Exit',style:'destructive',onPress:()=>void persistSave(useGameStore.getState().game)}]);return true;});return()=>sub.remove();},[modal,tab]);
-  useEffect(()=>{const animation=Animated.loop(Animated.timing(dot,{toValue:1,duration:4200,useNativeDriver:true}));animation.start();return()=>animation.stop();},[]);
 
   const reward=(kind:'income'|'speed'|'gem'|'engineer'|'equipment'|'offline')=>{
     if(!hasNoAdsEntitlement){
@@ -311,20 +311,34 @@ export function GameApp(){
       <Text style={S.tiny}>{rewardPolicyLabel}</Text>
       <Card>
         <View style={S.row}><View><Text style={S.eyebrow}>LIVE LINE STATUS</Text><Text style={S.title}>{production.lineTitle}</Text></View><View style={{alignItems:'flex-end'}}><Text style={S.good}>● LINE OPEN</Text><Text style={S.tiny}>Batch {Math.floor(game.totalDispatches)+1}</Text></View></View>
-        <ImageBackground source={ARTWORK.backgrounds.floorTile} resizeMode="repeat" imageStyle={{opacity:0.16}} style={S.scene}>
-          <View style={S.row}><Text style={S.eyebrow}>{production.intakeLabel}</Text><Text style={S.good}>{game.settings.unitPaths?'● ● ● ●':''}</Text></View>
-          {game.settings.unitPaths&&<View style={{height:22,backgroundColor:'#D6E4EF',borderRadius:9,justifyContent:'center',overflow:'hidden'}}>
-            <Animated.View style={{height:8,width:38,borderRadius:7,backgroundColor:C.green,transform:[{translateX:dot.interpolate({inputRange:[0,1],outputRange:[0,260]})}]}}/>
-          </View>}
-          <View style={S.grid}>
-            {production.stations.map(([icon,title,subtitle])=><Pressable key={title} onPress={()=>{const now=Date.now(),remaining=stationCooldownUntil.current-now;if(remaining>0){notify(`Station recharging · ${Math.ceil(remaining/1000)}s`);return;}const processed=useGameStore.getState().processStation();if(processed){stationCooldownUntil.current=now+4000;gameAudio.play('station_boost_tap');const dispatchNote=processed.completedBatches?` · ${processed.completedBatches} batch dispatched`:'';const bonusNote=processed.bonusBoards?` · +${processed.bonusBoards} bonus board`:'';notify(`${title} processed · +${processed.progressPercent.toFixed(1)}% batch progress${dispatchNote}${bonusNote}`);}}} style={S.station}>
-              <Text style={{fontSize:20,color:C.blue}}>{icon}</Text><Text style={S.label}>{title}</Text><Text style={S.tiny}>{subtitle}</Text>
-            </Pressable>)}
-          </View>
-          <View style={S.row}><Text style={S.eyebrow}>{production.shipmentLabel}</Text><Text style={S.good}>{Math.floor(game.batchProgress/capacity*100)}% LOADING</Text></View>
-          <Meter value={game.batchProgress%capacity} max={capacity} color={C.green}/>
-          <Text style={S.tiny}>{game.totalDispatches} batches dispatched · {game.boardsInspected} boards inspected</Text>
-        </ImageBackground>
+        <ProductionFloorScene
+          facilityName={active.name}
+          sector={active.sector}
+          production={production}
+          activeTeam={game.activeTeam}
+          engineerIds={game.engineerIds}
+          unitPaths={game.settings.unitPaths}
+          batchProgress={game.batchProgress}
+          capacity={capacity}
+          totalDispatches={game.totalDispatches}
+          boardsInspected={game.boardsInspected}
+          onStationPress={(title) => {
+            const now = Date.now();
+            const remaining = stationCooldownUntil.current - now;
+            if (remaining > 0) {
+              notify(`Station recharging · ${Math.ceil(remaining / 1000)}s`);
+              return;
+            }
+            const processed = useGameStore.getState().processStation();
+            if (processed) {
+              stationCooldownUntil.current = now + 4000;
+              gameAudio.play('station_boost_tap');
+              const dispatchNote = processed.completedBatches ? ` · ${processed.completedBatches} batch dispatched` : '';
+              const bonusNote = processed.bonusBoards ? ` · +${processed.bonusBoards} bonus board` : '';
+              notify(`${title} processed · +${processed.progressPercent.toFixed(1)}% batch progress${dispatchNote}${bonusNote}`);
+            }
+          }}
+        />
         <View style={S.row}><Text style={S.label}>Batch capacity</Text><Text style={S.good}>{capacity} work slots · {boardsPerBatch(game)} boards / dispatch</Text></View><View style={S.row}><Text style={S.label}>Batch payout</Text><Text style={S.good}>+18 XP · {peso(batchPayout(game,1))} credits</Text></View>
       </Card>
       <Segments items={['FACILITY','LINE','STATIONS']} value={group} onChange={v=>setGroup(v as UpgradeGroup)}/>
