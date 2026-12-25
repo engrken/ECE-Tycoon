@@ -627,8 +627,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 1,
-    zIndex: 4,
-    elevation: 4
+    zIndex: 1,
+    elevation: 1
   },
   boardTokenMark: { fontSize: 7, lineHeight: 8, fontWeight: '900', color: '#246447' },
   boardTokenPads: { flexDirection: 'row', gap: 1 },
