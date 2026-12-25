@@ -92,7 +92,7 @@ jobs:
           grep -F "name='com.benchtofab.ecetycoon'" tester-apk-output/apk-metadata.txt
           grep -F "versionCode='5' versionName='1.0.9'" tester-apk-output/apk-metadata.txt
 
-          unzip -l "$APK" | grep -E 'assets/index\\.android\\.bundle|assets/index\\.bundle' >/dev/null
+          unzip -l "$APK" | grep -E 'assets/index\.android\.bundle|assets/index\.bundle' >/dev/null
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee tester-apk-output/apk-signature.txt
 
           cp "$APK" tester-apk-output/bench-to-fab-v1.0.9-test.apk
