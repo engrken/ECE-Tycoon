@@ -805,3 +805,16 @@
 - The same Logcat also records an Expo-IAP `billing-unavailable` / unsupported Billing API initialization error on the emulator, but it is separate from the fatal JavaScript exception and is not changed in this crash-only fix.
 - Source inspection confirms the adapter no longer writes to `playbackRate` and invokes the SDK 58 documented setter. Full TypeScript, systems-suite, Expo Doctor, Android build, and on-device verification remain pending; they have not been run as part of this source change.
 - No GitHub Actions workflow was dispatched or rerun, no APK/AAB was built, no EAS operation or deployment occurred, no paid resource was used, and no branch was merged.
+
+## 2026-12-25 — Add animated, sector-aware production-floor activity
+
+- Added `src/components/ProductionFloorScene.tsx` and integrated it into the existing Floor tab without changing the store, idle-income formula, batch dispatch, engineer boosts, station progress, or cooldown logic.
+- The scene uses the appropriate sector illustration and a sector-specific color treatment, and displays existing bundled equipment artwork for the four process stations in each industrial sector.
+- Added four looping floor-worker roles (Lead, Diagnostics, Supply, QA). Each role shows a generic floor technician until an owned engineer is assigned to that role; then the assigned engineer portrait is shown. Subtle body bobbing and rotating tool cues provide visible work activity.
+- Added three moving PCB panels along the conveyor when Settings → Unit Paths is enabled, animated machine/status indicators, and a manufacturing-stage indicator derived from the existing batch progress.
+- Updated README, the art backlog, and TESTING.md with pending acceptance checks. The original app startup crash has already been fixed in PR #5 and the corrected APK launches on the Pixel 8 emulator.
+- Static review confirms all 15 facility production configurations have four stations; all five sector mappings use equipment IDs present in both the equipment catalog and artwork manifest; all five sector artwork references exist.
+- Worker, conveyor, and workstation animation loops include cleanup handlers. The Floor scene is conditionally rendered, so switching tabs unmounts it and stops its animations.
+- Full app TypeScript, the 57-scenario systems suite, Expo Doctor, Android prebuild/APK build, and feature-specific visual/performance checks remain pending. These must pass before treating the feature as accepted.
+- No GitHub Actions workflow was dispatched or rerun, no APK/AAB was built, no EAS operation or deployment occurred, no paid resource was used, and no merge was performed as part of this implementation commit.
+
