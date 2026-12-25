@@ -827,6 +827,15 @@
 - Current merged source still needs app TypeScript, all 57 systems tests, Expo Doctor, Android prebuild, a new manual APK build, and emulator/physical-device acceptance. No new workflow or build was triggered as part of this merge.
 - No EAS operation, deployment, paid service, AAB build, Play Console upload, or merge into `main` was performed.
 
+
+
+## 2026-12-25 — Allow manual APK validation of reviewed feature branches
+
+- Updated the manual-only tester APK workflow with a required source-branch choice. The allow-list is limited to `cloud-save-foundation`, `feat/circular-serpentine-workcell`, and `feat/asset-pack-p6-campaign`; the build job still only starts when the workflow itself is dispatched from `main` or `cloud-save-foundation` and the existing default-false confirmation checkbox is enabled.
+- The selected source ref and exact checked-out commit are recorded in the artifact metadata. This enables one combined workcell-plus-P1–P6 acceptance build without accidentally packaging the older development branch.
+- Updated TESTING.md with the manual selection steps. The repository currently has no npm lockfile, so the workflow correctly uses `npm install --no-audit --no-fund`; `npm ci` is not applicable.
+- This change only prepares a manually initiated workflow. No Actions run, APK/AAB build, EAS operation, deployment, paid service, or merge was triggered.
+
 ## 2026-12-25 — Circular serpentine workcell and dynamic dispatch tray
 
 - Replaced the earlier four rectangular station panels inside `ProductionFloorScene` with a 2×2 serpentine pipeline: Diagnostics → Rework → Calibration → Final QA. The surrounding Floor HUD, boost controls, upgrade content, career bar, and bottom navigation are unchanged.
@@ -837,4 +846,3 @@
 - Node taps call the existing `processStation()` action and preserve the current 5% base / up to 10% Rush Diagnostics progress and global 4-second cooldown. The proposed +18% tap amount was not added because that would change the established balance.
 - Used React Native's existing `Animated` implementation and Expo Haptics already installed in the app. No `react-native-svg`, Reanimated, or other dependency was added. No `setState` call runs on animation frames; state updates are limited to layout, reduced-motion preference, and dispatch events. Continuous loops are stopped on backgrounding, reduced-motion, or component unmount.
 - Full local TypeScript check and device visual/performance testing remain pending. The repository has no lint script or ESLint dependency, so no lint command was available without introducing a new dependency. No Actions workflow, APK/AAB build, EAS operation, deployment, paid service, or Play submission was triggered.
-
