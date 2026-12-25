@@ -818,3 +818,12 @@
 - Full app TypeScript, the 57-scenario systems suite, Expo Doctor, Android prebuild/APK build, and feature-specific visual/performance checks remain pending. These must pass before treating the feature as accepted.
 - No GitHub Actions workflow was dispatched or rerun, no APK/AAB was built, no EAS operation or deployment occurred, no paid resource was used, and no merge was performed as part of this implementation commit.
 
+## 2026-12-25 — Merge animated production-floor phase 1 into development source
+
+- Merged [PR #6](https://github.com/engrken/ECE-Tycoon/pull/6) into `cloud-save-foundation` at `b5351708eb22adbc4395782bcaae0b3db7fd0d82`. It adds the animated worker roles, role-based engineer portraits, sector-specific workstation equipment, machine/status effects, and optional moving PCB panels.
+- The merge includes the prior PR #5 Expo Audio `setPlaybackRate()` startup-crash repair; the old conflicting PR #4 was closed as superseded by the clean PR #6 branch based directly on the crash-fixed source.
+- Static repository-side checks passed 10/10 for equipment artwork/catalog coverage, four stations across all 15 facilities, sector mapping coverage, animation cleanup handlers, tab-unmount behavior, preservation of the startup fix, and documentation status.
+- The tester reported that the corrected APK launches on the Pixel 8 emulator after PR #5. The existing v1.0.9 APK artifact predates PRs #5 and #6 and does not contain the merged animated-floor feature.
+- Current merged source still needs app TypeScript, all 57 systems tests, Expo Doctor, Android prebuild, a new manual APK build, and emulator/physical-device acceptance. No new workflow or build was triggered as part of this merge.
+- No EAS operation, deployment, paid service, AAB build, Play Console upload, or merge into `main` was performed.
+
