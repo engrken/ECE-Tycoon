@@ -36,7 +36,7 @@ Example for a brand-new app only:
 ```powershell
 keytool -genkeypair -v -keystore ece-tycoon-upload.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias ece-tycoon-upload
 keytool -export -rfc -keystore ece-tycoon-upload.jks -alias ece-tycoon-upload -file ece-tycoon-upload-cert.pem
-[Convert]::ToBase64String([IO.File]::ReadAllBytes(".\\ece-tycoon-upload.jks")) | Set-Clipboard
+[Convert]::ToBase64String([IO.File]::ReadAllBytes(".\ece-tycoon-upload.jks")) | Set-Clipboard
 ```
 
 In GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add these four repository secrets. Use the existing Play upload key values when the app is already registered:
