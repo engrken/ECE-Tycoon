@@ -1,5 +1,26 @@
+import { NO_ADS_PRODUCT_ID } from '../engine/monetization';
+
+// Internal product catalog only. The displayed price must come from Google Play.
 export const SHOP_OFFERS = [
-  { id: 'no-forced-ads', title: 'NO FORCED ADS', price: '₱715.00', detail: 'Removes forced interstitials and boost countdowns.' },
-  { id: 'double-income', title: 'DOUBLE INCOME', price: '₱570.00', detail: 'All income is permanently doubled.' },
-  { id: 'master-engineers', title: 'MASTER ENGINEERS PACK', price: '₱499.00', detail: 'Four unique Rare/Epic engineers, +42% global income, and +19.5% service speed.' }
+  {
+    id: NO_ADS_PRODUCT_ID,
+    productId: 'no_ads_lifetime',
+    title: 'NO ADS · LIFETIME',
+    purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY',
+    detail: 'Disables every ad placement and replaces rewarded videos with five shared instant claims per day across boosts, Gems, standard engineer hires, standard equipment crates, and doubled offline earnings. Requires server-side purchase verification of Google Play ownership.'
+  },
+  {
+    id: 'double-income',
+    productId: 'double_income_lifetime',
+    title: 'DOUBLE INCOME',
+    purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY',
+    detail: 'Permanent income upgrade. Available only after Google Play product setup and server-side purchase verification.'
+  },
+  {
+    id: 'master-engineers',
+    productId: 'master_engineers_lifetime',
+    title: 'MASTER ENGINEERS PACK',
+    purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY',
+    detail: 'Engineer collection offer. Available only after Google Play product setup and server-side purchase verification.'
+  }
 ];

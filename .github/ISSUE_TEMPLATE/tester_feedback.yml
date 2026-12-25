@@ -1,0 +1,76 @@
+name: Tester feedback
+description: Report a bug or share feedback from the Bench to Fab Android test build.
+title: "[Tester feedback] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing Bench to Fab: ECE Tycoon. Please include reproducible steps and avoid sharing passwords, tokens, or personal information.
+  - type: dropdown
+    id: report_type
+    attributes:
+      label: Feedback type
+      options:
+        - Bug
+        - Gameplay balance
+        - User interface or visuals
+        - Performance or compatibility
+        - Suggestion
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      description: Shown at the bottom of Settings.
+      placeholder: "1.0.8"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version
+      placeholder: "Android 15"
+    validations:
+      required: false
+  - type: input
+    id: device_model
+    attributes:
+      label: Device model
+      placeholder: "Example: Samsung Galaxy A-series"
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Number the steps so we can follow them.
+      placeholder: "1. Open the Floor tab…"
+    validations:
+      required: false
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected behavior and actual behavior
+      placeholder: "I expected… Instead…"
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does this happen?
+      options:
+        - Every time
+        - Sometimes
+        - Happened once
+        - Not sure
+    validations:
+      required: false
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots or additional notes
+      description: Attach screenshots or short screen recordings after submitting the issue.
+    validations:
+      required: false

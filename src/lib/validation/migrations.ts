@@ -2,25 +2,72 @@ import { SAVE_SCHEMA_VERSION, CONTENT_VERSION } from '../config';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../../data/upgrades';
 import { ENGINEERS } from '../../data/engineers';
 import { DAILY_TASKS } from '../../data/tasks';
-import type { GameState } from '../../types/game';
+import { COUNTRY_CAMPAIGNS, INITIAL_COUNTRY_ID } from '../../data/countries';
+import type { CountryCampaignProgress, GameState } from '../../types/game';
+import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT } from '../../engine/monetization';
+import { batchCapacity } from '../../engine/prestige';
+import { MAX_CAREER_LEVEL, xpForNextLevel } from '../../engine/progression';
+import { MAX_SAVE_PROGRESSION_LEVEL } from '../../engine/safeNumbers';
 
 const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 'garage-bench' };
 const defaults: GameState = {
-  saveVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, credits: 420, gems: 3, patentCredits: 0,
+  saveVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, activeCountryId: INITIAL_COUNTRY_ID, countryCampaigns: {}, credits: 420, gems: 3, patentCredits: 0,
   careerXp: 0, careerLevel: 1, totalCareerXpEarned: 0, prestigeCount: 0, wildcardShards: 0, runLifetimeCredits: 420,
   lastSavedAt: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
-  totalPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
-  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0,
+  totalPlaySeconds: 0, campaignPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
+  dailyUpgradeCount: 0, dailyResearchCount: 0, dailyCollectionCount: 0, dailyTaskGemsClaimed: 0, dailyTaskGemRewards: {}, dailyGemClaims: 0, dailyAdFreeClaims: 0, dailyRewardedAdsShown: 0, lastRewardedAdAt: 0,
   dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0,
   dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
   totalResearchPurchased: 0, totalFacilityUnlocks: 0,
   patentNodes: [], settings: { music: 55, sounds: 75, mute: false, haptics: true, unitPaths: true },
-  lastSeenContentVersion: ''
+  lastSeenContentVersion: '', tutorialCompleted: false
 };
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const asNonNegativeIntRecord = (value: unknown, maximum = MAX_SAVE_PROGRESSION_LEVEL): Record<string, number> => {
+  const result: Record<string, number> = {};
+  for (const [key, item] of Object.entries(asRecord(value))) {
+    if (typeof item === 'number' && Number.isSafeInteger(item) && item >= 0) {
+      result[key] = Math.min(item, maximum);
+    }
+  }
+  return result;
+};
+function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | null {
+  const record = asRecord(value);
+  const numeric = ['credits', 'patentCredits', 'runLifetimeCredits', 'boostEndsAt', 'speedBoostEndsAt', 'batchProgress', 'campaignPlaySeconds'];
+  if (numeric.some(key => typeof record[key] !== 'number' || !Number.isFinite(record[key]) || (record[key] as number) < 0)) return null;
+  if (typeof record.prestigeCount !== 'number' || !Number.isSafeInteger(record.prestigeCount) || record.prestigeCount < 0) return null;
+  if (typeof record.activeFacilityId !== 'string' || !Array.isArray(record.unlockedFacilityIds)) return null;
+  const unlockedFacilityIds = [...new Set(record.unlockedFacilityIds
+    .filter((id): id is string => typeof id === 'string')
+    .map(id => aliases[id] || id))];
+  if (!unlockedFacilityIds.includes('garage-bench')) unlockedFacilityIds.unshift('garage-bench');
+  const requestedActiveFacilityId = aliases[record.activeFacilityId] || record.activeFacilityId;
+  const activeFacilityId = unlockedFacilityIds.includes(requestedActiveFacilityId)
+    ? requestedActiveFacilityId : unlockedFacilityIds[0] || 'garage-bench';
+  const normalized: CountryCampaignProgress = {
+    credits: record.credits as number,
+    patentCredits: record.patentCredits as number,
+    prestigeCount: record.prestigeCount,
+    runLifetimeCredits: record.runLifetimeCredits as number,
+    unlockedFacilityIds,
+    activeFacilityId,
+    upgradeLevels: asNonNegativeIntRecord(record.upgradeLevels),
+    rdLevels: asNonNegativeIntRecord(record.rdLevels),
+    boostEndsAt: record.boostEndsAt as number,
+    speedBoostEndsAt: record.speedBoostEndsAt as number,
+    batchProgress: record.batchProgress as number,
+    campaignPlaySeconds: record.campaignPlaySeconds as number,
+    patentNodes: Array.isArray(record.patentNodes)
+      ? [...new Set(record.patentNodes.filter((node): node is string => typeof node === 'string'))]
+      : []
+  };
+  if (normalized.batchProgress >= batchCapacity(normalized)) return null;
+  return normalized;
+}
 const sumLevels = (value: unknown) => Object.values(asRecord(value)).reduce<number>(
   (total, level) => total + (typeof level === 'number' && Number.isFinite(level) && level > 0 ? Math.floor(level) : 0), 0
 );
@@ -52,11 +99,96 @@ function migrateV3ToV4(source: Record<string, unknown>): Record<string, unknown>
   const legacyTotal = Math.min(10, Object.values(legacyRewards).reduce((sum, value) => sum + value, 0));
   const total = typeof source.dailyTaskGemsClaimed === 'number' && Number.isInteger(source.dailyTaskGemsClaimed)
     ? Math.max(0, Math.min(10, source.dailyTaskGemsClaimed)) : legacyTotal;
+  const existingRewards = asNonNegativeIntRecord(source.dailyTaskGemRewards);
   return { ...source, dailyTaskGemsClaimed: total,
-    dailyTaskGemRewards: Object.keys(asRecord(source.dailyTaskGemRewards)).length ? asRecord(source.dailyTaskGemRewards) : legacyRewards,
+    dailyTaskGemRewards: Object.keys(existingRewards).length ? existingRewards : legacyRewards,
     saveVersion: 4 };
 }
+function migrateV4ToV5(source: Record<string, unknown>): Record<string, unknown> {
+  const activeCountryId = typeof source.activeCountryId === 'string' && /^[a-z0-9-]{2,64}$/.test(source.activeCountryId)
+    ? source.activeCountryId : 'philippines';
+  return { ...source, activeCountryId, saveVersion: 5 };
+}
+function migrateV5ToV6(source: Record<string, unknown>): Record<string, unknown> {
+  return { ...source, countryCampaigns: asRecord(source.countryCampaigns), saveVersion: 6 };
+}
+function migrateV6ToV7(source: Record<string, unknown>): Record<string, unknown> {
+  const requestedCountry = typeof source.activeCountryId === 'string' ? source.activeCountryId : INITIAL_COUNTRY_ID;
+  const activeCountryId = COUNTRY_CAMPAIGNS.some(country => country.id === requestedCountry && country.status === 'active')
+    ? requestedCountry : INITIAL_COUNTRY_ID;
+  const legacyPatentNodes = Array.isArray(source.patentNodes)
+    ? [...new Set(source.patentNodes.filter((node): node is string => typeof node === 'string'))]
+    : [];
+  const campaigns: Record<string, unknown> = {};
+  for (const [countryId, value] of Object.entries(asRecord(source.countryCampaigns))) {
+    if (!/^[a-z0-9-]{2,64}$/.test(countryId)) continue;
+    campaigns[countryId] = {
+      ...asRecord(value),
+      patentNodes: countryId === activeCountryId ? legacyPatentNodes : []
+    };
+  }
+  return { ...source, activeCountryId, countryCampaigns: campaigns, patentNodes: legacyPatentNodes, saveVersion: 7 };
+}
+
+function migrateV7ToV8(source: Record<string, unknown>): Record<string, unknown> {
+  const seconds = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+  const campaigns: Record<string, unknown> = {};
+  for (const [countryId, value] of Object.entries(asRecord(source.countryCampaigns))) {
+    if (!/^[a-z0-9-]{2,64}$/.test(countryId)) continue;
+    const record = asRecord(value);
+    // Schema v7 stored only player-wide playtime; do not copy it into any country's timer.
+    campaigns[countryId] = { ...record, campaignPlaySeconds: seconds(record.campaignPlaySeconds) };
+  }
+  return {
+    ...source,
+    campaignPlaySeconds: seconds(source.campaignPlaySeconds),
+    countryCampaigns: campaigns,
+    saveVersion: 8
+  };
+}
+
+function migrateV8ToV9(source: Record<string, unknown>): Record<string, unknown> {
+  const rawClaims = source.dailyAdFreeClaims;
+  const dailyAdFreeClaims = typeof rawClaims === 'number' && Number.isSafeInteger(rawClaims) && rawClaims >= 0
+    ? Math.min(AD_FREE_DAILY_REWARD_LIMIT, rawClaims)
+    : 0;
+  return { ...source, dailyAdFreeClaims, saveVersion: 9 };
+}
+function migrateV9ToV10(source: Record<string, unknown>): Record<string, unknown> {
+  const rawCount = source.dailyRewardedAdsShown;
+  const dailyRewardedAdsShown = typeof rawCount === 'number' && Number.isSafeInteger(rawCount) && rawCount >= 0
+    ? Math.min(FREE_REWARDED_AD_DAILY_LIMIT, rawCount)
+    : 0;
+  const rawTimestamp = source.lastRewardedAdAt;
+  const lastRewardedAdAt = typeof rawTimestamp === 'number' && Number.isFinite(rawTimestamp) && rawTimestamp >= 0
+    ? rawTimestamp
+    : 0;
+  return { ...source, dailyRewardedAdsShown, lastRewardedAdAt, saveVersion: 10 };
+}
+
+function migrateV10ToV11(source: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...source,
+    // These were locally simulated purchases/rewards, not verified store transactions.
+    ownedPerks: [],
+    dailyAdFreeClaims: 0,
+    dailyRewardedAdsShown: 0,
+    lastRewardedAdAt: 0,
+    dailyGemClaims: 0,
+    dailyEngineerPulls: 0,
+    dailyEquipmentPulls: 0,
+    saveVersion: 11
+  };
+}
+function migrateV11ToV12(source: Record<string, unknown>): Record<string, unknown> {
+  // Existing players have already passed the first-run flow; do not interrupt
+  // their established saves with a mandatory tutorial after updating.
+  return { ...source, tutorialCompleted: true, saveVersion: 12 };
+}
+
 export function migrateSave(raw: unknown): GameState {
+  const isFreshSave = raw == null;
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
     ? raw as Partial<GameState> & Record<string, unknown> : {};
   if (old.saveVersion !== undefined && (typeof old.saveVersion !== 'number' || !Number.isInteger(old.saveVersion) || old.saveVersion < 0)) {
@@ -70,6 +202,14 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 1) migrated = migrateV1ToV2(migrated);
     else if (version === 2) migrated = migrateV2ToV3(migrated);
     else if (version === 3) migrated = migrateV3ToV4(migrated);
+    else if (version === 4) migrated = migrateV4ToV5(migrated);
+    else if (version === 5) migrated = migrateV5ToV6(migrated);
+    else if (version === 6) migrated = migrateV6ToV7(migrated);
+    else if (version === 7) migrated = migrateV7ToV8(migrated);
+    else if (version === 8) migrated = migrateV8ToV9(migrated);
+    else if (version === 9) migrated = migrateV9ToV10(migrated);
+    else if (version === 10) migrated = migrateV10ToV11(migrated);
+    else if (version === 11) migrated = migrateV11ToV12(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -77,14 +217,70 @@ export function migrateSave(raw: unknown): GameState {
   const current = { ...defaults, ...migrated } as GameState;
   current.saveVersion = SAVE_SCHEMA_VERSION;
   current.contentVersion = CONTENT_VERSION;
-  current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...(current.upgradeLevels || {}) };
-  current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...(current.rdLevels || {}) };
-  current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asRecord(current.engineerStars) };
-  current.engineerMastery = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asRecord(current.engineerMastery) };
+  current.tutorialCompleted = isFreshSave ? false
+    : typeof old.tutorialCompleted === 'boolean' ? old.tutorialCompleted : true;
+  if (typeof current.activeCountryId !== 'string' || !COUNTRY_CAMPAIGNS.some(country => country.id === current.activeCountryId && country.status === 'active')) current.activeCountryId = INITIAL_COUNTRY_ID;
+  current.upgradeLevels = { ...Object.fromEntries(floorIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.upgradeLevels) };
+  current.rdLevels = { ...Object.fromEntries(rdIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.rdLevels) };
+  current.engineerStars = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerStars, 5) };
+  current.engineerMastery = { ...Object.fromEntries(engineerIds.map(id => [id, 0])), ...asNonNegativeIntRecord(current.engineerMastery) };
+  current.dailyTaskGemRewards = asNonNegativeIntRecord(current.dailyTaskGemRewards, 10);
+  current.patentNodes = Array.isArray(current.patentNodes)
+    ? [...new Set(current.patentNodes.filter((node): node is string => typeof node === 'string'))]
+    : [];
+  if (!Number.isSafeInteger(current.careerLevel) || current.careerLevel < 1 || current.careerLevel > MAX_CAREER_LEVEL) {
+    throw new Error('Invalid career level in save data.');
+  }
+  if (!Number.isFinite(current.careerXp) || current.careerXp < 0 || current.careerXp >= xpForNextLevel(current.careerLevel)) {
+    throw new Error('Invalid career XP progress in save data.');
+  }
+  if (!Number.isFinite(current.batchProgress) || current.batchProgress < 0 || current.batchProgress >= batchCapacity(current)) {
+    throw new Error('Invalid batch progress in save data.');
+  }
   if (!Array.isArray(current.unlockedFacilityIds)) throw new Error('Invalid unlocked facility list');
   current.unlockedFacilityIds = [...new Set(current.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
   if (!current.unlockedFacilityIds.includes('garage-bench')) current.unlockedFacilityIds.unshift('garage-bench');
   if (!current.unlockedFacilityIds.includes(current.activeFacilityId)) current.activeFacilityId = current.unlockedFacilityIds[0] || 'garage-bench';
+  const preservedCampaigns: Record<string, CountryCampaignProgress> = {};
+  for (const [countryId, value] of Object.entries(asRecord(current.countryCampaigns))) {
+    if (!/^[a-z0-9-]{2,64}$/.test(countryId)) continue;
+    const progress = normalizeCountryCampaign(value);
+    if (progress) preservedCampaigns[countryId] = progress;
+  }
+  preservedCampaigns[current.activeCountryId] = {
+    credits: current.credits,
+    patentCredits: current.patentCredits,
+    prestigeCount: current.prestigeCount,
+    runLifetimeCredits: current.runLifetimeCredits,
+    unlockedFacilityIds: [...current.unlockedFacilityIds],
+    activeFacilityId: current.activeFacilityId,
+    upgradeLevels: { ...current.upgradeLevels },
+    rdLevels: { ...current.rdLevels },
+    boostEndsAt: current.boostEndsAt,
+    speedBoostEndsAt: current.speedBoostEndsAt,
+    batchProgress: current.batchProgress,
+    campaignPlaySeconds: current.campaignPlaySeconds,
+    patentNodes: [...current.patentNodes]
+  };
+  current.countryCampaigns = preservedCampaigns;
   current.settings = { ...defaults.settings, ...(current.settings || {}) };
   return current;
+}
+
+
+/**
+ * External save files and cloud payloads are editable data, not proof of Google Play
+ * ownership or trusted monetization usage. Strip all such values and merge only the
+ * entitlements and daily policy state already trusted on this device.
+ */
+export function migrateImportedSave(raw: unknown): GameState {
+  const imported = migrateSave(raw);
+  imported.ownedPerks = [];
+  // External saves cannot decide whether the player has consumed today's No Ads claims,
+  // set the rewarded-ad impression cap, or move the cooldown clock.
+  imported.dailyAdFreeClaims = 0;
+  imported.dailyRewardedAdsShown = 0;
+  imported.lastRewardedAdAt = 0;
+  imported.dailyPullResetDate = new Date().toDateString();
+  return imported;
 }

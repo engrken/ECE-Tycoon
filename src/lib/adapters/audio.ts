@@ -67,7 +67,7 @@ class GameAudioAdapter {
     const player = this.players[id];
     if (!player) return;
     player.volume = Math.max(0, Math.min(1, this.settings.sounds / 100 * .62));
-    player.playbackRate = id === 'coin_pop' ? .95 + Math.random() * .1 : 1;
+    player.setPlaybackRate(id === 'coin_pop' ? .95 + Math.random() * .1 : 1);
     void player.seekTo(0).then(() => player.play()).catch(() => undefined);
   }
 
