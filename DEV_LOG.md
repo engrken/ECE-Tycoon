@@ -752,3 +752,13 @@
 - Added save schema v12 with a persisted tutorial-completion flag. Existing schema-v11 and legacy non-empty saves migrate as tutorial-complete so an update does not force onboarding; a genuinely fresh save starts tutorial-available. Reset Progress starts a fresh guided game.
 - Added four dependency-free regression scenarios for fresh-save availability, v11 migration, completion persistence, and legacy-save handling. The systems harness now contains 56 authored scenarios; it has not been executed.
 - No artwork or gameplay balance was changed. No package dependency, GitHub Actions run, Android build, EAS operation, deployment, Neon mutation, paid service, PR merge, purchase, or store submission was performed.
+
+
+## 2026-12-25 — Correct systems compiler invocation and prepare signed Google Play AAB
+
+- Fixed the systems regression harness after TypeScript 6 rejected the explicit-file compiler invocation because a repository `tsconfig.json` was present. The isolated harness now passes `--ignoreConfig`, keeping its explicitly selected source list and compiler options intact.
+- Replaced the APK-only tester workflow with a manual-only Google Play Android App Bundle workflow on both `main` and `cloud-save-foundation`. It still checks out the Philippines-first game branch, runs artwork validation, full app typecheck, all 57 gameplay/save scenarios, Expo Doctor, and Android prebuild before Gradle `bundleRelease`.
+- Added a local Expo config plugin that binds only the Gradle release build type to an environment-backed Play upload signing config. The debug signing setup is preserved. The workflow requires the existing Play Console upload keystore and alias/passwords as four GitHub Actions repository secrets; it fails closed rather than emitting a debug-signed or unsigned AAB.
+- The workflow verifies application ID, version name/code, embedded React Native bundle, AAB signature, and equality between the AAB signer fingerprint and configured upload-key certificate. It uploads the AAB, source revision, metadata, certificate, signature log, and SHA-256 checksum as a three-day Actions artifact.
+- This workflow does not upload to Play Console, create a release, invite testers, or publish a track. Those remain manual. The artifact is a signed AAB for subsequent manual upload to the Internal testing track, not a directly installable APK.
+- Validation of the new full workflow, the current app TypeScript check, the systems suite, Expo Doctor, Gradle AAB build, and certificate verification remains pending. No workflow dispatch, EAS action, Play Console upload, deployment, paid runner/service, merge, or store publication was initiated.
