@@ -775,3 +775,12 @@
 - Exercised the config plugin against a Gradle fixture for both modes: APK mode produced one debug signing assignment, no Play keystore reference, and balanced Gradle braces; AAB mode injected the upload keystore and selected release signing while leaving the debug variant on its debug key.
 - Added `npm run build:apk` alongside the later `build:aab` script. Updated TESTING.md and DEVELOPMENT_TIMELINE.md so direct APK installation/device QA is the next gate and Play AAB upload is deferred until APK acceptance.
 - The previous Actions run passed artwork validation and app `tsc --noEmit`, then failed in the systems harness with TS5112. The harness fix (`--ignoreConfig`) is committed, but the full systems suite and this APK workflow have not yet been executed against the current commit. No APK/AAB artifact exists. No workflow dispatch/rerun, EAS command, Android build, Play Console operation, deployment, merge of PR #1, or paid resource use was performed.
+
+
+## 2026-12-25 — Fix five failures exposed by first complete systems-suite execution
+
+- Corrected the schema-v6 migration regression fixture: its prior `batchProgress: 33` exceeded the current 24-slot dispatch capacity and was invalid under the strengthened save invariant. The fixture now uses valid in-flight progress `13` and explicitly asserts that migration preserves it.
+- Replaced exact floating-point assertions for equipment and Patent Credit income multipliers with a tight `1e-9` tolerance. The engine's results (for example, 12.600000000000001 for 12.6) are normal IEEE-754 floating-point representation, not gameplay defects.
+- Corrected the expired-boost offline-earnings expectation. A two-hour absence at 12 Credits per minute earns 1,440 base Credits, not 24; the test now checks `12 * 120` and documents the elapsed-minute basis.
+- Clarified the No Ads shop description so it explicitly states that Google Play ownership requires server-side purchase verification, matching the actual fail-closed entitlement flow.
+- These changes address the five failures from the 52/57 run. The corrected suite has **not yet been rerun** in GitHub Actions; a local clone attempt was blocked because the execution environment could not resolve github.com. Do not dispatch another workflow until the owner manually starts one controlled run. APK build remains blocked pending a clean 57/57 result.
