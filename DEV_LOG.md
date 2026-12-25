@@ -827,3 +827,11 @@
 - Current merged source still needs app TypeScript, all 57 systems tests, Expo Doctor, Android prebuild, a new manual APK build, and emulator/physical-device acceptance. No new workflow or build was triggered as part of this merge.
 - No EAS operation, deployment, paid service, AAB build, Play Console upload, or merge into `main` was performed.
 
+
+
+## 2026-12-25 — Allow manual APK validation of reviewed feature branches
+
+- Updated the manual-only tester APK workflow with a required source-branch choice. The allow-list is limited to `cloud-save-foundation`, `feat/circular-serpentine-workcell`, and `feat/asset-pack-p6-campaign`; the build job still only starts when the workflow itself is dispatched from `main` or `cloud-save-foundation` and the existing default-false confirmation checkbox is enabled.
+- The selected source ref and exact checked-out commit are recorded in the artifact metadata. This enables one combined workcell-plus-P1–P6 acceptance build without accidentally packaging the older development branch.
+- Updated TESTING.md with the manual selection steps. The repository currently has no npm lockfile, so the workflow correctly uses `npm install --no-audit --no-fund`; `npm ci` is not applicable.
+- This change only prepares a manually initiated workflow. No Actions run, APK/AAB build, EAS operation, deployment, paid service, or merge was triggered.
