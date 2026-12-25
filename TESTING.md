@@ -29,7 +29,7 @@ The manual-only **Build ECE Tycoon Google Play AAB** workflow builds a signed An
 A Google Play AAB must be signed with the upload key registered for this app in Play Console. The workflow intentionally refuses to create an unsigned or debug-signed bundle.
 
 - **If the app already exists in Play Console:** use the existing registered upload keystore, alias, and passwords. Do not generate a different key without following Google's upload-key reset process.
-- **If this is the first Play Console release:** generate one upload keystore once on a trusted machine with the JDK `keytool` command, then register its public certificate in Play Console. Keep the private keystore and passwords backed up securely.
+- **If this is the first Play Console release:** generate one upload keystore once on a trusted machine with the JDK `keytool` command and sign the first AAB with it. During Play App Signing setup, Google associates the key used for the first release as the upload key. Keep the private keystore and passwords backed up securely; the exported public certificate can be provided if Play Console requests it.
 
 Example for a brand-new app only:
 
