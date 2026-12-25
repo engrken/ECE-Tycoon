@@ -17,6 +17,7 @@ import { engineerMasteryCost, engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
 import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT, canClaimAdFreeReward, monotonicRewardedAdTimestamp, sanitizeVerifiedEntitlements } from '../engine/monetization';
+import { addWithinSafeRange, clampTickSeconds } from '../engine/safeNumbers';
 
 type StationActionResult = { progressPercent: number; completedBatches: number; bonusBoards: number };
 
@@ -32,12 +33,12 @@ function applyBatchCompletions(game: GameState, batches: number, now: number) {
     bonusBoards,
     game: {
       ...game,
-      credits: game.credits + payout,
-      runLifetimeCredits: game.runLifetimeCredits + payout,
-      totalDispatches: game.totalDispatches + batches,
-      boardsInspected: game.boardsInspected + boards,
-      dailyDispatches: game.dailyDispatches + batches,
-      dailyBoardsInspected: game.dailyBoardsInspected + boards
+      credits: addWithinSafeRange(game.credits, payout),
+      runLifetimeCredits: addWithinSafeRange(game.runLifetimeCredits, payout),
+      totalDispatches: addWithinSafeRange(game.totalDispatches, batches),
+      boardsInspected: addWithinSafeRange(game.boardsInspected, boards),
+      dailyDispatches: addWithinSafeRange(game.dailyDispatches, batches),
+      dailyBoardsInspected: addWithinSafeRange(game.dailyBoardsInspected, boards)
     }
   };
 }
@@ -50,8 +51,8 @@ type Store = {
   recordRewardedAd: (now: number) => boolean; applyVerifiedEntitlements: (perks: string[]) => Promise<void>;
   claimAdFreeReward: (kind: 'income'|'speed'|'gem'|'engineer'|'equipment'|'offline') => string | null;
   claimTask: (taskId: string) => boolean; assignBest: () => void;
-  pullEngineer: (gemCost?: number, premium?: boolean) => string;
-  pullEquipment: (gemCost?: number, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
+  pullEngineer: (gemCost: number, premium?: boolean) => string;
+  pullEquipment: (gemCost: number, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
   updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: (multiplier?: number) => void;
   tapeOut: () => number; completeTutorial: () => void; reset: () => Promise<void>; replace: (game: GameState) => void;
@@ -91,15 +92,17 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   tick: (seconds) => { if (get().loadError) return; set(({ game }) => {
     const g = resetDaily(game), now = Date.now();
-    const elapsedSeconds = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+    const elapsedSeconds = clampTickSeconds(seconds);
     const earned = incomePerMinute(g, now) * elapsedSeconds / 60;
     let next: GameState = {
-      ...g, credits: g.credits + earned, runLifetimeCredits: g.runLifetimeCredits + earned,
-      totalPlaySeconds: g.totalPlaySeconds + elapsedSeconds,
-      campaignPlaySeconds: g.campaignPlaySeconds + elapsedSeconds,
-      dailyPlaySeconds: g.dailyPlaySeconds + elapsedSeconds,
-      batchProgress: g.batchProgress + elapsedSeconds * (g.speedBoostEndsAt > now ? 2 : 1)
-        * productionSpeedMultiplier(g)
+      ...g,
+      credits: addWithinSafeRange(g.credits, earned),
+      runLifetimeCredits: addWithinSafeRange(g.runLifetimeCredits, earned),
+      totalPlaySeconds: addWithinSafeRange(g.totalPlaySeconds, elapsedSeconds),
+      campaignPlaySeconds: addWithinSafeRange(g.campaignPlaySeconds, elapsedSeconds),
+      dailyPlaySeconds: addWithinSafeRange(g.dailyPlaySeconds, elapsedSeconds),
+      batchProgress: addWithinSafeRange(g.batchProgress, elapsedSeconds * (g.speedBoostEndsAt > now ? 2 : 1)
+        * productionSpeedMultiplier(g))
     };
     const capacity = batchCapacity(next);
     if (next.batchProgress >= capacity) {
@@ -128,11 +131,11 @@ export const useGameStore = create<Store>((set, get) => ({
       const cost = choice.cost;
       if (choice.kind === 'floor') {
         next = addXp({ ...next, credits: next.credits - cost,
-          dailyUpgradeCount: next.dailyUpgradeCount + 1, totalUpgradesPurchased: next.totalUpgradesPurchased + 1,
+          dailyUpgradeCount: addWithinSafeRange(next.dailyUpgradeCount, 1), totalUpgradesPurchased: addWithinSafeRange(next.totalUpgradesPurchased, 1),
           upgradeLevels: { ...next.upgradeLevels, [choice.id]: choice.level + 1 } }, 12);
       } else {
         next = addXp({ ...next, credits: next.credits - cost,
-          dailyResearchCount: next.dailyResearchCount + 1, totalResearchPurchased: next.totalResearchPurchased + 1,
+          dailyResearchCount: addWithinSafeRange(next.dailyResearchCount, 1), totalResearchPurchased: addWithinSafeRange(next.totalResearchPurchased, 1),
           rdLevels: { ...next.rdLevels, [choice.id]: choice.level + 1 } }, 25);
       }
     }
@@ -222,7 +225,7 @@ export const useGameStore = create<Store>((set, get) => ({
     }
 
     const now = Date.now();
-    let next: GameState = { ...game, dailyAdFreeClaims: game.dailyAdFreeClaims + 1 };
+    let next: GameState = { ...game, dailyAdFreeClaims: addWithinSafeRange(game.dailyAdFreeClaims, 1, AD_FREE_DAILY_REWARD_LIMIT) };
     let message: string;
 
     if (kind === 'income') {
@@ -232,7 +235,7 @@ export const useGameStore = create<Store>((set, get) => ({
       next = { ...next, speedBoostEndsAt: Math.max(now, game.speedBoostEndsAt) + 120_000 };
       message = '2-minute double-speed boost activated';
     } else if (kind === 'gem') {
-      next = { ...next, gems: Math.min(Number.MAX_SAFE_INTEGER, game.gems + 5) };
+      next = { ...next, gems: addWithinSafeRange(game.gems, 5) };
       message = '+5 Gems claimed';
     } else if (kind === 'engineer') {
       const rarity = rollRarity(withPatentDropBonus(ENGINEER_GACHA_RATES.basic, game.patentNodes.includes('drop-rates')));
@@ -240,11 +243,11 @@ export const useGameStore = create<Store>((set, get) => ({
       const stars = game.engineerStars[engineer.id] || 0;
       const base = {
         ...next,
-        dailyEngineerPulls: game.dailyEngineerPulls + 1,
-        dailyCollectionCount: game.dailyCollectionCount + 1,
+        dailyEngineerPulls: addWithinSafeRange(game.dailyEngineerPulls, 1),
+        dailyCollectionCount: addWithinSafeRange(game.dailyCollectionCount, 1),
       };
       if (stars >= 5) {
-        next = { ...base, wildcardShards: Math.min(Number.MAX_SAFE_INTEGER, game.wildcardShards + 1) };
+        next = { ...base, wildcardShards: addWithinSafeRange(game.wildcardShards, 1) };
         message = engineer.name + ' duplicate converted to +1 Wildcard Shard';
       } else {
         next = addXp({
@@ -260,9 +263,9 @@ export const useGameStore = create<Store>((set, get) => ({
       const duplicate = game.equipmentIds.includes(equipment.id);
       const base = {
         ...next,
-        dailyEquipmentPulls: game.dailyEquipmentPulls + 1,
-        dailyCollectionCount: game.dailyCollectionCount + 1,
-        gems: duplicate ? Math.min(Number.MAX_SAFE_INTEGER, game.gems + 1) : game.gems,
+        dailyEquipmentPulls: addWithinSafeRange(game.dailyEquipmentPulls, 1),
+        dailyCollectionCount: addWithinSafeRange(game.dailyCollectionCount, 1),
+        gems: duplicate ? addWithinSafeRange(game.gems, 1) : game.gems,
         equipmentIds: duplicate ? game.equipmentIds : [...game.equipmentIds, equipment.id],
       };
       next = duplicate ? base : addXp(base, 20);
@@ -271,8 +274,8 @@ export const useGameStore = create<Store>((set, get) => ({
       const doubledCredits = Math.min(Number.MAX_SAFE_INTEGER, Math.floor(availableOfflineCredits) * 2);
       next = {
         ...next,
-        credits: Math.min(Number.MAX_SAFE_INTEGER, game.credits + doubledCredits),
-        runLifetimeCredits: Math.min(Number.MAX_SAFE_INTEGER, game.runLifetimeCredits + doubledCredits),
+        credits: addWithinSafeRange(game.credits, doubledCredits),
+        runLifetimeCredits: addWithinSafeRange(game.runLifetimeCredits, doubledCredits),
         lastSavedAt: now,
       };
       set({ game: next, offlineCredits: 0, offlineElapsedMs: 0 });
@@ -312,7 +315,7 @@ export const useGameStore = create<Store>((set, get) => ({
       : g.dailyCollectionCount;
     if (current < task.target) return false;
     const gemReward = Math.min(task.reward, Math.max(0, 10 - g.dailyTaskGemsClaimed));
-    const rewarded = { ...g, gems: g.gems + gemReward, dailyTaskGemsClaimed: g.dailyTaskGemsClaimed + gemReward,
+    const rewarded = { ...g, gems: addWithinSafeRange(g.gems, gemReward), dailyTaskGemsClaimed: addWithinSafeRange(g.dailyTaskGemsClaimed, gemReward, 10),
       dailyTaskGemRewards: { ...g.dailyTaskGemRewards, [taskId]: gemReward }, tasksClaimed: [...g.tasksClaimed, taskId] };
     set({ game: addXp(rewarded, 25) });
     return true;
@@ -325,16 +328,16 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     return { game: { ...game, activeTeam: team } };
   }),
-  pullEngineer: (cost = 0, premium = false) => {
+  pullEngineer: (cost, premium = false) => {
     const g = get().game;
-    if (g.gems < cost) return 'No pull available';
+    if (cost !== (premium ? 25 : 6) || !Number.isSafeInteger(cost) || g.gems < cost) return 'No pull available';
     const tier = premium ? 'premium' : 'basic';
     const rarity = rollRarity(withPatentDropBonus(ENGINEER_GACHA_RATES[tier], g.patentNodes.includes('drop-rates')));
     const e = pickByRarity(ENGINEERS, rarity, item => item.rarity);
     const stars = g.engineerStars[e.id] || 0;
-    const base = { ...g, gems: g.gems - cost, dailyCollectionCount: g.dailyCollectionCount + 1 };
+    const base = { ...g, gems: g.gems - cost, dailyCollectionCount: addWithinSafeRange(g.dailyCollectionCount, 1) };
     if (stars >= 5) {
-      set({ game: { ...base, wildcardShards: base.wildcardShards + 1 } });
+      set({ game: { ...base, wildcardShards: addWithinSafeRange(base.wildcardShards, 1) } });
       return e.name + ' · +1 WILDCARD SHARD';
     }
     set({ game: addXp({ ...base, engineerIds: [...new Set([...base.engineerIds, e.id])], engineerStars: { ...base.engineerStars, [e.id]: stars + 1 } }, 20) });
@@ -350,14 +353,14 @@ export const useGameStore = create<Store>((set, get) => ({
       engineerMastery: { ...g.engineerMastery, [id]: rank + 1 } }, 10) });
     return true;
   },
-  pullEquipment: (cost = 0, premium = false) => {
+  pullEquipment: (cost, premium = false) => {
     const g = get().game;
-    if (g.gems < cost) return 'No crate available';
+    if (cost !== (premium ? 10 : 3) || !Number.isSafeInteger(cost) || g.gems < cost) return 'No crate available';
     const tier = premium ? 'premium' : 'basic';
     const rarity = rollRarity(withPatentDropBonus(EQUIPMENT_GACHA_RATES[tier], g.patentNodes.includes('drop-rates')));
     const item = pickByRarity(EQUIPMENT, rarity, equipment => equipmentRarity(equipment.boost));
-    const base = { ...g, gems: g.gems - cost, dailyCollectionCount: g.dailyCollectionCount + 1 };
-    if (g.equipmentIds.includes(item.id)) set({ game: { ...base, gems: base.gems + 1 } });
+    const base = { ...g, gems: g.gems - cost, dailyCollectionCount: addWithinSafeRange(g.dailyCollectionCount, 1) };
+    if (g.equipmentIds.includes(item.id)) set({ game: { ...base, gems: addWithinSafeRange(base.gems, 1) } });
     else set({ game: addXp({ ...base, equipmentIds: [...base.equipmentIds, item.id] }, 20) });
     return item.name;
   },
@@ -370,16 +373,16 @@ export const useGameStore = create<Store>((set, get) => ({
     const todayStart = new Date(now); todayStart.setHours(0, 0, 0, 0);
     const yesterday = new Date(todayStart.getTime() - 24 * 60 * 60 * 1000).toDateString();
     const previousDay = game.lastDailyClaimAt ? new Date(game.lastDailyClaimAt).toDateString() : '';
-    const streak = previousDay === yesterday ? game.dailyRewardStreak + 1 : 1;
+    const streak = previousDay === yesterday ? addWithinSafeRange(game.dailyRewardStreak, 1) : 1;
     const reward = dailyLoginReward(incomePerMinute(game, now), streak);
-    return { game: { ...game, credits: game.credits + reward.credits, gems: game.gems + reward.gems,
+    return { game: { ...game, credits: addWithinSafeRange(game.credits, reward.credits), gems: addWithinSafeRange(game.gems, reward.gems),
       dailyRewardStreak: streak, dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
   }),
   updateSettings: (patch) => set(({ game }) => ({ game: { ...game, settings: { ...game.settings, ...patch } } })),
   setOfflineClaimed: (multiplier = 1) => set(({ game, offlineCredits }) => {
     const factor = Math.max(1, Math.min(2, Number.isFinite(multiplier) ? multiplier : 1));
     const reward = Math.floor(offlineCredits * factor);
-    return { game: { ...game, credits: game.credits + reward, runLifetimeCredits: game.runLifetimeCredits + reward },
+    return { game: { ...game, credits: addWithinSafeRange(game.credits, reward), runLifetimeCredits: addWithinSafeRange(game.runLifetimeCredits, reward) },
       offlineCredits: 0, offlineElapsedMs: 0 };
   }),
   completeTutorial: () => {

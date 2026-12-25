@@ -35,7 +35,7 @@ function campaignProgress(overrides = {}) {
   };
 }
 
-let campaignModule, migrationModule, prestigeModule, economyModule, gachaModule, masteryModule, rewardsModule, progressionModule, monetizationModule, shopOffers, engineers, equipment, countries;
+let campaignModule, migrationModule, prestigeModule, economyModule, gachaModule, masteryModule, rewardsModule, progressionModule, monetizationModule, safeNumbersModule, shopOffers, engineers, equipment, countries;
 function loadModules() {
   execFileSync(process.execPath, [
     compiler, '--target', 'ES2022', '--module', 'Node16', '--moduleResolution', 'Node16',
@@ -49,6 +49,7 @@ function loadModules() {
     path.join(root, 'src/engine/rewards.ts'),
     path.join(root, 'src/engine/progression.ts'),
     path.join(root, 'src/engine/monetization.ts'),
+    path.join(root, 'src/engine/safeNumbers.ts'),
     path.join(root, 'src/data/shop.ts'),
     path.join(root, 'src/data/engineers.ts'),
     path.join(root, 'src/data/equipment.ts'),
@@ -63,6 +64,7 @@ function loadModules() {
   rewardsModule = require(path.join(temp, 'engine/rewards.js'));
   progressionModule = require(path.join(temp, 'engine/progression.js'));
   monetizationModule = require(path.join(temp, 'engine/monetization.js'));
+  safeNumbersModule = require(path.join(temp, 'engine/safeNumbers.js'));
   shopOffers = require(path.join(temp, 'data/shop.js')).SHOP_OFFERS;
   engineers = require(path.join(temp, 'data/engineers.js')).ENGINEERS;
   equipment = require(path.join(temp, 'data/equipment.js')).EQUIPMENT;
@@ -75,6 +77,19 @@ function withSouthKoreaPlayable(run) {
   korea.status = 'active';
   try { return run(); } finally { korea.status = originalStatus; }
 }
+
+test('currency and counter accumulation stays within save-safe numeric bounds', () => {
+  const maximum = Number.MAX_SAFE_INTEGER;
+  assert.equal(safeNumbersModule.addWithinSafeRange(maximum - 2, 3), maximum);
+  assert.equal(safeNumbersModule.addWithinSafeRange(maximum, maximum), maximum);
+  assert.equal(safeNumbersModule.addWithinSafeRange(100, 20, 110), 110);
+  assert.equal(safeNumbersModule.addWithinSafeRange(Number.POSITIVE_INFINITY, 5), 5);
+  assert.equal(safeNumbersModule.addWithinSafeRange(-5, 3), 3);
+  assert.equal(safeNumbersModule.clampTickSeconds(1), 1);
+  assert.equal(safeNumbersModule.clampTickSeconds(30), 5);
+  assert.equal(safeNumbersModule.clampTickSeconds(-1), 0);
+  assert.equal(safeNumbersModule.clampTickSeconds(Number.NaN), 0);
+});
 
 test('planned and unknown countries cannot be activated', () => {
   const game = makeGame();

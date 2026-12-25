@@ -1,3 +1,11 @@
+## 2026-12-25 — Gameplay numeric-safety hardening
+
+- Added a shared save-safe accumulator so Credits, Gems, Wildcard Shards, playtime, dispatch totals, reward counters, and lifetime totals cannot overflow the numeric ceiling enforced by the save validator.
+- Bounded delayed foreground tick callbacks to five seconds; background earnings continue through the dedicated offline-earnings path rather than an unbounded foreground batch loop.
+- Made engineer/equipment gem recruitment require the exact configured price for the selected tier, and removed zero-cost defaults from those store actions.
+- Added a deterministic regression scenario for saturation, invalid numeric inputs, and tick bounds. The systems suite remains unexecuted; no CI or GitHub Actions workflow was triggered.
+- No economy rates, purchase entitlements, ads, native dependencies, backend services, builds, deployments, or paid services were changed or activated.
+
 ## 2026-12-25 — v1.0.9 release documentation reconciliation
 
 - Reconciled the project timeline with the current `1.0.9` / Android `versionCode 5` / save schema v12 source line and documented the latest purchase-state and first-run onboarding milestones.
