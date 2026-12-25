@@ -1,3 +1,10 @@
+## 2026-12-25 — Make tester APK workflow selectable from either branch
+
+- Root cause: the manual workflow existed on `main` but not on `cloud-save-foundation`. GitHub's Actions branch selector therefore rejected attempts to dispatch while the game branch was selected, even though the workflow file itself was correct on the default branch.
+- Added the same manual-only workflow definition to `cloud-save-foundation`; the `main` workflow remains available. Both variants accept a dispatch from either `main` or `cloud-save-foundation`, require the explicit `confirm_tester_build` checkbox, and check out `cloud-save-foundation` as the app source.
+- Corrected the feature-branch workflow's embedded JavaScript bundle verification expression. The build still runs asset validation, app typecheck, all 57 systems scenarios, Expo Doctor, Android prebuild, Gradle APK compilation, and package/version/bundle/signature checks on the standard Ubuntu runner.
+- Both workflow definitions remain `workflow_dispatch` only. No workflow was dispatched or rerun, no APK exists yet, and no application source, EAS operation, paid service, deployment, store submission, or merge was performed.
+
 ## 2026-12-25 — Correct manual APK workflow dispatch/ref handling
 
 - Diagnosed skipped manual run `51726275202`: GitHub accepted the workflow dispatch from `main`, but the job skipped because the workflow incorrectly required the workflow ref itself to be `cloud-save-foundation`. Selecting the app branch in the Actions UI also fails because the workflow definition is intentionally present only on the default branch.
