@@ -20,7 +20,7 @@ def banner():
     for x, y in ((150, 62), (610, 46)):
         o += f'<g fill="#FFFFFF"><ellipse cx="{x}" cy="{y}" rx="62" ry="20"/><ellipse cx="{x+24}" cy="{y-14}" rx="34" ry="22"/></g>'
     # Symmetrical volcano cone and terraced hills.
-    o += P('M20 250L218 92Q232 82 246 92L444 250Z', '#5B7FA6') + P('M188 116L218 92Q232 82 246 92L278 118L254 112L238 132L220 112Z', LIGHT, w=5)
+    o += P('M20 250L218 92Q232 82 246 92L444 250Z', '#5B7FA6') + P('M214 96Q232 112 250 96', w=6) + ''.join(C(x, y, r, '#FFFFFF', 0) for x, y, r in ((238, 70, 14), (256, 52, 18), (282, 40, 14)))
     o += P('M700 250Q820 116 960 156Q1030 150 1080 180V250Z', '#4ADE80')
     for d in ('M748 220Q860 176 1080 216', 'M790 190Q880 148 1050 184', 'M730 244Q900 210 1080 244'):
         o += P(d, stroke='#15803D', w=8)
