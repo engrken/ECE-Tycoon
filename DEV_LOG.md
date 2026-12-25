@@ -1,3 +1,8 @@
+## 2026-12-25 — Complete safe counter coverage
+
+- Applied saturating increments to the remaining manual Floor/R&D purchase counters and facility-unlock lifetime counter, so these actions follow the same save-safe behavior as automated purchases and rewards.
+- No costs, reward amounts, progression formulas, or unlock requirements changed. Regression scenario remains in the local systems harness; it has not been run as a full suite.
+
 ## 2026-12-25 — Enforce the save-supported mastery ceiling
 
 - Centralized the existing 5,000 progression-level ceiling so the save validator, migrations, gameplay store, and UI use the same value.

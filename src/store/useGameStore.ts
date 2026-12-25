@@ -170,8 +170,8 @@ export const useGameStore = create<Store>((set, get) => ({
     const g = get().game, config = Object.values(FLOOR_UPGRADES).flat().find(x => x.id === id), level = g.upgradeLevels[id] || 0;
     if (!config || !canIncreaseProgressionLevel(level) || (level >= 60 && g.prestigeCount < 1)) return false;
     const cost = upgradeCost(config.baseCost, config.growth, level); if (g.credits < cost) return false;
-    set({ game: addXp({ ...g, credits: g.credits - cost, dailyUpgradeCount: g.dailyUpgradeCount + 1,
-      totalUpgradesPurchased: g.totalUpgradesPurchased + 1,
+    set({ game: addXp({ ...g, credits: g.credits - cost, dailyUpgradeCount: addWithinSafeRange(g.dailyUpgradeCount, 1),
+      totalUpgradesPurchased: addWithinSafeRange(g.totalUpgradesPurchased, 1),
       upgradeLevels: { ...g.upgradeLevels, [id]: level + 1 } }, 12) }); return true;
   },
   buyPatentNode: (id) => {
@@ -184,15 +184,15 @@ export const useGameStore = create<Store>((set, get) => ({
     const g = get().game, config = RD_UPGRADES.find(x => x.id === id), level = g.rdLevels[id] || 0;
     if (!config || !canIncreaseProgressionLevel(level) || !g.unlockedFacilityIds.includes(config.unlock) || (level >= 60 && g.prestigeCount < 1)) return false;
     const cost = researchCost(config.baseCost, config.growth, level, g); if (g.credits < cost) return false;
-    set({ game: addXp({ ...g, credits: g.credits - cost, dailyResearchCount: g.dailyResearchCount + 1,
-      totalResearchPurchased: g.totalResearchPurchased + 1,
+    set({ game: addXp({ ...g, credits: g.credits - cost, dailyResearchCount: addWithinSafeRange(g.dailyResearchCount, 1),
+      totalResearchPurchased: addWithinSafeRange(g.totalResearchPurchased, 1),
       rdLevels: { ...g.rdLevels, [id]: level + 1 } }, 25) }); return true;
   },
   unlockFacility: (id) => {
     const g = get().game, facility = FACILITIES.find(f => f.id === id);
     if (!facility || g.unlockedFacilityIds.includes(id) || g.credits < facility.unlockCost) return false;
     if (!getSectorUnlockStatus(facility.sector, g.unlockedFacilityIds).unlocked) return false;
-    set({ game: addXp({ ...g, credits: g.credits - facility.unlockCost, totalFacilityUnlocks: g.totalFacilityUnlocks + 1, unlockedFacilityIds: [...g.unlockedFacilityIds, id] }, 65) }); return true;
+    set({ game: addXp({ ...g, credits: g.credits - facility.unlockCost, totalFacilityUnlocks: addWithinSafeRange(g.totalFacilityUnlocks, 1), unlockedFacilityIds: [...g.unlockedFacilityIds, id] }, 65) }); return true;
   },
   activateCountry: (countryId) => {
     try {
