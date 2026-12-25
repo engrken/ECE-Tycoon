@@ -18,25 +18,53 @@ These are acceptance checks for the next APK; they have **not** been device-test
 - When a future country is promoted to playable, activating it should create a fresh 420-Credit Garage Bench campaign; returning to the Philippines or another saved country should restore that country's own facilities and upgrades.
 - Career level and XP, Gems, engineers, equipment, account perks, settings, and player-wide career records remain shared when a country campaign changes; Patent Credits, Patent Tree nodes, factory progression, Tape-Out, and the Auto-Unlock Upgrades 15-second cadence remain country-specific.
 
-## Build and installation status
+## Google Play App Bundle build and upload status
 
-The manual-only **Build ECE Tycoon Test APK** workflow from [PR #3](https://github.com/engrken/ECE-Tycoon/pull/3) is merged on `main`. It runs `npm run check:assets`, the app TypeScript check, the full `npm run test:systems` regression suite (57 scenarios), Expo Doctor, Android prebuild, and a Gradle release-variant APK build, then verifies the package ID, version, embedded JavaScript bundle, APK signature, and source revision. It uses the standard `ubuntu-24.04` GitHub-hosted runner; no EAS build or paid/larger runner is configured. The APK artifact consumes included Actions storage, so check current storage headroom before dispatch. <https://docs.github.com/en/actions/reference/runners/github-hosted-runners>
+The manual-only **Build ECE Tycoon Google Play AAB** workflow builds a signed Android App Bundle for the Google Play Console Internal testing track. It runs the artwork check, app TypeScript check, gameplay/save regression suite, Expo Doctor, Android prebuild, then Gradle `bundleRelease`. It verifies the package ID, version code/name, embedded React Native JavaScript bundle, and the AAB signature before uploading the AAB as a 3-day GitHub Actions artifact. It uses the standard `ubuntu-24.04` hosted runner; no EAS, paid runner, automatic publishing, or Play Console API upload is configured.
 
-**How to dispatch correctly:** Open GitHub **Actions → Build ECE Tycoon Test APK**. The workflow definition is now present on both `main` and `cloud-save-foundation`, so either branch is selectable in the Actions branch selector. Select either branch, tick `confirm_tester_build`, and click **Run workflow**. The job always checks out `cloud-save-foundation` explicitly as the game source, records that exact source commit in the artifact, and refuses to run unless the dispatch is from one of those two allowed branches and the confirmation checkbox is enabled. The workflow remains manual-only; pushing commits to either branch does not start a build.
+**Current app identity:** `com.benchtofab.ecetycoon`, version `1.0.9`, Android version code `5`. If version code 5 has already been used by a Play Console release, increment `expo.android.versionCode` before a new upload; Google Play requires each uploaded version code to be unique and increasing.
 
-**Current build status (25 December 2026):** Run [51727528363](https://github.com/engrken/ECE-Tycoon/actions/runs/51727528363) correctly checked out `cloud-save-foundation` and passed dependency installation plus the artwork manifest check (83 PNG imports; 16 engineers; 24 equipment items; 5 sectors; 4 role badges). It failed at the app TypeScript check. The reported IAP API-type and GameSheet prop-scope errors were corrected in source commit `82d793b8ff0849b16341718ef3cd92f2065a22cf`. The full app typecheck has not yet been rerun against that commit, so this is not a passing build. Gameplay regression tests, Expo Doctor, Android prebuild, Gradle, APK verification, and artifact upload were skipped. No APK is available.
+### Required Play upload key
 
-After the source fix is confirmed by one final manual run, download the `bench-to-fab-v1.0.9-test-apk` artifact, extract the APK, and share the APK file with the internal testers. GitHub workflow artifacts require repository read access. Because this repository is public, they are not a private/invite-only distribution mechanism. <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts>
+A Google Play AAB must be signed with the upload key registered for this app in Play Console. The workflow intentionally refuses to create an unsigned or debug-signed bundle.
 
-The APK uses the Expo-generated Android debug/test signing configuration. It is suitable for internal device testing, not Google Play. A future production release needs a private production signing key; if the signing certificate changes, testers must uninstall the test build before installing that production release.
+- **If the app already exists in Play Console:** use the existing registered upload keystore, alias, and passwords. Do not generate a different key without following Google's upload-key reset process.
+- **If this is the first Play Console release:** generate one upload keystore once on a trusted machine with the JDK `keytool` command, then register its public certificate in Play Console. Keep the private keystore and passwords backed up securely.
 
-On the Android device:
-1. Download the APK file shared by the project owner. (The GitHub Actions artifact can also be downloaded by anyone with repository read access while it is retained.)
-2. Approve the Android “install unknown apps” prompt for the browser or file manager when asked.
-3. Install and launch **Bench to Fab: ECE Tycoon**.
-4. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON. This protects local progress because the first tester build does not have cloud recovery.
+Example for a brand-new app only:
 
-Use the same generated debug/test keystore for subsequent v1.0.x tester builds. Production signing will use a different private key and is a separate release milestone. If an update is signed with a different key, Android may refuse an in-place update; uninstalling can erase locally stored progress.
+```powershell
+keytool -genkeypair -v -keystore ece-tycoon-upload.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias ece-tycoon-upload
+keytool -export -rfc -keystore ece-tycoon-upload.jks -alias ece-tycoon-upload -file ece-tycoon-upload-cert.pem
+[Convert]::ToBase64String([IO.File]::ReadAllBytes(".\\ece-tycoon-upload.jks")) | Set-Clipboard
+```
+
+In GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add these four repository secrets. Use the existing Play upload key values when the app is already registered:
+
+| Secret name | Value |
+|---|---|
+| `ANDROID_UPLOAD_KEYSTORE_BASE64` | Base64 text copied from the JKS file |
+| `ANDROID_UPLOAD_KEY_ALIAS` | The keystore entry alias |
+| `ANDROID_UPLOAD_STORE_PASSWORD` | Keystore password |
+| `ANDROID_UPLOAD_KEY_PASSWORD` | Private-key password for that alias |
+
+Never commit the keystore, put it in an Actions artifact, or paste the private key/passwords into chat. The workflow only materializes the keystore in the temporary runner directory, verifies that it matches the AAB certificate, and discards the runner after the job.
+
+### Run and download
+
+1. After the four signing secrets are configured, open GitHub **Actions → Build ECE Tycoon Google Play AAB**.
+2. Select `cloud-save-foundation` (or `main`), tick `confirm_play_aab_build`, and click **Run workflow**. The workflow remains manual-only and always checks out `cloud-save-foundation` as the game source.
+3. After a successful run, download the `bench-to-fab-v1.0.9-play-internal-aab` artifact and extract `bench-to-fab-v1.0.9-play-internal.aab`. The artifact also contains the source revision, bundle metadata, upload certificate, signature verification, and SHA-256 checksum.
+4. In **Google Play Console → Testing → Internal testing**, create a release and upload the downloaded `.aab`. Add the intended tester email addresses or Google Group, save/review the release, and roll it out to the internal testing track.
+5. Share the Play testing opt-in link with testers. They install/update through Google Play; an AAB is not directly installable on an Android device.
+
+The workflow does **not** upload to Play Console, create a release, roll out a track, or invite testers. Those actions remain manual and under the project owner's control. Because this GitHub repository is public, the temporary Actions artifact is accessible to repository readers while retained; it is not a private tester-distribution system.
+
+**Current status (25 December 2026):** The test harness now passes `--ignoreConfig` to TypeScript's explicit-file compile, addressing the reported TS5112 error under the project's TypeScript 6 dependency. The earlier IAP/GameSheet TypeScript fixes are also present. Neither the full systems suite nor the full app typecheck has yet been rerun against the current branch head. No AAB has been built. The Play upload signing plugin and AAB workflow are committed, but a successful run still requires the registered Play upload signing secrets above. If secrets are absent, the workflow deliberately stops before Gradle instead of emitting a bundle Play Console cannot accept.
+
+## Device testing and local save precautions
+
+After the AAB is uploaded to the Internal testing track and processed by Google Play, install it from the Play opt-in link on a physical Android device. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON. This first tester build does not have Cloud Save recovery.
 
 ## Tester scope and important limitations
 
