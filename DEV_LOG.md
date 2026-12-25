@@ -1,3 +1,17 @@
+## 2026-12-25 — Gate the initial tester APK on all gameplay regression scenarios
+
+- Strengthened PR #3's manual-only Android tester workflow to execute `npm run test:systems` after app TypeScript and before Expo Doctor/native compilation.
+- The APK build now stops when any of the 57 authored gameplay, country-isolation, progression, save-migration, monetization-state, and numeric-boundary scenarios fails.
+- Kept the workflow's manual-only dispatch, default-false confirmation, development-branch restriction, standard `ubuntu-24.04` runner, three-day APK artifact, and no-EAS policy. No workflow was dispatched; no build was run.
+- Updated the tester guide, development timeline, and PR #3 description to match. The actual APK remains pending explicit workflow activation and dispatch.
+
+## 2026-12-25 — Gate the initial tester APK on all gameplay regression scenarios
+
+- Strengthened PR #3's manual-only Android tester workflow to execute `npm run test:systems` after app TypeScript and before Expo Doctor/native compilation.
+- The APK build now stops when any of the 57 authored gameplay, country-isolation, progression, save-migration, monetization-state, and numeric-boundary scenarios fails.
+- Kept the workflow's manual-only dispatch, default-false confirmation, development-branch restriction, standard `ubuntu-24.04` runner, three-day APK artifact, and no-EAS policy. No workflow was dispatched; no build was run.
+- Updated the tester guide, development timeline, and PR #3 description to match. The actual APK remains pending explicit workflow activation and dispatch.
+
 ## 2026-12-25 — Complete safe counter coverage
 
 - Applied saturating increments to the remaining manual Floor/R&D purchase counters and facility-unlock lifetime counter, so these actions follow the same save-safe behavior as automated purchases and rewards.
