@@ -77,6 +77,10 @@ const releaseSigningBlock = [
 ].join('\n');
 
 function withPlayUploadSigning(config) {
+  // Keep Expo's default debug keystore for direct-install APK smoke tests.
+  // The AAB workflow materializes the registered Play upload key before prebuild.
+  if (!process.env.ANDROID_UPLOAD_KEYSTORE_PATH) return config;
+
   return withAppBuildGradle(config, (mod) => {
     let source = mod.modResults.contents;
     const androidBlock = findBlock(source, 'android');
