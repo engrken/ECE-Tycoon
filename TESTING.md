@@ -3,11 +3,11 @@
 **Target build:** 1.0.9 (Android version code 5)  
 **Package:** `com.benchtofab.ecetycoon`  
 **Release channel:** INTERNAL  
-**Distribution:** Signed Android App Bundle (AAB) downloaded from GitHub Actions and manually uploaded to Google Play Console Internal testing. The workflow does not publish or invite testers.
+**Current distribution:** Debug/test-signed Android APK downloaded from GitHub Actions and installed directly on a test device. This is a smoke-test build, not a Play Store upload. A separately gated Play-signed AAB workflow is retained for the later Google Play Internal testing milestone.
 
 ## Country campaign checks for the next device test
 
-These are acceptance checks for the next Play Internal testing release; they have **not** been device-tested yet.
+These are acceptance checks for the current Philippines-first device smoke test; they have **not** been device-tested yet.
 
 - A fresh install identifies the Philippines as the active national campaign.
 - The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
@@ -18,7 +18,19 @@ These are acceptance checks for the next Play Internal testing release; they hav
 - When a future country is promoted to playable, activating it should create a fresh 420-Credit Garage Bench campaign; returning to the Philippines or another saved country should restore that country's own facilities and upgrades.
 - Career level and XP, Gems, engineers, equipment, account perks, settings, and player-wide career records remain shared when a country campaign changes; Patent Credits, Patent Tree nodes, factory progression, Tape-Out, and the Auto-Unlock Upgrades 15-second cadence remain country-specific.
 
-## Google Play App Bundle build and upload status
+## Current milestone: direct-install Android APK smoke test
+
+The manual-only **Build ECE Tycoon Test APK** workflow in [`.github/workflows/test-apk.yml`](https://github.com/engrken/ECE-Tycoon/blob/cloud-save-foundation/.github/workflows/test-apk.yml) builds the real Philippines-first Android app as a release-variant APK signed with the Expo debug/test keystore. It does not require Play upload signing secrets and does not publish or upload to Play Console.
+
+It runs dependency installation, `npm run check:assets`, the full app `npm run typecheck`, `npm run test:systems` (57 authored scenarios), Expo Doctor, Android prebuild, Gradle `:app:assembleRelease`, then checks package ID, version, embedded React Native bundle, and APK signature. It uploads `bench-to-fab-v1.0.9-test-apk` as a 3-day GitHub Actions artifact, together with source revision, APK metadata, signature information, and SHA-256 checksum. It uses standard `ubuntu-24.04`; no EAS or paid runner is used.
+
+**How to start the one APK run:** Open [Build ECE Tycoon Test APK](https://github.com/engrken/ECE-Tycoon/actions/workflows/test-apk.yml), select `cloud-save-foundation` (or `main`), tick `confirm_apk_smoke_test`, and click **Run workflow**. The workflow always checks out the game source from `cloud-save-foundation`. It is manual-only; commits and pull requests do not start it.
+
+**APK signing:** The app config plugin explicitly sets the release APK variant to `signingConfigs.debug` when no Play upload keystore path is present. The debug variant is unchanged. The workflow asserts that no Play keystore reference was injected before Gradle starts. This is appropriate for direct installation on test devices only. The APK cannot be uploaded to the Google Play Internal testing release track; that requires the separately signed AAB below.
+
+**Current verification status (25 December 2026):** The previous run [51728725348](https://github.com/engrken/ECE-Tycoon/actions/runs/51728725348) passed dependency installation, artwork validation, and the full app TypeScript check, then failed at the systems harness with TS5112. The harness was corrected to pass TypeScript 6's `--ignoreConfig` option. The corrected suite has not yet run in Actions, and no APK artifact exists yet. Expo Doctor, prebuild, Gradle, signature verification, and device testing remain pending.
+
+## Later milestone: Google Play App Bundle build and upload
 
 The manual-only **Build ECE Tycoon Google Play AAB** workflow builds a signed Android App Bundle for the Google Play Console Internal testing track. It runs the artwork check, app TypeScript check, gameplay/save regression suite, Expo Doctor, Android prebuild, then Gradle `bundleRelease`. It verifies the package ID, version code/name, embedded React Native JavaScript bundle, and the AAB signature before uploading the AAB as a 3-day GitHub Actions artifact. It uses the standard `ubuntu-24.04` hosted runner; no EAS, paid runner, automatic publishing, or Play Console API upload is configured.
 
@@ -60,11 +72,11 @@ Never commit the keystore, put it in an Actions artifact, or paste the private k
 
 The workflow does **not** upload to Play Console, create a release, roll out a track, or invite testers. Those actions remain manual and under the project owner's control. Because this GitHub repository is public, the temporary Actions artifact is accessible to repository readers while retained; it is not a private tester-distribution system.
 
-**Current status (25 December 2026):** The test harness now passes `--ignoreConfig` to TypeScript's explicit-file compile, addressing the reported TS5112 error under the project's TypeScript 6 dependency. The earlier IAP/GameSheet TypeScript fixes are also present. Neither the full systems suite nor the full app typecheck has yet been rerun against the current branch head. No AAB has been built. The Play upload signing plugin and AAB workflow are committed, but a successful run still requires the registered Play upload signing secrets above. If secrets are absent, the workflow deliberately stops before Gradle instead of emitting a bundle Play Console cannot accept.
+**Later-release status:** The full app TypeScript check passed in run 51728725348; the systems suite then failed because of TS5112. The harness fix is now committed but awaits one controlled rerun. The Play AAB workflow and release-signing config are prepared, but no AAB has been built. The Play upload secrets must be configured before dispatch. The workflow now materializes the registered upload keystore before Expo prebuild so the config plugin can apply the correct release signing configuration. It fails fast when secrets are missing and never emits a debug-signed Play AAB.
 
 ## Device testing and local save precautions
 
-After the AAB is uploaded to the Internal testing track and processed by Google Play, install it from the Play opt-in link on a physical Android device. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON. This first tester build does not have Cloud Save recovery.
+For the current APK smoke test, download and extract `bench-to-fab-v1.0.9-test-apk`, then install `bench-to-fab-v1.0.9-test.apk` directly on an Android device. Approve the Android “install unknown apps” prompt for the browser or file manager when asked. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON. This build does not have Cloud Save recovery.\n\nFor the later Play milestone, upload the signed AAB to the Google Play Internal testing track and install it from the Play opt-in link; an AAB is not directly installable.
 
 ## Tester scope and important limitations
 
@@ -73,7 +85,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - Game progress is stored locally on the current device.
 - Guest Cloud Save is disabled in this build while server-side database hardening is pending.
 - Rewarded ads remain disabled. Google Play Billing is wired in source, but checkout stays gated until Play products, service-account credentials, the ledger table, operator flags, and backend deployment are complete. There are no simulated videos or fake purchase grants.
-- No leaderboard, multiplayer, or cross-device save recovery is included. This milestone targets Google Play Internal testing only; public/production Play Store distribution is not included.
+- No leaderboard, multiplayer, or cross-device save recovery is included. The current APK is a direct-install smoke test and is not a Play Store upload. Google Play Internal testing is a later milestone using a separately signed AAB.
 - Export a JSON save before reinstalling or resetting. Imported saves are schema-validated.
 
 ## Manual test checklist
@@ -119,15 +131,16 @@ Please include:
 
 Do not include passwords, tokens, personal documents, or other sensitive information in a report.
 
-## Release acceptance
+## APK smoke-test acceptance
 
-Do not mark the Play Internal testing release as ready until:
-1. The manual GitHub Actions run completes the app TypeScript check, systems suite, and Expo Doctor successfully.
-2. Gradle creates a signed AAB using the registered Play upload key, and package, version, embedded bundle, and certificate fingerprint checks pass.
-3. The AAB is manually uploaded to the Google Play Internal testing track.
-4. The app installs and opens from the Play opt-in link on a physical Android device.
-5. The manual checklist has been exercised, with blocker issues fixed or recorded.
-6. The AAB artifact URL, source commit, version code, and upload certificate fingerprint are recorded in the release notes.
+Do not mark the first device smoke test complete until:
+1. The manual APK workflow completes the app TypeScript check, all systems scenarios, and Expo Doctor successfully.
+2. Gradle creates a signed release-variant APK using the explicit debug/test key, and package, version, embedded bundle, and signature checks pass.
+3. The APK installs and opens on a physical Android device without a startup crash.
+4. The manual checklist has been exercised, with blocker issues fixed or recorded.
+5. The APK artifact URL, source commit, version code, and SHA-256 are recorded in the test report.
+
+The later Play Internal testing milestone has additional acceptance: a signed AAB using the registered upload key must be uploaded to Play Console and installed through the Play opt-in link.
 
  
 ## Artwork manifest check
