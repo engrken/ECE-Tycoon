@@ -9,7 +9,7 @@
     "prebuild": "expo prebuild",
     "prebuild:android": "expo prebuild --platform android --no-install --non-interactive",
     "typecheck": "tsc --noEmit",
-    "doctor": "npx expo-doctor",
+    "doctor": "npx --yes expo-doctor@1.21.9",
     "audio:generate": "python scripts/generate_audio.py",
     "test:systems": "node scripts/test-systems.cjs",
     "check:assets": "node scripts/check-assets.cjs",
