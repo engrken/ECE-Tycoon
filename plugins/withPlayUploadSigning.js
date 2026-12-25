@@ -41,7 +41,7 @@ function findMatchingBrace(source, openIndex) {
       index += 1;
       continue;
     }
-    if (current === "'" || current === '"' || current === '\`') {
+    if (current === "'" || current === '"' || current === String.fromCharCode(96)) {
       quote = current;
       continue;
     }
@@ -56,7 +56,7 @@ function findMatchingBrace(source, openIndex) {
 }
 
 function findBlock(source, label, startAt = 0, endBefore = source.length) {
-  const pattern = new RegExp('\\\\b' + label + '\\\\s*\\\\{', 'g');
+  const pattern = new RegExp('\\b' + label + '\\s*\\{', 'g');
   pattern.lastIndex = startAt;
   const match = pattern.exec(source);
   if (!match || match.index >= endBefore) return null;
