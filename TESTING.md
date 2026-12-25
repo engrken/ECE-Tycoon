@@ -76,7 +76,9 @@ The workflow does **not** upload to Play Console, create a release, roll out a t
 
 ## Device testing and local save precautions
 
-For the current APK smoke test, download and extract `bench-to-fab-v1.0.9-test-apk`, then install `bench-to-fab-v1.0.9-test.apk` directly on an Android device. Approve the Android “install unknown apps” prompt for the browser or file manager when asked. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON. This build does not have Cloud Save recovery.\n\nFor the later Play milestone, upload the signed AAB to the Google Play Internal testing track and install it from the Play opt-in link; an AAB is not directly installable.
+For the current APK smoke test, download and extract `bench-to-fab-v1.0.9-test-apk`, then install `bench-to-fab-v1.0.9-test.apk` directly on an Android device. Approve the Android “install unknown apps” prompt for the browser or file manager when asked. Keep the app installed during testing. Before uninstalling, clearing app storage, or resetting progress, open Settings and export the save as JSON. This build does not have Cloud Save recovery.
+
+For the later Play milestone, upload the signed AAB to the Google Play Internal testing track and install it from the Play opt-in link; an AAB is not directly installable.
 
 ## Tester scope and important limitations
 
