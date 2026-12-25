@@ -38,7 +38,7 @@ function campaignProgress(overrides = {}) {
 let campaignModule, migrationModule, prestigeModule, economyModule, gachaModule, masteryModule, rewardsModule, progressionModule, monetizationModule, safeNumbersModule, shopOffers, engineers, equipment, countries;
 function loadModules() {
   execFileSync(process.execPath, [
-    compiler, '--target', 'ES2022', '--module', 'Node16', '--moduleResolution', 'Node16',
+    compiler, '--ignoreConfig', '--target', 'ES2022', '--module', 'Node16', '--moduleResolution', 'Node16',
     '--strict', '--skipLibCheck', '--esModuleInterop',
     '--rootDir', path.join(root, 'src'), '--outDir', temp,
     path.join(root, 'src/engine/campaigns.ts'),
