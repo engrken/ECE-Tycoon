@@ -25,7 +25,8 @@
         {
           "image": "./assets/backgrounds/splash_1080x1920.png",
           "imageWidth": 260,
-          "backgroundColor": "#EEF4FA"
+          "backgroundColor": "#EEF4FA",
+          "resizeMode": "contain"
         }
       ],
       [
@@ -42,11 +43,6 @@
     "experiments": {
       "typedRoutes": false
     },
-    "icon": "./assets/app-icon.png",
-    "splash": {
-      "image": "./assets/backgrounds/splash_1080x1920.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#EEF4FA"
-    }
+    "icon": "./assets/app-icon.png"
   }
 }
