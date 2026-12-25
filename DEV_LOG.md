@@ -1,15 +1,3 @@
-## 2026-12-25 — Add animated, sector-aware production-floor activity
-
-- Added `src/components/ProductionFloorScene.tsx` and integrated it into the existing Floor tab without changing the store, idle-income formula, batch dispatch, engineer boosts, station progress, or cooldown logic.
-- The scene uses the appropriate sector illustration and a sector-specific color treatment, and displays existing bundled equipment artwork for the four process stations in each industrial sector.
-- Added four looping floor-worker roles (Lead, Diagnostics, Supply, QA). Each role shows a generic floor technician until an owned engineer is assigned to that role; then the assigned engineer portrait is shown. Subtle body bobbing and rotating tool cues provide visible work activity.
-- Added three moving PCB panels along the conveyor when Settings → Unit Paths is enabled, animated machine/status indicators, and a manufacturing-stage indicator derived from the existing batch progress.
-- Updated README and the art backlog. This phase uses the current local asset pack; richer full-scene environment artwork and detailed per-machine animation are still pending.
-- Added pending device-acceptance checks to `TESTING.md`, including Unit Paths, engineer assignment, sector-matched machinery, station cooldown, and performance. At the time of this entry, the installed v1.0.9 APK was reported to stop at startup; the later Logcat diagnosis and PR #5 fix supersede that historical status.
-- Opened [draft PR #4](https://github.com/engrken/ECE-Tycoon/pull/4) against `cloud-save-foundation`. It remains unmerged and mergeable; the current v1.0.9 APK does not include this feature.
-- Changes are isolated on `feature/animated-production-floor`, based on `cloud-save-foundation`. The implementation has been source-reviewed, but no app TypeScript check, systems suite, Expo Doctor, Android build, or animation-specific device QA has been run for this branch. The startup crash was subsequently traced to a getter-only Expo Audio `playbackRate` property, fixed through `setPlaybackRate()` in PR #5, and the tester has confirmed the corrected app now launches on the Pixel 8 emulator.
-- No GitHub Actions workflow, EAS operation, paid service, build, deployment, store submission, or merge was triggered.
-
 ## 2026-12-25 — Resolve tester-build TypeScript errors in Play billing and GameSheet scope
 
 - Inspected failed manual Actions run `51727528363`. Dependency installation and `npm run check:assets` succeeded (83 imported PNGs, 16 engineers, 24 equipment, 5 sectors, 4 role badges); `npm run typecheck` then stopped the job. Systems tests, Expo Doctor, Android prebuild, Gradle, APK verification, and artifact upload were skipped.
@@ -809,6 +797,26 @@
 
 - One-shot reproducibility hardening after run #51732900421: pinned the Expo Doctor invocation to the exact `1.21.9` version observed in that run (`npx --yes expo-doctor@1.21.9`) rather than allowing `npx` to resolve an unpinned latest release. The next manual workflow run will therefore use the same Doctor version when checking the corrected Expo config.
 
+## 2026-12-25 — Fix Android startup crash from Expo Audio playback-rate assignment
+
+- Investigated the Pixel 8 emulator Logcat from the v1.0.9 test APK. The confirmed fatal exception was `TypeError: Cannot assign to property 'playbackRate' which has only a getter`, raised from `GameApp` during passive-effect mounting and followed by Android force-finishing `MainActivity`.
+- Traced the offending statement to `GameAudioAdapter.play()` in `src/lib/adapters/audio.ts`. The adapter assigned directly to `player.playbackRate`; the SDK 58 Expo Audio API documents `setPlaybackRate(rate, pitchCorrectionQuality?)` as the supported setter.
+- Replaced the direct assignment with `player.setPlaybackRate(...)`. This preserves the existing normal playback rate for other effects and the randomized 0.95–1.05 rate for `coin_pop`, while avoiding assignment to the getter-only property in the shipped native runtime.
+- The same Logcat also records an Expo-IAP `billing-unavailable` / unsupported Billing API initialization error on the emulator, but it is separate from the fatal JavaScript exception and is not changed in this crash-only fix.
+- Source inspection confirms the adapter no longer writes to `playbackRate` and invokes the SDK 58 documented setter. Full TypeScript, systems-suite, Expo Doctor, Android build, and on-device verification remain pending; they have not been run as part of this source change.
+- No GitHub Actions workflow was dispatched or rerun, no APK/AAB was built, no EAS operation or deployment occurred, no paid resource was used, and no branch was merged.
+
+## 2026-12-25 — Add animated, sector-aware production-floor activity
+
+- Added `src/components/ProductionFloorScene.tsx` and integrated it into the existing Floor tab without changing the store, idle-income formula, batch dispatch, engineer boosts, station progress, or cooldown logic.
+- The scene uses the appropriate sector illustration and a sector-specific color treatment, and displays existing bundled equipment artwork for the four process stations in each industrial sector.
+- Added four looping floor-worker roles (Lead, Diagnostics, Supply, QA). Each role shows a generic floor technician until an owned engineer is assigned to that role; then the assigned engineer portrait is shown. Subtle body bobbing and rotating tool cues provide visible work activity.
+- Added three moving PCB panels along the conveyor when Settings → Unit Paths is enabled, animated machine/status indicators, and a manufacturing-stage indicator derived from the existing batch progress.
+- Updated README and the art backlog. This phase uses the current local asset pack; richer full-scene environment artwork and detailed per-machine animation are still pending.
+- Added pending device-acceptance checks to `TESTING.md`, including Unit Paths, engineer assignment, sector-matched machinery, station cooldown, and performance. At the time of this entry, the installed v1.0.9 APK was reported to stop at startup; the later Logcat diagnosis and PR #5 fix supersede that historical status.
+- Opened [draft PR #4](https://github.com/engrken/ECE-Tycoon/pull/4) against `cloud-save-foundation`. It remains unmerged and mergeable; the current v1.0.9 APK does not include this feature.
+- Changes are isolated on `feature/animated-production-floor`, based on `cloud-save-foundation`. The implementation has been source-reviewed, but no app TypeScript check, systems suite, Expo Doctor, Android build, or animation-specific device QA has been run for this branch. The startup crash was subsequently traced to a getter-only Expo Audio `playbackRate` property, fixed through `setPlaybackRate()` in PR #5, and the tester has confirmed the corrected app now launches on the Pixel 8 emulator.
+- No GitHub Actions workflow, EAS operation, paid service, build, deployment, store submission, or merge was triggered.
 
 ## 2026-12-25 — Follow up animated-floor work after resolving Android startup crash
 
