@@ -41,7 +41,7 @@ function findMatchingBrace(source, openIndex) {
       index += 1;
       continue;
     }
-    if (current === "'" || current === '"' || current === '`') {
+    if (current === "'" || current === '"' || current === '\`') {
       quote = current;
       continue;
     }
@@ -56,7 +56,7 @@ function findMatchingBrace(source, openIndex) {
 }
 
 function findBlock(source, label, startAt = 0, endBefore = source.length) {
-  const pattern = new RegExp('\\b' + label + '\\s*\\{', 'g');
+  const pattern = new RegExp('\\\\b' + label + '\\\\s*\\\\{', 'g');
   pattern.lastIndex = startAt;
   const match = pattern.exec(source);
   if (!match || match.index >= endBefore) return null;
@@ -67,14 +67,14 @@ function findBlock(source, label, startAt = 0, endBefore = source.length) {
   return { start: match.index, open, close };
 }
 
-const releaseSigningConfig = `
-        release {
-            storeFile file(System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH"))
-            storePassword System.getenv("ANDROID_UPLOAD_STORE_PASSWORD")
-            keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
-            keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
-        }
-`;
+const releaseSigningBlock = [
+  'release {',
+  '            storeFile file(System.getenv("ANDROID_UPLOAD_KEYSTORE_PATH"))',
+  '            storePassword System.getenv("ANDROID_UPLOAD_STORE_PASSWORD")',
+  '            keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")',
+  '            keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")',
+  '        }'
+].join('\n');
 
 function withPlayUploadSigning(config) {
   return withAppBuildGradle(config, (mod) => {
@@ -99,11 +99,11 @@ function withPlayUploadSigning(config) {
     const existingReleaseSigning = findBlock(source, 'release', signingBlock.open + 1, signingBlock.close);
     if (existingReleaseSigning) {
       source = source.slice(0, existingReleaseSigning.start)
-        + releaseSigningConfig.trimStart().replace(/\\n        \\}$/, '\\n        }')
+        + releaseSigningBlock
         + source.slice(existingReleaseSigning.close + 1);
     } else {
       source = source.slice(0, signingBlock.close)
-        + releaseSigningConfig
+        + '\n        ' + releaseSigningBlock + '\n'
         + source.slice(signingBlock.close);
     }
 
@@ -118,11 +118,11 @@ function withPlayUploadSigning(config) {
     }
 
     let releaseBody = source.slice(releaseBuildType.open + 1, releaseBuildType.close);
-    const signingAssignment = /^([ \\t]*)signingConfig\\s+signingConfigs\\.[A-Za-z0-9_]+\\s*$/m;
+    const signingAssignment = /^([ \t]*)signingConfig\s+signingConfigs\.[A-Za-z0-9_]+\s*$/m;
     if (signingAssignment.test(releaseBody)) {
       releaseBody = releaseBody.replace(signingAssignment, '$1signingConfig signingConfigs.release');
     } else {
-      releaseBody = '\\n            signingConfig signingConfigs.release' + releaseBody;
+      releaseBody = '\n            signingConfig signingConfigs.release' + releaseBody;
     }
     if (!releaseBody.includes('signingConfig signingConfigs.release')) {
       throw new Error('Failed to bind the release variant to the Play upload signing key.');
