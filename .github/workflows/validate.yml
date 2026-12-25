@@ -1,10 +1,10 @@
-name: Build ECE Tycoon Test APK
+name: Build ECE Tycoon Google Play AAB
 
 on:
   workflow_dispatch:
     inputs:
-      confirm_tester_build:
-        description: "Approve one tester APK build. Dispatch from main; the workflow checks out cloud-save-foundation as the game source."
+      confirm_play_aab_build:
+        description: "Approve one manually triggered Google Play upload AAB build."
         required: true
         type: boolean
         default: false
@@ -13,13 +13,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ece-tycoon-internal-apk
+  group: ece-tycoon-play-aab
   cancel-in-progress: false
 
 jobs:
   build:
-    if: ${{ inputs.confirm_tester_build == true && github.ref == 'refs/heads/main' }}
-    name: Validate and build internal Android APK
+    if: ${{ inputs.confirm_play_aab_build == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud-save-foundation') }}
+    name: Validate and build signed Google Play AAB
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -66,42 +66,86 @@ jobs:
       - name: Generate Android native project
         run: npm run prebuild:android
 
-      - name: Build release-variant Android APK
+      - name: Verify Play upload signing secrets and materialize keystore
+        shell: bash
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_UPLOAD_KEYSTORE_BASE64" || -z "$ANDROID_UPLOAD_KEY_ALIAS" || -z "$ANDROID_UPLOAD_STORE_PASSWORD" || -z "$ANDROID_UPLOAD_KEY_PASSWORD" ]]; then
+            echo "::error::Play upload signing is not configured. Add the four ANDROID_UPLOAD_* repository Actions secrets described in TESTING.md. No unsigned/debug-signed AAB will be produced."
+            exit 1
+          fi
+
+          KEYSTORE_PATH="$RUNNER_TEMP/ece-tycoon-play-upload.jks"
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_UPLOAD_STORE_PASSWORD" -alias "$ANDROID_UPLOAD_KEY_ALIAS" >/dev/null
+          echo "ANDROID_UPLOAD_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Build signed Android App Bundle
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon :app:bundleRelease
 
-      - name: Verify package, version, embedded JavaScript, and signature
+      - name: Verify Play AAB package, version, bundle contents, and signature
         shell: bash
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK" || { echo "::error::Gradle did not produce app-release.apk"; exit 1; }
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          METADATA="android/app/build/outputs/bundle/release/output-metadata.json"
+          test -s "$AAB" || { echo "::error::Gradle did not produce app-release.aab"; exit 1; }
+          test -s "$METADATA" || { echo "::error::Gradle did not produce bundle output metadata"; exit 1; }
 
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          test -n "$SDK_ROOT" || { echo "::error::Android SDK path is not configured on this runner"; exit 1; }
-          BUILD_TOOLS_VERSION="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n 1)"
-          BUILD_TOOLS="$SDK_ROOT/build-tools/$BUILD_TOOLS_VERSION"
-          test -x "$BUILD_TOOLS/apksigner"
-          test -x "$BUILD_TOOLS/aapt"
+          mkdir -p tester-aab-output
+          printf 'Source branch: %s\nSource commit: %s\n' "$ECE_TYCOON_SOURCE_BRANCH" "$ECE_TYCOON_SOURCE_COMMIT" > tester-aab-output/source-revision.txt
+          cp "$METADATA" tester-aab-output/aab-output-metadata.json
 
-          mkdir -p tester-apk-output
-          printf 'Source branch: %s\nSource commit: %s\n' "$ECE_TYCOON_SOURCE_BRANCH" "$ECE_TYCOON_SOURCE_COMMIT" > tester-apk-output/source-revision.txt
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee tester-apk-output/apk-metadata.txt
-          grep -F "name='com.benchtofab.ecetycoon'" tester-apk-output/apk-metadata.txt
-          grep -F "versionCode='5' versionName='1.0.9'" tester-apk-output/apk-metadata.txt
+          node <<'NODE'
+          const fs = require('node:fs');
+          const metadata = JSON.parse(fs.readFileSync(process.env.METADATA_PATH, 'utf8'));
+          const output = (metadata.elements || []).find((item) => item.outputFile === 'app-release.aab') || (metadata.elements || [])[0];
+          if (metadata.applicationId !== 'com.benchtofab.ecetycoon') throw new Error('Unexpected Android package: ' + metadata.applicationId);
+          if (!output || Number(output.versionCode) !== 5 || output.versionName !== '1.0.9') {
+            throw new Error('Unexpected Android version metadata: ' + JSON.stringify(output));
+          }
+          console.log('Verified package ' + metadata.applicationId + ', version ' + output.versionName + ' (' + output.versionCode + ')');
+          NODE
+        env:
+          METADATA_PATH: android/app/build/outputs/bundle/release/output-metadata.json
 
-          unzip -l "$APK" | grep -E 'assets/index\.android\.bundle|assets/index\.bundle' >/dev/null
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee tester-apk-output/apk-signature.txt
+      - name: Verify AAB bundle contents and upload-key signature
+        shell: bash
+        env:
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          unzip -l "$AAB" | grep -F "base/manifest/AndroidManifest.xml" >/dev/null
+          unzip -l "$AAB" | grep -E "base/assets/index\.android\.bundle|base/assets/index\.bundle" >/dev/null
 
-          cp "$APK" tester-apk-output/bench-to-fab-v1.0.9-test.apk
-          sha256sum tester-apk-output/bench-to-fab-v1.0.9-test.apk | tee tester-apk-output/SHA256SUMS.txt
+          jarsigner -verify -verbose "$AAB" > tester-aab-output/jarsigner-verification.txt
+          grep -F "jar verified." tester-aab-output/jarsigner-verification.txt
+          keytool -printcert -jarfile "$AAB" | tee tester-aab-output/upload-certificate.txt
 
-      - name: Upload internal tester APK (3-day retention)
+          keytool -list -v -keystore "$ANDROID_UPLOAD_KEYSTORE_PATH" -storepass "$ANDROID_UPLOAD_STORE_PASSWORD" -alias "$ANDROID_UPLOAD_KEY_ALIAS" > "$RUNNER_TEMP/upload-key-certificate.txt"
+          grep -F "SHA256:" tester-aab-output/upload-certificate.txt | sed 's/^[[:space:]]*//' > "$RUNNER_TEMP/aab-fingerprint.txt"
+          grep -F "SHA256:" "$RUNNER_TEMP/upload-key-certificate.txt" | sed 's/^[[:space:]]*//' > "$RUNNER_TEMP/key-fingerprint.txt"
+          diff -u "$RUNNER_TEMP/key-fingerprint.txt" "$RUNNER_TEMP/aab-fingerprint.txt"
+
+          cp "$AAB" tester-aab-output/bench-to-fab-v1.0.9-play-internal.aab
+          sha256sum tester-aab-output/bench-to-fab-v1.0.9-play-internal.aab | tee tester-aab-output/SHA256SUMS.txt
+
+      - name: Upload Google Play internal-testing AAB (3-day retention)
         uses: actions/upload-artifact@v6.0.0
         with:
-          name: bench-to-fab-v1.0.9-test-apk
-          path: tester-apk-output/
+          name: bench-to-fab-v1.0.9-play-internal-aab
+          path: tester-aab-output/
           if-no-files-found: error
           retention-days: 3
