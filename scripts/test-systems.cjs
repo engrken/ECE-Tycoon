@@ -84,6 +84,7 @@ test('currency and counter accumulation stays within save-safe numeric bounds', 
   assert.equal(safeNumbersModule.addWithinSafeRange(maximum, maximum), maximum);
   assert.equal(safeNumbersModule.addWithinSafeRange(100, 20, 110), 110);
   assert.equal(safeNumbersModule.addWithinSafeRange(Number.POSITIVE_INFINITY, 5), 5);
+  assert.equal(safeNumbersModule.addWithinSafeRange(5, Number.POSITIVE_INFINITY), maximum);
   assert.equal(safeNumbersModule.addWithinSafeRange(-5, 3), 3);
   assert.equal(safeNumbersModule.clampTickSeconds(1), 1);
   assert.equal(safeNumbersModule.clampTickSeconds(30), 5);

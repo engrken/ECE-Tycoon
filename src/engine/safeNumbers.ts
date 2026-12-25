@@ -5,7 +5,7 @@ export const MAX_SAFE_GAME_VALUE = Number.MAX_SAFE_INTEGER;
 export function addWithinSafeRange(left: number, right: number, maximum = MAX_SAFE_GAME_VALUE): number {
   const limit = Number.isFinite(maximum) && maximum >= 0 ? maximum : MAX_SAFE_GAME_VALUE;
   const safeLeft = Number.isFinite(left) ? Math.max(0, left) : 0;
-  const safeRight = Number.isFinite(right) ? Math.max(0, right) : 0;
+  const safeRight = Number.isNaN(right) || right <= 0 ? 0 : Number.isFinite(right) ? right : limit;
   const sum = safeLeft + safeRight;
   return Math.min(limit, Number.isFinite(sum) ? sum : limit);
 }
