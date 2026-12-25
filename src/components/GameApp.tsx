@@ -13,6 +13,7 @@ import { ARTWORK } from '../assets/artwork';
 import { FACILITIES, SECTORS, getSectorUnlockStatus } from '../data/facilities';
 import { PLANNED_COUNTRY_CAMPAIGNS, getCountryCampaign } from '../data/countries';
 import { FACILITY_PRODUCTION } from '../data/production';
+import { ProductionFloorScene } from './ProductionFloorScene';
 import { FLOOR_UPGRADES, RD_UPGRADES } from '../data/upgrades';
 import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
@@ -311,20 +312,34 @@ export function GameApp(){
       <Text style={S.tiny}>{rewardPolicyLabel}</Text>
       <Card>
         <View style={S.row}><View><Text style={S.eyebrow}>LIVE LINE STATUS</Text><Text style={S.title}>{production.lineTitle}</Text></View><View style={{alignItems:'flex-end'}}><Text style={S.good}>● LINE OPEN</Text><Text style={S.tiny}>Batch {Math.floor(game.totalDispatches)+1}</Text></View></View>
-        <ImageBackground source={ARTWORK.backgrounds.floorTile} resizeMode="repeat" imageStyle={{opacity:0.16}} style={S.scene}>
-          <View style={S.row}><Text style={S.eyebrow}>{production.intakeLabel}</Text><Text style={S.good}>{game.settings.unitPaths?'● ● ● ●':''}</Text></View>
-          {game.settings.unitPaths&&<View style={{height:22,backgroundColor:'#D6E4EF',borderRadius:9,justifyContent:'center',overflow:'hidden'}}>
-            <Animated.View style={{height:8,width:38,borderRadius:7,backgroundColor:C.green,transform:[{translateX:dot.interpolate({inputRange:[0,1],outputRange:[0,260]})}]}}/>
-          </View>}
-          <View style={S.grid}>
-            {production.stations.map(([icon,title,subtitle])=><Pressable key={title} onPress={()=>{const now=Date.now(),remaining=stationCooldownUntil.current-now;if(remaining>0){notify(`Station recharging · ${Math.ceil(remaining/1000)}s`);return;}const processed=useGameStore.getState().processStation();if(processed){stationCooldownUntil.current=now+4000;gameAudio.play('station_boost_tap');const dispatchNote=processed.completedBatches?` · ${processed.completedBatches} batch dispatched`:'';const bonusNote=processed.bonusBoards?` · +${processed.bonusBoards} bonus board`:'';notify(`${title} processed · +${processed.progressPercent.toFixed(1)}% batch progress${dispatchNote}${bonusNote}`);}}} style={S.station}>
-              <Text style={{fontSize:20,color:C.blue}}>{icon}</Text><Text style={S.label}>{title}</Text><Text style={S.tiny}>{subtitle}</Text>
-            </Pressable>)}
-          </View>
-          <View style={S.row}><Text style={S.eyebrow}>{production.shipmentLabel}</Text><Text style={S.good}>{Math.floor(game.batchProgress/capacity*100)}% LOADING</Text></View>
-          <Meter value={game.batchProgress%capacity} max={capacity} color={C.green}/>
-          <Text style={S.tiny}>{game.totalDispatches} batches dispatched · {game.boardsInspected} boards inspected</Text>
-        </ImageBackground>
+        <ProductionFloorScene
+          facilityName={active.name}
+          sector={active.sector}
+          production={production}
+          activeTeam={game.activeTeam}
+          engineerIds={game.engineerIds}
+          unitPaths={game.settings.unitPaths}
+          batchProgress={game.batchProgress}
+          capacity={capacity}
+          totalDispatches={game.totalDispatches}
+          boardsInspected={game.boardsInspected}
+          onStationPress={(title) => {
+            const now = Date.now();
+            const remaining = stationCooldownUntil.current - now;
+            if (remaining > 0) {
+              notify(`Station recharging · ${Math.ceil(remaining / 1000)}s`);
+              return;
+            }
+            const processed = useGameStore.getState().processStation();
+            if (processed) {
+              stationCooldownUntil.current = now + 4000;
+              gameAudio.play('station_boost_tap');
+              const dispatchNote = processed.completedBatches ? ` · ${processed.completedBatches} batch dispatched` : '';
+              const bonusNote = processed.bonusBoards ? ` · +${processed.bonusBoards} bonus board` : '';
+              notify(`${title} processed · +${processed.progressPercent.toFixed(1)}% batch progress${dispatchNote}${bonusNote}`);
+            }
+          }}
+        />
         <View style={S.row}><Text style={S.label}>Batch capacity</Text><Text style={S.good}>{capacity} work slots · {boardsPerBatch(game)} boards / dispatch</Text></View><View style={S.row}><Text style={S.label}>Batch payout</Text><Text style={S.good}>+18 XP · {peso(batchPayout(game,1))} credits</Text></View>
       </Card>
       <Segments items={['FACILITY','LINE','STATIONS']} value={group} onChange={v=>setGroup(v as UpgradeGroup)}/>
