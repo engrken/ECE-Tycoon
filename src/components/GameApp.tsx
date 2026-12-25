@@ -25,7 +25,7 @@ import { DAILY_TASKS } from '../data/tasks';
 import { PATENT_NODES, PRESTIGE_THRESHOLD, PROCESS_NODES } from '../data/prestige';
 import { tapHaptic, successHaptic } from '../lib/adapters/haptics';
 import { exportSave, importSave, persistSave } from '../lib/adapters/storage';
-import { batchPayout, incomePerMinute, researchCost, upgradeCost } from '../engine/economy';
+import { batchPayout, incomePerMinute, productionSpeedMultiplier, researchCost, stationProgressFraction, upgradeCost } from '../engine/economy';
 import { compact, peso, pluralize } from '../engine/format';
 import { rankForLevel, xpForNextLevel } from '../engine/progression';
 import { engineerMasteryCost, engineerPower } from '../engine/mastery';
@@ -100,6 +100,7 @@ export function GameApp(){
   const [teamMode,setTeamMode]=useState('ENGINEERS'),[category,setCategory]=useState('Bench');
   const [hireTier,setHireTier]=useState<GachaTier>('basic'),[crateTier,setCrateTier]=useState<GachaTier>('basic');
   const [reveal,setReveal]=useState(''),[notice,setNotice]=useState('');
+  const [appActive,setAppActive]=useState(AppState.currentState==='active');
   const previousLevel=useRef(1),previousDispatches=useRef<number|null>(null),previousModal=useRef<string|null>(null),stationCooldownUntil=useRef(0);
   const income=useMemo(()=>incomePerMinute(game),[game]);
   const hasNoAdsEntitlement=game.ownedPerks.includes('no-forced-ads');
@@ -273,7 +274,7 @@ export function GameApp(){
   useEffect(()=>{gameAudio.updateSettings(game.settings);},[game.settings.music,game.settings.sounds,game.settings.mute]);
   useEffect(()=>{if(!hydrated||loadError)return;const timer=setInterval(()=>{void useGameStore.getState().checkpoint().catch(()=>{});},15000);return()=>clearInterval(timer);},[hydrated,loadError]);
   useEffect(()=>{if(!hydrated||loadError)return;const timer=setInterval(()=>useGameStore.getState().tick(1),1000);return()=>clearInterval(timer);},[hydrated,loadError]);
-  useEffect(()=>{const sub=AppState.addEventListener('change',state=>{const active=state==='active';gameAudio.setAppActive(active);if(active)useGameStore.getState().resumeFromBackground();else void useGameStore.getState().checkpoint();});return()=>sub.remove();},[]);
+  useEffect(()=>{const sub=AppState.addEventListener('change',state=>{const active=state==='active';setAppActive(active);gameAudio.setAppActive(active);if(active)useGameStore.getState().resumeFromBackground();else void useGameStore.getState().checkpoint();});return()=>sub.remove();},[]);
   useEffect(()=>{if(hydrated&&offline>0)setModal('offline');},[hydrated,offline]);
   useEffect(()=>{if(hydrated&&!loadError&&game.lastSeenContentVersion!==CONTENT_VERSION&&offline<=0&&!modal)setModal('whatsnew');},[hydrated,loadError,game.lastSeenContentVersion,offline,modal]);
   useEffect(()=>{if(hydrated&&game.careerLevel>previousLevel.current){void successHaptic(game.settings.haptics);gameAudio.play('level_up');}previousLevel.current=game.careerLevel;},[game.careerLevel,game.settings.haptics,hydrated]);
@@ -322,6 +323,13 @@ export function GameApp(){
           capacity={capacity}
           totalDispatches={game.totalDispatches}
           boardsInspected={game.boardsInspected}
+          boardsPerBatch={boardsPerBatch(game)}
+          payoutLabel={'+' + peso(batchPayout(game,1))}
+          stationBoostPercent={stationProgressFraction(game)*100}
+          productionSpeed={productionSpeedMultiplier(game)}
+          speedBoostActive={game.speedBoostEndsAt>Date.now()}
+          appActive={appActive}
+          onTrayPress={()=>{gameAudio.play('ui_tap');void tapHaptic(useGameStore.getState().game.settings.haptics);}}
           onStationPress={(title) => {
             const now = Date.now();
             const remaining = stationCooldownUntil.current - now;
@@ -333,6 +341,7 @@ export function GameApp(){
             if (processed) {
               stationCooldownUntil.current = now + 4000;
               gameAudio.play('station_boost_tap');
+              void tapHaptic(useGameStore.getState().game.settings.haptics);
               const dispatchNote = processed.completedBatches ? ` · ${processed.completedBatches} batch dispatched` : '';
               const bonusNote = processed.bonusBoards ? ` · +${processed.bonusBoards} bonus board` : '';
               notify(`${title} processed · +${processed.progressPercent.toFixed(1)}% batch progress${dispatchNote}${bonusNote}`);
