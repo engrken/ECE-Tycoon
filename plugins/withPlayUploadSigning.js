@@ -104,11 +104,14 @@ function withPlayUploadSigning(config) {
       }
 
       let releaseBody = source.slice(releaseBuildType.open + 1, releaseBuildType.close);
-      const assignment = /^([ \\t]*)signingConfig\\s+signingConfigs\\.[A-Za-z0-9_]+\\s*$/m;
-      if (assignment.test(releaseBody)) {
-        releaseBody = releaseBody.replace(assignment, '$1signingConfig signingConfigs.debug');
+      const assignment = /^([ \t]*)signingConfig\s+signingConfigs\.([A-Za-z0-9_]+)\s*$/m;
+      const existingAssignment = releaseBody.match(assignment);
+      if (existingAssignment) {
+        if (existingAssignment[2] !== 'debug') {
+          releaseBody = releaseBody.replace(assignment, '$1signingConfig signingConfigs.debug');
+        }
       } else {
-        releaseBody = '\\n            signingConfig signingConfigs.debug' + releaseBody;
+        releaseBody = '\n            signingConfig signingConfigs.debug' + releaseBody;
       }
       source = source.slice(0, releaseBuildType.open + 1)
         + releaseBody
