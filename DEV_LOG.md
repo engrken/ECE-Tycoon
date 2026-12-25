@@ -796,3 +796,12 @@
 
 
 - One-shot reproducibility hardening after run #51732900421: pinned the Expo Doctor invocation to the exact `1.21.9` version observed in that run (`npx --yes expo-doctor@1.21.9`) rather than allowing `npx` to resolve an unpinned latest release. The next manual workflow run will therefore use the same Doctor version when checking the corrected Expo config.
+
+## 2026-12-25 — Fix Android startup crash from Expo Audio playback-rate assignment
+
+- Investigated the Pixel 8 emulator Logcat from the v1.0.9 test APK. The confirmed fatal exception was `TypeError: Cannot assign to property 'playbackRate' which has only a getter`, raised from `GameApp` during passive-effect mounting and followed by Android force-finishing `MainActivity`.
+- Traced the offending statement to `GameAudioAdapter.play()` in `src/lib/adapters/audio.ts`. The adapter assigned directly to `player.playbackRate`; the SDK 58 Expo Audio API documents `setPlaybackRate(rate, pitchCorrectionQuality?)` as the supported setter.
+- Replaced the direct assignment with `player.setPlaybackRate(...)`. This preserves the existing normal playback rate for other effects and the randomized 0.95–1.05 rate for `coin_pop`, while avoiding assignment to the getter-only property in the shipped native runtime.
+- The same Logcat also records an Expo-IAP `billing-unavailable` / unsupported Billing API initialization error on the emulator, but it is separate from the fatal JavaScript exception and is not changed in this crash-only fix.
+- Source inspection confirms the adapter no longer writes to `playbackRate` and invokes the SDK 58 documented setter. Full TypeScript, systems-suite, Expo Doctor, Android build, and on-device verification remain pending; they have not been run as part of this source change.
+- No GitHub Actions workflow was dispatched or rerun, no APK/AAB was built, no EAS operation or deployment occurred, no paid resource was used, and no branch was merged.
