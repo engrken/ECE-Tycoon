@@ -5,6 +5,8 @@
 - Added four looping floor-worker roles (Lead, Diagnostics, Supply, QA). Each role shows a generic floor technician until an owned engineer is assigned to that role; then the assigned engineer portrait is shown. Subtle body bobbing and rotating tool cues provide visible work activity.
 - Added three moving PCB panels along the conveyor when Settings → Unit Paths is enabled, animated machine/status indicators, and a manufacturing-stage indicator derived from the existing batch progress.
 - Updated README and the art backlog. This phase uses the current local asset pack; richer full-scene environment artwork and detailed per-machine animation are still pending.
+- Added pending physical-device acceptance checks to `TESTING.md`, including Unit Paths, engineer assignment, sector-matched machinery, station cooldown, and performance. Current v1.0.9 APK status is corrected in the guide: workflow 51734307804 passed its build gates, but the installed app is reported to stop at startup.
+- Opened [draft PR #4](https://github.com/engrken/ECE-Tycoon/pull/4) against `cloud-save-foundation`. It remains unmerged and mergeable; the current v1.0.9 APK does not include this feature.
 - Changes are isolated on `feature/animated-production-floor`, based on `cloud-save-foundation`. The implementation has been source-reviewed, but no app TypeScript check, systems suite, Expo Doctor, physical-device QA, or Android build has been run for this branch. The last v1.0.9 APK is still reported to stop at startup; that release-blocking issue has not been diagnosed without device crash logs.
 - No GitHub Actions workflow, EAS operation, paid service, build, deployment, store submission, or merge was triggered.
 
