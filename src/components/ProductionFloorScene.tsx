@@ -236,7 +236,7 @@ function BoardToken({
 
   const topY = Math.min(108, height * 0.27);
   const bottomY = Math.min(274, height * 0.68);
-  const trayY = Math.max(bottomY + 42, height - 31);
+  const trayY = Math.max(bottomY + 42, height + 24);
   const inputRange = [0, 0.18, 0.38, 0.56, 0.76, 0.91, 1];
   const x = travel.interpolate({
     inputRange,
@@ -462,8 +462,8 @@ export function ProductionFloorScene(props: Props) {
             engineerId={workers[3].id}
             engineerName={workers[3].name}
             progress={clamp((overallProgress - 75) * 4, 0, 100)}
-            isActive={activeStage === 3}
-            isComplete={false}
+            isActive={activeStage === 3 && overallProgress < 100}
+            isComplete={overallProgress >= 100}
             boostPercent={stationBoostPercent}
             appActive={appActive}
             reducedMotion={reducedMotion}
