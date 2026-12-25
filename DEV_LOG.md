@@ -762,3 +762,6 @@
 - The workflow verifies application ID, version name/code, embedded React Native bundle, AAB signature, and equality between the AAB signer fingerprint and configured upload-key certificate. It uploads the AAB, source revision, metadata, certificate, signature log, and SHA-256 checksum as a three-day Actions artifact.
 - This workflow does not upload to Play Console, create a release, invite testers, or publish a track. Those remain manual. The artifact is a signed AAB for subsequent manual upload to the Internal testing track, not a directly installable APK.
 - Validation of the new full workflow, the current app TypeScript check, the systems suite, Expo Doctor, Gradle AAB build, and certificate verification remains pending. No workflow dispatch, EAS action, Play Console upload, deployment, paid runner/service, merge, or store publication was initiated.
+
+
+- Follow-up workflow audit confirmed the generated keystore path is exported to later steps through `GITHUB_ENV`, and the three Gradle-consumed signing values are explicitly injected into the bundle step (the base64 keystore itself is not forwarded after materialization). The AAB signer fingerprint is compared with the selected keystore certificate before artifact upload. Main and development workflow copies are byte-identical and remain manual-only.
