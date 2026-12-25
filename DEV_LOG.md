@@ -784,3 +784,12 @@
 - Corrected the expired-boost offline-earnings expectation. A two-hour absence at 12 Credits per minute earns 1,440 base Credits, not 24; the test now checks `12 * 120` and documents the elapsed-minute basis.
 - Clarified the No Ads shop description so it explicitly states that Google Play ownership requires server-side purchase verification, matching the actual fail-closed entitlement flow.
 - These changes address the five failures from the 52/57 run. The corrected suite has **not yet been rerun** in GitHub Actions; a local clone attempt was blocked because the execution environment could not resolve github.com. Do not dispatch another workflow until the owner manually starts one controlled run. APK build remains blocked pending a clean 57/57 result.
+
+
+## 2026-12-25 — APK validation #51732900421: systems suite passes; Expo config gate fixed
+
+- Run [51732900421](https://github.com/engrken/ECE-Tycoon/actions/runs/51732900421), source commit `77bc47d5b6c0009624647c1289e96aa58a667d83`: dependency installation, artwork manifest validation, app TypeScript typecheck, and all **57/57 deterministic systems tests passed**.
+- Expo Doctor then failed its Expo app-config schema check because `app.json` still contained the deprecated top-level `expo.splash` field (`Additional property "splash" is not allowed`). Android prebuild and APK compilation were correctly skipped; this run produced no artifact.
+- Fixed the configuration in commit `d161b9a6f08cfcf0ff6e90e86e191661827dbf25`: removed only the legacy top-level `splash` object and moved `resizeMode: "contain"` into the existing `expo-splash-screen` config plugin options. Kept the same splash image path, `imageWidth: 260`, and background color `#EEF4FA`.
+- Verified that `app.json` parses, no top-level `expo.splash` remains, the plugin retains all intended visual options, and `assets/backgrounds/splash_1080x1920.png` exists in the branch.
+- The config fix is source-reviewed against the Expo SDK 58 splash-screen documentation, which recommends the config plugin and documents `resizeMode` as a plugin option. It has **not yet been run through Expo Doctor or Android prebuild**. The next validation must confirm Expo Doctor passes before continuing to prebuild/Gradle. No further Actions run was triggered as part of this fix.
