@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
-  Animated, Image, ImageBackground, Pressable, StyleSheet, Text, View
+  Animated, Image, ImageBackground, Pressable, StyleSheet, Text, View, type ImageSourcePropType
 } from 'react-native';
 import { ARTWORK } from '../assets/artwork';
 import { ENGINEERS } from '../data/engineers';
@@ -35,6 +35,13 @@ const ROLE_TASK = (role: Role, stations: FacilityProductionConfig['stations']) =
   if (role === 'Diagnostics') return stations[0]?.[1] || 'DIAGNOSTICS';
   if (role === 'Supply') return 'MATERIAL HANDLING';
   return stations[stations.length - 1]?.[1] || 'QUALITY CHECK';
+};
+const STATION_EQUIPMENT: Record<number, string[]> = {
+  1: ['soldering-iron', 'dmm', 'hot-air', 'oscilloscope'],
+  2: ['stencil', 'pick-place', 'reflow', 'aoi'],
+  3: ['programmable-psu', 'spectrum', 'signal-gen', 'emc'],
+  4: ['logic-analyzer', 'dmm', 'nanovna', 'thermal-camera'],
+  5: ['wafer-slicer', 'mask-aligner', 'etcher', 'probe-station']
 };
 const SECTOR_TONE: Record<number, { soft: string; accent: string; label: string }> = {
   1: { soft: '#E5F4EE', accent: '#23866C', label: 'REPAIR & BENCH LAB' },
@@ -102,8 +109,8 @@ function ConveyorBoard({ index }: { index: number }) {
   );
 }
 
-function StationControl({ station, index, activeIndex, accent, onPress }: {
-  station: [string, string, string]; index: number; activeIndex: number; accent: string; onPress: () => void;
+function StationControl({ station, equipmentArt, index, activeIndex, accent, onPress }: {
+  station: [string, string, string]; equipmentArt: ImageSourcePropType; index: number; activeIndex: number; accent: string; onPress: () => void;
 }) {
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -122,9 +129,12 @@ function StationControl({ station, index, activeIndex, accent, onPress }: {
     <Pressable onPress={onPress} style={({ pressed }) => [styles.station, isActive && { borderColor: accent, backgroundColor: '#FFFFFF' }, pressed && { opacity: 0.78 }]}>
       <View style={styles.stationHeading}>
         <Animated.View style={{ opacity, transform: [{ scale }] }}>
-          <Text style={[styles.stationIcon, { color: accent }]}>{station[0]}</Text>
+          <Image source={equipmentArt} style={styles.machineArt} resizeMode="contain" />
         </Animated.View>
-        <Text style={[styles.stationStatus, { color: isActive ? accent : '#77889A' }]}>{status}</Text>
+        <View style={{ alignItems: 'flex-end', gap: 2 }}>
+          <Text style={[styles.stationStatus, { color: isActive ? accent : '#77889A' }]}>{status}</Text>
+          <Text style={[styles.machineGlyph, { color: accent }]}>{station[0]}</Text>
+        </View>
       </View>
       <Text numberOfLines={1} style={styles.stationTitle}>{station[1]}</Text>
       <Text numberOfLines={2} style={styles.stationSubtitle}>{station[2]}</Text>
@@ -201,9 +211,11 @@ export function ProductionFloorScene(props: Props) {
         <Text style={styles.sectionMeta}>STAGE {activeIndex + 1} / {production.stations.length}</Text>
       </View>
       <View style={styles.stationGrid}>
-        {production.stations.map((station, index) => (
-          <StationControl key={station[1]} station={station} index={index} activeIndex={activeIndex} accent={tone.accent} onPress={() => onStationPress(station[1])} />
-        ))}
+        {production.stations.map((station, index) => {
+          const equipmentId = STATION_EQUIPMENT[sector]?.[index] || STATION_EQUIPMENT[1][index];
+          const equipmentArt = ARTWORK.equipment[equipmentId];
+          return <StationControl key={station[1]} station={station} equipmentArt={equipmentArt} index={index} activeIndex={activeIndex} accent={tone.accent} onPress={() => onStationPress(station[1])} />;
+        })}
       </View>
 
       <View style={styles.shipment}>
@@ -264,7 +276,8 @@ const styles = StyleSheet.create({
   stationGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },
   station: { width: '48.5%', minHeight: 78, padding: 7, gap: 3, backgroundColor: 'rgba(255,255,255,0.84)', borderWidth: 1, borderColor: '#D0DDE7', borderRadius: 10, justifyContent: 'space-between' },
   stationHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  stationIcon: { fontSize: 19, fontWeight: '900' },
+  machineArt: { width: 40, height: 38 },
+  machineGlyph: { fontSize: 10, fontWeight: '900' },
   stationStatus: { fontSize: 6, fontWeight: '900' },
   stationTitle: { fontSize: 8, fontWeight: '900', color: '#243B52' },
   stationSubtitle: { fontSize: 7, color: '#73859A', lineHeight: 10 },
