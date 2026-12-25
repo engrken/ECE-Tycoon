@@ -19,7 +19,8 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 - Baked rarity frames were removed; cards already draw rarity borders. Engineer data and role badges are unchanged.
 
 ### P2 — Recognizable ECE equipment illustrations
-**Status: pending.**
+**Status: 24 illustrations integrated at the existing paths; in-app visual QA still pending.** Drawn by `scripts/generate_equipment.py`; SVG sources in `design/bench-to-fab-assets/assets/equipment/`, 384x384 transparent PNGs in `assets/equipment/`.
+
 - Replace all 24 generic tool symbols with recognizable hardware silhouettes and details.
 - Cover Bench (6), PCB/Factory (6), RF/Comms (6), and Semiconductor Fab (6).
 - Preserve the existing equipment IDs and one-to-one lookup in src/assets/artwork.ts; no change to equipment boosts, category, stat, rarity, or drop weights.
