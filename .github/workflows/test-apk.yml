@@ -1,0 +1,114 @@
+name: Build ECE Tycoon Test APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_apk_smoke_test:
+        description: "Approve one manual Philippines-first Android APK smoke-test build."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ece-tycoon-apk-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ inputs.confirm_apk_smoke_test == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud-save-foundation') }}
+    name: Validate and build direct-install Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out Philippines-first game source
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: cloud-save-foundation
+          persist-credentials: false
+
+      - name: Record game source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ECE_TYCOON_SOURCE_BRANCH=cloud-save-foundation" >> "$GITHUB_ENV"
+          echo "ECE_TYCOON_SOURCE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5.0.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check local artwork manifest
+        run: npm run check:assets
+
+      - name: App TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run deterministic gameplay and save regression suite
+        run: npm run test:systems
+
+      - name: Expo Doctor
+        run: npm run doctor
+
+      - name: Generate Android native project with debug test signing
+        run: npm run prebuild:android
+
+      - name: Assert no Play signing key was injected into APK prebuild
+        shell: bash
+        run: |
+          set -euo pipefail
+          ! grep -F 'ANDROID_UPLOAD_KEYSTORE_PATH' android/app/build.gradle
+          grep -F 'signingConfig signingConfigs.debug' android/app/build.gradle
+
+      - name: Build direct-install Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Verify package, version, embedded JavaScript, and APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK" || { echo "::error::Gradle did not produce app-release.apk"; exit 1; }
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT" || { echo "::error::Android SDK path is not configured on this runner"; exit 1; }
+          BUILD_TOOLS_VERSION="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' | sort -V | tail -n 1)"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/$BUILD_TOOLS_VERSION"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/aapt"
+
+          mkdir -p tester-apk-output
+          printf 'Source branch: %s\\nSource commit: %s\\nSigning: Expo debug/test key\\n' "$ECE_TYCOON_SOURCE_BRANCH" "$ECE_TYCOON_SOURCE_COMMIT" > tester-apk-output/source-revision.txt
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | tee tester-apk-output/apk-metadata.txt
+          grep -F "name='com.benchtofab.ecetycoon'" tester-apk-output/apk-metadata.txt
+          grep -F "versionCode='5' versionName='1.0.9'" tester-apk-output/apk-metadata.txt
+
+          unzip -l "$APK" | grep -E 'assets/index\\.android\\.bundle|assets/index\\.bundle' >/dev/null
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee tester-apk-output/apk-signature.txt
+
+          cp "$APK" tester-apk-output/bench-to-fab-v1.0.9-test.apk
+          sha256sum tester-apk-output/bench-to-fab-v1.0.9-test.apk | tee tester-apk-output/SHA256SUMS.txt
+
+      - name: Upload direct-install tester APK (3-day retention)
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: bench-to-fab-v1.0.9-test-apk
+          path: tester-apk-output/
+          if-no-files-found: error
+          retention-days: 3
