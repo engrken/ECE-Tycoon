@@ -1,3 +1,10 @@
+## 2026-12-25 — v1.0.9 release documentation reconciliation
+
+- Reconciled the project timeline with the current `1.0.9` / Android `versionCode 5` / save schema v12 source line and documented the latest purchase-state and first-run onboarding milestones.
+- Corrected the APK workflow description to match PR #3: manual-only dispatch, default-false confirmation, development-branch allow-list, asset/app/Expo checks, Gradle APK build, and artifact verification. Clarified that PR merge and workflow dispatch are separate approval gates.
+- Recorded that 56 systems regression scenarios are authored but not executed, and that typecheck, Expo Doctor, asset validation, APK build, and physical-device QA remain unverified.
+- Documentation-only update. No gameplay code, save behavior, monetization logic, dependencies, CI triggers, workflow runs, Android builds, EAS operations, deployments, purchases, merges, or paid services were changed or initiated.
+
 ## 2026-12-23 — Finalize gacha regression assertions
 
 - Updated the pre-existing deterministic rarity-selection test to expect an explicit error for an unavailable rarity pool instead of the old cross-rarity fallback.
