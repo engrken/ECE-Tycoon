@@ -28,7 +28,7 @@ It runs dependency installation, `npm run check:assets`, the full app `npm run t
 
 **APK signing:** The app config plugin explicitly sets the release APK variant to `signingConfigs.debug` when no Play upload keystore path is present. The debug variant is unchanged. The workflow asserts that no Play keystore reference was injected before Gradle starts. This is appropriate for direct installation on test devices only. The APK cannot be uploaded to the Google Play Internal testing release track; that requires the separately signed AAB below.
 
-**Current verification status (25 December 2026):** The owner-initiated APK run [51734307804](https://github.com/engrken/ECE-Tycoon/actions/runs/51734307804) passed asset validation, app TypeScript, all 57 systems checks, Expo Doctor, Android prebuild, Gradle APK compilation, package/version/bundle verification, and APK signature verification. It produced the debug/test-signed `bench-to-fab-v1.0.9-test-apk` for direct installation. The initial APK exposed a startup crash: Logcat identified `TypeError: Cannot assign to property 'playbackRate' which has only a getter` in `GameAudioAdapter.play()`. PR #5 replaced the direct assignment with Expo Audio's `setPlaybackRate()` API, and the tester has since confirmed the corrected APK launches on the Pixel 8 emulator. Full gameplay, save/recovery, and the animated-floor feature still need their own acceptance checks.
+**Current verification status (25 December 2026):** The earlier APK run [51734307804](https://github.com/engrken/ECE-Tycoon/actions/runs/51734307804) passed asset validation, app TypeScript, all 57 systems checks, Expo Doctor, Android prebuild, Gradle APK compilation, package/version/bundle verification, and APK signature verification. That v1.0.9 artifact predates the two subsequent source fixes. Logcat diagnosed its startup crash as a direct assignment to Expo Audio's getter-only `playbackRate` property. PR #5 changed this to `setPlaybackRate()`, and the tester confirmed the corrected APK launches on the Pixel 8 emulator. PR #6 then merged the phase-one animated floor into `cloud-save-foundation` at merge commit `b5351708eb22adbc4395782bcaae0b3db7fd0d82`. **A new APK has not yet been built from this merged source.** The next manual run must validate and package both changes before the animated-floor and full gameplay/save acceptance checks can be completed.
 
 ## Later milestone: Google Play App Bundle build and upload
 
@@ -72,13 +72,13 @@ Never commit the keystore, put it in an Actions artifact, or paste the private k
 
 The workflow does **not** upload to Play Console, create a release, roll out a track, or invite testers. Those actions remain manual and under the project owner's control. Because this GitHub repository is public, the temporary Actions artifact is accessible to repository readers while retained; it is not a private tester-distribution system.
 
-**Later-release status:** The v1.0.9 source passed the full app TypeScript and 57-scenario systems checks in run 51734307804. The direct-install APK compiled and passed package/bundle/signature checks. Its initial startup defect was fixed by PR #5, and the corrected APK now launches on the Pixel 8 emulator. No AAB has been built. The AAB remains deferred until the full gameplay/save acceptance checklist and animated-floor QA are complete, Play versionCode is reviewed, and the registered upload-key secrets are available. The workflow materializes the registered upload keystore only in the temporary runner, verifies its certificate against the AAB, and fails closed when secrets are missing; it never emits a debug-signed Play AAB.
+**Later-release status:** No AAB has been built. The initial APK startup defect was fixed by PR #5, and the corrected APK was confirmed to launch on the Pixel 8 emulator. The animated production-floor phase 1 is now merged in PR #6. A fresh APK must first be built from the new merged source, then pass the gameplay/save and animated-floor device acceptance checklist. The Play AAB remains deferred until APK acceptance, Play versionCode review, and confirmation that the registered upload-key secrets are available. The workflow materializes the registered upload keystore only in the temporary runner, verifies its certificate against the AAB, and fails closed when secrets are missing; it never emits a debug-signed Play AAB.
 
-## Animated production-floor feature — draft / not in current APK
+## Animated production-floor feature — phase 1 merged / fresh APK and QA pending
 
-The animated floor implementation is in the current development branch `feature/animated-production-floor-current-base`, based on the crash-fixed `cloud-save-foundation` source. It is not included in the previously tested v1.0.9 APK.
+Phase 1 is merged into `cloud-save-foundation` through [PR #6](https://github.com/engrken/ECE-Tycoon/pull/6), merge commit `b5351708eb22adbc4395782bcaae0b3db7fd0d82`. The prior v1.0.9 APK artifact predates this merge and does not contain the complete animated-floor scene. A fresh APK from the current source is required before visual and performance acceptance.
 
-Once this feature is integrated and a refreshed APK includes the animated-floor feature, verify:
+For the next APK, verify:
 - [ ] The Floor shows Lead, Diagnostics, Supply, and QA technicians with subtle work-loop movement.
 - [ ] Assigning an owned engineer to a role replaces that role's generic technician with the correct engineer portrait; unassigned roles keep generic floor technicians.
 - [ ] Equipment images match the active sector: bench repair, PCB/EMS, RF/Comms, embedded/IoT, or semiconductor fab.
@@ -88,7 +88,7 @@ Once this feature is integrated and a refreshed APK includes the animated-floor 
 - [ ] Animations stay smooth on a mid-range Android phone and stop when leaving the Floor tab; monitor heat, battery, and memory during a longer session.
 - [ ] Idle income, batch payout, engineer boosts, batch capacity, country isolation, and save data are unchanged.
 
-These are pending acceptance checks, not completed device tests. The currently installed crash-fixed APK predates the animated-floor integration and does not contain this feature.
+These are pending acceptance checks, not completed device tests. The current Pixel 8 emulator launch confirmation applies to the PR #5 startup repair only; it does not constitute visual/performance acceptance of the PR #6 animated-floor feature.
 
 ## Device testing and local save precautions
 
@@ -111,7 +111,8 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - [ ] **First-run guide:** On a fresh install, continue from What's New and confirm the five-step quick start explains the Philippines campaign, Floor production, Facilities, Team, R&D, tasks, and local-save backup. Complete the guide and confirm it does not reopen on restart.
 - [ ] **Repeatable guide:** Open Settings → How to Play, move forward and backward, skip the guide, and confirm reopening it still works after app restart.
 - [ ] **Existing save migration:** Update a pre-v12 local save and confirm the game does not force the first-run tutorial; Settings → How to Play remains available.
-- [ ] **Fresh launch:** Install and open the app. Confirm the splash screen, app name/icon, and Garage Bench Floor screen appear without a crash.
+- [x] **Startup crash retest:** The tester confirmed the PR #5 corrected APK opens on the Pixel 8 emulator after replacing the unsupported direct `playbackRate` assignment. This is an emulator launch check only; the next APK still needs full fresh-launch and gameplay acceptance.
+- [ ] **Fresh launch:** Install the APK built from the current merged source. Confirm the splash screen, app name/icon, and animated Garage Bench Floor screen appear without a crash.
 - [ ] **Portrait layout:** Confirm the app remains portrait and the bottom tabs do not overlap Android gesture/navigation controls.
 - [ ] **Offline operation:** Enable Airplane Mode, relaunch the game, and confirm the local game loads and remains playable.
 - [ ] **Idle production:** Leave the Floor open. Confirm credits and batch progress increase, and a completed batch dispatch updates the counters.
