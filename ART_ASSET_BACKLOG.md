@@ -13,10 +13,10 @@ This backlog records the six visual priorities for **Bench to Fab: ECE Tycoon**.
 ## Prioritized work
 
 ### P1 — Distinct engineer portraits
-**Status: generated source sheet staged; repository integration and in-game QA still pending.**
-- Replace the generic bust templates with 16 visibly distinct engineering-team characters, mapped in current roster order to Mika, Enzo, Aya, Noah, Bea, Rafael, Alex, Sam, Kit, Toni, Jules, Rei, Camila, Luis, Priya, and Theo.
-- Retain the four role badges and current rarity styling/data. Portrait art must not change engineer names, roles, rarity, recruitment odds, boosts, or balance.
-- A 4×4 transparent portrait sheet was generated and split into 16 local 384×384 PNG crops in an earlier working session. Those crops are not committed in the repository; the existing 16 portrait files remain the runtime artwork until replacement crops are available, integrated under `assets/engineers/`, and visually checked in the app.
+**Status: 16 new portraits integrated at the existing paths; in-app visual QA still pending.**
+- Drawn by `scripts/generate_portraits.py` (SVG sources in `design/bench-to-fab-assets/assets/engineers/`), rendered to 384x384 transparent PNGs in `assets/engineers/`.
+- The earlier 4x4 source sheet was not in the repository and was not used.
+- Baked rarity frames were removed; cards already draw rarity borders. Engineer data and role badges are unchanged.
 
 ### P2 — Recognizable ECE equipment illustrations
 **Status: pending.**
