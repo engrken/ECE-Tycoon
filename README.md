@@ -46,7 +46,7 @@ The current repository does **not** include genuine screenshots captured from a 
 
 - Five-tab game shell: Shop, Facilities, Floor, R&D, and Team, with locally bundled custom navigation artwork.
 - Philippines-first national campaign with independent country progress snapshots. The Philippines is the only active market in this build; South Korea and Taiwan are planned expansions, each intended to begin from a fresh Garage Bench campaign.
-- Animated Garage Bench production floor with simulated board flow and batch dispatches.
+- Animated, sector-aware production floor with four working technician roles, assigned engineer portraits, sector-matched machine illustrations, pulsing workstations, moving PCB panels, and batch progress that determines the active manufacturing stage. These are lightweight visuals; the existing game economy remains the source of production and reward calculations.
 - Active production station controls that add at least 5% batch progress per work order (up to 10% with Rush Diagnostics), with a 4-second global cooldown.
 - Specialized Floor and R&D upgrades with live production-speed, batch-capacity, batch-payout, inspection-yield, passive-income, and research-cost effects; batch-capacity levels add two work slots and one board per dispatch.
 - Passive income, facility upgrades and unlocks, XP/rank progression, and the Tape-Out prestige loop.
