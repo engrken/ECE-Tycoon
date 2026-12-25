@@ -1,3 +1,12 @@
+## 2026-12-25 — Resolve tester-build TypeScript errors in Play billing and GameSheet scope
+
+- Inspected failed manual Actions run `51727528363`. Dependency installation and `npm run check:assets` succeeded (83 imported PNGs, 16 engineers, 24 equipment, 5 sectors, 4 role badges); `npm run typecheck` then stopped the job. Systems tests, Expo Doctor, Android prebuild, Gradle, APK verification, and artifact upload were skipped.
+- Removed the unsupported `autoFinishTransactions` hook option from the pinned `expo-iap@6.8.0` integration. Purchase completion remains explicitly sequenced after server verification and entitlement persistence.
+- Narrowed Android purchase acknowledgement access with an `'isAcknowledgedAndroid' in purchase` guard so the platform-specific field is not read from the iOS purchase member of the union. Product matching now uses the package's `platform === 'android'` discriminator instead of the nonexistent Product `store` property.
+- Fixed the component-scope errors: `GameSheet` is a separate component, so the entitlement summary, No Ads claim count, restore callback, restore/billing state, and billing status are now passed explicitly from `GameApp` as typed props.
+- Changes are on `cloud-save-foundation` commit `82d793b8ff0849b16341718ef3cd92f2065a22cf`. The updated source was inspected for all reported identifiers and corrected API usage. A small isolated TypeScript check confirmed the discriminated-union guard and prop typing syntax, but the full app `tsc --noEmit` has **not** been rerun after the fix. Do not report the app typecheck as passed until one final manual workflow run confirms it.
+- No new GitHub Actions run or rerun was started; no EAS operation, Android build, artifact upload, paid service, Neon/Vercel operation, PR #1 merge, deployment, purchase, or store submission was performed.
+
 ## 2026-12-25 — Make tester APK workflow selectable from either branch
 
 - Root cause: the manual workflow existed on `main` but not on `cloud-save-foundation`. GitHub's Actions branch selector therefore rejected attempts to dispatch while the game branch was selected, even though the workflow file itself was correct on the default branch.
