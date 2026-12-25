@@ -80,6 +80,8 @@ function WorkerStationNode({
   const badgePulse = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
   const ripple = useRef(new Animated.Value(0)).current;
+  const completionFlash = useRef(new Animated.Value(0)).current;
+  const previousComplete = useRef(isComplete);
 
   useEffect(() => {
     if (!appActive || reducedMotion) {
@@ -100,9 +102,26 @@ function WorkerStationNode({
     return () => { breathing.stop(); badge.stop(); };
   }, [appActive, reducedMotion, isActive, breath, badgePulse]);
 
+  useEffect(() => {
+    if (isComplete && !previousComplete.current && appActive && !reducedMotion) {
+      pressScale.setValue(1);
+      Animated.sequence([
+        Animated.timing(completionFlash, { toValue: 1, duration: 90, useNativeDriver: true }),
+        Animated.timing(completionFlash, { toValue: 0, duration: 360, useNativeDriver: true }),
+        Animated.spring(pressScale, { toValue: 1.08, speed: 24, bounciness: 7, useNativeDriver: true }),
+        Animated.spring(pressScale, { toValue: 1, speed: 22, bounciness: 5, useNativeDriver: true })
+      ]).start();
+    }
+    previousComplete.current = isComplete;
+  }, [isComplete, appActive, reducedMotion, pressScale, completionFlash]);
+
   const avatarScale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, isActive ? 1.03 : 1.005] });
   const badgeScale = badgePulse.interpolate({ inputRange: [0, 1], outputRange: [0.88, isActive ? 1.12 : 1.04] });
   const badgeOpacity = badgePulse.interpolate({ inputRange: [0, 1], outputRange: [isActive ? 0.66 : 0.35, 1] });
+  const badgeRotate = badgePulse.interpolate({ inputRange: [0, 1], outputRange: index === 0 ? ['-18deg', '18deg'] : index === 1 ? ['-7deg', '7deg'] : ['0deg', '0deg'] });
+  const badgeTranslateY = badgePulse.interpolate({ inputRange: [0, 1], outputRange: index === 2 ? [1, -2] : [0, 0] });
+  const idleRingOpacity = badgePulse.interpolate({ inputRange: [0, 1], outputRange: [0.42, 0.72] });
+  const flashOpacity = completionFlash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.95] });
   const rippleScale = ripple.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1.95] });
   const rippleOpacity = ripple.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.52, 0] });
   const status = isComplete ? 'COMPLETE' : isActive ? 'WORKING' : 'WAITING FOR INPUT';
@@ -129,6 +148,7 @@ function WorkerStationNode({
       <Pressable accessibilityRole="button" accessibilityLabel={'Boost ' + station[1]} onPress={handlePress} style={styles.nodePressable}>
         <Animated.View style={[styles.nodeMotion, { transform: [{ scale: pressScale }] }]}>
           <View style={styles.ringWrap}>
+            <Animated.View style={[styles.ringTicksWrap, { opacity: isActive || isComplete ? 1 : idleRingOpacity }]}>
             {Array.from({ length: RING_SEGMENTS }, (_, segment) => {
               const angle = segment / RING_SEGMENTS * Math.PI * 2 - Math.PI / 2;
               const left = RING_CENTER + Math.cos(angle) * RING_RADIUS - 2;
@@ -145,6 +165,8 @@ function WorkerStationNode({
                 }
               ]} />;
             })}
+            </Animated.View>
+            <Animated.View pointerEvents="none" style={[styles.completeGlow, { borderColor: accent, opacity: flashOpacity }]} />
             <View style={styles.avatarDisc}>
               <Animated.View style={[styles.avatarMotion, { transform: [{ scale: avatarScale }] }]}>
                 {assigned
@@ -157,7 +179,7 @@ function WorkerStationNode({
             )}
             <Animated.View style={[
               styles.statusBadge,
-              { backgroundColor: isComplete ? '#DCFCE7' : '#FFFFFF', borderColor: accent, opacity: badgeOpacity, transform: [{ scale: badgeScale }] }
+              { backgroundColor: isComplete ? '#DCFCE7' : '#FFFFFF', borderColor: accent, opacity: badgeOpacity, transform: [{ scale: badgeScale }, { rotate: badgeRotate }, { translateY: badgeTranslateY }] }
             ]}>
               <Text style={[styles.statusBadgeText, { color: isComplete ? '#15803D' : accent }]}>{isComplete ? '✓' : badgeGlyph}</Text>
             </Animated.View>
@@ -364,6 +386,9 @@ export function ProductionFloorScene(props: Props) {
   } = props;
   const [reducedMotion, setReducedMotion] = useState(false);
   const [workcellSize, setWorkcellSize] = useState({ width: 0, height: 0 });
+  const [dispatchFlash, setDispatchFlash] = useState(false);
+  const previousDispatches = useRef(totalDispatches);
+  const dispatchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tone = SECTOR_TONE[sector] || SECTOR_TONE[1];
   const safeCapacity = Math.max(1, capacity);
   const progressFraction = clamp(batchProgress / safeCapacity, 0, 1);
@@ -376,6 +401,19 @@ export function ProductionFloorScene(props: Props) {
   });
   const speedFactor = clamp(productionSpeed * (speedBoostActive ? 2 : 1), 1, 3.5);
   const boardDuration = Math.round(13500 / speedFactor);
+
+  useEffect(() => {
+    if (totalDispatches > previousDispatches.current) {
+      previousDispatches.current = totalDispatches;
+      setDispatchFlash(true);
+      if (dispatchTimer.current) clearTimeout(dispatchTimer.current);
+      dispatchTimer.current = setTimeout(() => setDispatchFlash(false), 700);
+    } else {
+      previousDispatches.current = totalDispatches;
+    }
+  }, [totalDispatches]);
+
+  useEffect(() => () => { if (dispatchTimer.current) clearTimeout(dispatchTimer.current); }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -461,9 +499,9 @@ export function ProductionFloorScene(props: Props) {
             index={3}
             engineerId={workers[3].id}
             engineerName={workers[3].name}
-            progress={clamp((overallProgress - 75) * 4, 0, 100)}
-            isActive={activeStage === 3 && overallProgress < 100}
-            isComplete={overallProgress >= 100}
+            progress={dispatchFlash ? 100 : clamp((overallProgress - 75) * 4, 0, 100)}
+            isActive={activeStage === 3 && overallProgress < 100 && !dispatchFlash}
+            isComplete={dispatchFlash || overallProgress >= 100}
             boostPercent={stationBoostPercent}
             appActive={appActive}
             reducedMotion={reducedMotion}
@@ -562,6 +600,8 @@ const styles = StyleSheet.create({
   nodePressable: { width: '100%', alignItems: 'center' },
   nodeMotion: { width: '100%', alignItems: 'center' },
   ringWrap: { width: RING_SIZE, height: RING_SIZE, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
+  ringTicksWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  completeGlow: { position: 'absolute', width: 68, height: 68, borderRadius: 36, borderWidth: 3 },
   ringSegment: { position: 'absolute', width: 4, height: 7, borderRadius: 3 },
   avatarDisc: {
     width: 56,
