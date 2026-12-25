@@ -28,7 +28,7 @@ It runs dependency installation, `npm run check:assets`, the full app `npm run t
 
 **APK signing:** The app config plugin explicitly sets the release APK variant to `signingConfigs.debug` when no Play upload keystore path is present. The debug variant is unchanged. The workflow asserts that no Play keystore reference was injected before Gradle starts. This is appropriate for direct installation on test devices only. The APK cannot be uploaded to the Google Play Internal testing release track; that requires the separately signed AAB below.
 
-**Current verification status (25 December 2026):** The previous run [51728725348](https://github.com/engrken/ECE-Tycoon/actions/runs/51728725348) passed dependency installation, artwork validation, and the full app TypeScript check, then failed at the systems harness with TS5112. The harness was corrected to pass TypeScript 6's `--ignoreConfig` option. The corrected suite has not yet run in Actions, and no APK artifact exists yet. Expo Doctor, prebuild, Gradle, signature verification, and device testing remain pending.
+**Current verification status (25 December 2026):** The owner-initiated APK run [51734307804](https://github.com/engrken/ECE-Tycoon/actions/runs/51734307804) passed asset validation, app TypeScript, all 57 systems checks, Expo Doctor, Android prebuild, Gradle APK compilation, package/version/bundle verification, and APK signature verification. It produced the debug/test-signed `bench-to-fab-v1.0.9-test-apk` for direct installation. The initial APK exposed a startup crash: Logcat identified `TypeError: Cannot assign to property 'playbackRate' which has only a getter` in `GameAudioAdapter.play()`. PR #5 replaced the direct assignment with Expo Audio's `setPlaybackRate()` API, and the tester has since confirmed the corrected APK launches on the Pixel 8 emulator. Full gameplay, save/recovery, and the animated-floor feature still need their own acceptance checks.
 
 ## Later milestone: Google Play App Bundle build and upload
 
@@ -72,7 +72,23 @@ Never commit the keystore, put it in an Actions artifact, or paste the private k
 
 The workflow does **not** upload to Play Console, create a release, roll out a track, or invite testers. Those actions remain manual and under the project owner's control. Because this GitHub repository is public, the temporary Actions artifact is accessible to repository readers while retained; it is not a private tester-distribution system.
 
-**Later-release status:** The full app TypeScript check passed in run 51728725348; the systems suite then failed because of TS5112. The harness fix is now committed but awaits one controlled rerun. The Play AAB workflow and release-signing config are prepared, but no AAB has been built. The Play upload secrets must be configured before dispatch. The workflow now materializes the registered upload keystore before Expo prebuild so the config plugin can apply the correct release signing configuration. It fails fast when secrets are missing and never emits a debug-signed Play AAB.
+**Later-release status:** The v1.0.9 source passed the full app TypeScript and 57-scenario systems checks in run 51734307804. The direct-install APK compiled and passed package/bundle/signature checks. Its initial startup defect was fixed by PR #5, and the corrected APK now launches on the Pixel 8 emulator. No AAB has been built. The AAB remains deferred until the full gameplay/save acceptance checklist and animated-floor QA are complete, Play versionCode is reviewed, and the registered upload-key secrets are available. The workflow materializes the registered upload keystore only in the temporary runner, verifies its certificate against the AAB, and fails closed when secrets are missing; it never emits a debug-signed Play AAB.
+
+## Animated production-floor feature — draft / not in current APK
+
+The animated floor implementation is in the current development branch `feature/animated-production-floor-current-base`, based on the crash-fixed `cloud-save-foundation` source. It is not included in the previously tested v1.0.9 APK.
+
+Once this feature is integrated and a refreshed APK includes the animated-floor feature, verify:
+- [ ] The Floor shows Lead, Diagnostics, Supply, and QA technicians with subtle work-loop movement.
+- [ ] Assigning an owned engineer to a role replaces that role's generic technician with the correct engineer portrait; unassigned roles keep generic floor technicians.
+- [ ] Equipment images match the active sector: bench repair, PCB/EMS, RF/Comms, embedded/IoT, or semiconductor fab.
+- [ ] Machine indicators pulse and the highlighted process stage follows current batch progress.
+- [ ] Settings → Unit Paths controls the three moving PCB panels on the conveyor.
+- [ ] Tapping each workstation still gives the existing production boost and respects the 4-second cooldown.
+- [ ] Animations stay smooth on a mid-range Android phone and stop when leaving the Floor tab; monitor heat, battery, and memory during a longer session.
+- [ ] Idle income, batch payout, engineer boosts, batch capacity, country isolation, and save data are unchanged.
+
+These are pending acceptance checks, not completed device tests. The currently installed crash-fixed APK predates the animated-floor integration and does not contain this feature.
 
 ## Device testing and local save precautions
 
