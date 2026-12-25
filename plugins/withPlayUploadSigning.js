@@ -102,9 +102,11 @@ function withPlayUploadSigning(config) {
         + releaseSigningBlock
         + source.slice(existingReleaseSigning.close + 1);
     } else {
-      source = source.slice(0, signingBlock.close)
-        + '\n        ' + releaseSigningBlock + '\n'
-        + source.slice(signingBlock.close);
+      const closeLineStart = source.lastIndexOf('\n', signingBlock.close) + 1;
+      const closingIndent = source.slice(closeLineStart, signingBlock.close);
+      source = source.slice(0, closeLineStart)
+        + closingIndent + '    ' + releaseSigningBlock + '\n'
+        + source.slice(closeLineStart);
     }
 
     const refreshedAndroid = findBlock(source, 'android');
