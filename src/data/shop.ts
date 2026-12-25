@@ -7,7 +7,7 @@ export const SHOP_OFFERS = [
     productId: 'no_ads_lifetime',
     title: 'NO ADS · LIFETIME',
     purchaseType: 'ONE-TIME NON-CONSUMABLE · GOOGLE PLAY',
-    detail: 'Disables every ad placement and replaces rewarded videos with five shared instant claims per day across boosts, Gems, standard engineer hires, standard equipment crates, and doubled offline earnings. Requires verified Google Play ownership.'
+    detail: 'Disables every ad placement and replaces rewarded videos with five shared instant claims per day across boosts, Gems, standard engineer hires, standard equipment crates, and doubled offline earnings. Requires server-side purchase verification of Google Play ownership.'
   },
   {
     id: 'double-income',
