@@ -15,7 +15,7 @@ const aliases: Record<string, string> = { garage: 'garage-bench', 'base-bench': 
 const defaults: GameState = {
   saveVersion: SAVE_SCHEMA_VERSION, contentVersion: CONTENT_VERSION, activeCountryId: INITIAL_COUNTRY_ID, countryCampaigns: {}, credits: 420, gems: 3, patentCredits: 0,
   careerXp: 0, careerLevel: 1, totalCareerXpEarned: 0, prestigeCount: 0, wildcardShards: 0, runLifetimeCredits: 420,
-  lastSavedAt: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
+  lastSavedAt: 0, pendingOfflineCredits: 0, pendingOfflineMs: 0, unlockedFacilityIds: ['garage-bench'], activeFacilityId: 'garage-bench',
   upgradeLevels: {}, rdLevels: {}, engineerIds: [], engineerStars: {}, engineerMastery: {}, activeTeam: {}, equipmentIds: [], ownedPerks: [],
   boostEndsAt: 0, speedBoostEndsAt: 0, batchProgress: 0, totalDispatches: 0, boardsInspected: 0,
   totalPlaySeconds: 0, campaignPlaySeconds: 0, tasksClaimed: [], dailyDispatches: 0, dailyBoardsInspected: 0, dailyPlaySeconds: 0,
@@ -234,6 +234,9 @@ export function migrateSave(raw: unknown): GameState {
   const current = { ...defaults, ...migrated } as GameState;
   current.saveVersion = SAVE_SCHEMA_VERSION;
   current.contentVersion = CONTENT_VERSION;
+  for (const key of ['pendingOfflineCredits', 'pendingOfflineMs'] as const) {
+    if (!Number.isFinite(current[key]) || current[key] < 0) current[key] = 0;
+  }
   current.tutorialCompleted = isFreshSave ? false
     : typeof old.tutorialCompleted === 'boolean' ? old.tutorialCompleted : true;
   if (typeof current.activeCountryId !== 'string' || !COUNTRY_CAMPAIGNS.some(country => country.id === current.activeCountryId && country.status === 'active')) current.activeCountryId = INITIAL_COUNTRY_ID;
@@ -296,6 +299,8 @@ export function migrateSave(raw: unknown): GameState {
 export function migrateImportedSave(raw: unknown): GameState {
   const imported = migrateSave(raw);
   imported.ownedPerks = [];
+  imported.pendingOfflineCredits = 0;
+  imported.pendingOfflineMs = 0;
   // External saves cannot decide whether the player has consumed today's No Ads claims,
   // set the rewarded-ad impression cap, or move the cooldown clock.
   imported.dailyAdFreeClaims = 0;

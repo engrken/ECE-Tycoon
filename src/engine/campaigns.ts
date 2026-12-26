@@ -75,6 +75,9 @@ export function activateCountryCampaign(game: GameState, countryId: string, now 
     countryCampaigns: { ...previousCampaigns, [countryId]: target },
     // A resumed factory continues from now; time spent in another country is not paid out.
     flow: target.flow && { ...target.flow, at: now },
+    // An unclaimed Welcome Back amount belongs to the country being left.
+    pendingOfflineCredits: 0,
+    pendingOfflineMs: 0,
     lastSavedAt: now
   };
 }

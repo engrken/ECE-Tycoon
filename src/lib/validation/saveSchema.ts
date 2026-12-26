@@ -31,7 +31,7 @@ const countryCampaignProgress = z.object({
 export const SaveSchema = z.object({
   saveVersion: counter, contentVersion: z.string(), activeCountryId: z.string().min(2).max(64).regex(/^[a-z0-9-]+$/), countryCampaigns: z.record(z.string(), countryCampaignProgress), credits: finite, gems: finite, patentCredits: finite,
   careerXp: finite, careerLevel: z.number().int().min(1).max(MAX_CAREER_LEVEL), totalCareerXpEarned: finite,
-  prestigeCount: counter, wildcardShards: finite, runLifetimeCredits: finite, lastSavedAt: finite,
+  prestigeCount: counter, wildcardShards: finite, runLifetimeCredits: finite, lastSavedAt: finite, pendingOfflineCredits: finite, pendingOfflineMs: finite,
   unlockedFacilityIds: z.array(z.string()), activeFacilityId: z.string(),
   upgradeLevels: z.record(z.string(), progressionLevel), rdLevels: z.record(z.string(), progressionLevel),
   engineerIds: z.array(z.string()), engineerStars: z.record(z.string(), z.number().int().min(0).max(5)),

@@ -25,7 +25,7 @@ export type GameSettings = { music: number; sounds: number; mute: boolean; hapti
 export type GameState = {
   saveVersion: number; contentVersion: string; activeCountryId: string; countryCampaigns: Record<string, CountryCampaignProgress>; credits: number; gems: number; patentCredits: number;
   careerXp: number; careerLevel: number; totalCareerXpEarned: number; prestigeCount: number; wildcardShards: number;
-  runLifetimeCredits: number; lastSavedAt: number; unlockedFacilityIds: string[]; activeFacilityId: string;
+  runLifetimeCredits: number; lastSavedAt: number; pendingOfflineCredits: number; pendingOfflineMs: number; unlockedFacilityIds: string[]; activeFacilityId: string;
   upgradeLevels: Record<string, number>; rdLevels: Record<string, number>; engineerIds: string[];
   engineerStars: Record<string, number>; engineerMastery: Record<string, number>; activeTeam: Record<string, string>; equipmentIds: string[];
   ownedPerks: string[]; boostEndsAt: number; speedBoostEndsAt: number; batchProgress: number;

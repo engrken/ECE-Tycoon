@@ -86,14 +86,13 @@ The current repository does **not** include genuine screenshots captured from a 
 
 New: `calibration-speed`, four service-slot upgrades, and `side-chance`, `side-value`, `side-speed`, `side-slots`. R&D: Batch Yield raises the delivery bonus, Rush Diagnostics raises diagnostics speed, Auto-Testing Jigs adds cargo slots, ESD Conveyor speeds the line.
 
-## Web version (not yet run)
+## Web version
 
-The code is written to build with Expo Web from the same source, but that build has **not** been run. The web packages are not yet in `package.json`:
+The same source builds with Expo Web:
 
 ```bash
 npm install --no-audit --no-fund
-npx expo install react-dom react-native-web @expo/metro-runtime
-npx expo start --web
+npm run web
 ```
 
 Purchases are closed on web. Nothing here deploys or publishes the site.

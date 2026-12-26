@@ -157,7 +157,7 @@ export function ProductionMap({ game, summary, intakeLabel, sector, reduceMotion
 
 const S = StyleSheet.create({
   map: { gap: 6 },
-  floor: { width: '100%', height: undefined, aspectRatio: 4, borderRadius: 10 },
+  floor: { width: '100%', height: 'auto', aspectRatio: 4, borderRadius: 10 },
   heading: { fontSize: 10, fontWeight: '900', color: COLORS.muted, letterSpacing: 0.5, marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   belt: { height: 18, borderRadius: 9, backgroundColor: '#C3D4EA', overflow: 'hidden' },

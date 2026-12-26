@@ -87,7 +87,7 @@ const TABS: {id:TabId;label:string;artwork:ImageSourcePropType}[]=[
 function Btn({title,onPress,kind='blue',disabled=false,icon}:{title:string;onPress:()=>void;kind?:'blue'|'green'|'soft';disabled?:boolean;icon?:ImageSourcePropType}){
   const haptics=useGameStore(s=>s.game.settings.haptics);
   return <Pressable disabled={disabled} onPress={()=>{gameAudio.play('ui_tap');void tapHaptic(haptics);onPress();}} style={({pressed})=>[S.btn,kind==='green'&&S.btnGreen,kind==='soft'&&S.btnSoft,disabled&&S.btnDisabled,pressed&&!disabled&&{opacity:.82}]}>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6}}>{icon&&<Image source={icon} style={{width:22,height:22}} resizeMode="contain"/>}<Text style={kind==='soft'?S.btnSoftText:S.btnText}>{title}</Text></View>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6}}>{icon&&<Image source={icon} style={{width:22,height:22}} resizeMode="contain"/>}<Text style={[kind==='soft'?S.btnSoftText:S.btnText,{flexShrink:1,textAlign:'center'}]}>{title}</Text></View>
   </Pressable>;
 }
 function Card({children,style}:{children:React.ReactNode;style?:any}){return <View style={[S.card,style]}>{children}</View>;}
@@ -95,7 +95,7 @@ function Meter({value,max,color=C.blue}:{value:number;max:number;color?:string})
 function Segments({items,value,onChange}:{items:string[];value:string;onChange:(v:string)=>void}){return <View style={S.segment}>{items.map(x=><Pressable key={x} onPress={()=>{gameAudio.play('ui_tab');onChange(x);}} style={[S.seg,value===x&&S.segActive]}><Text style={[S.segText,value===x&&S.segTextActive]}>{x}</Text></Pressable>)}</View>;}
 
 export function GameApp(){
-  const game=useGameStore(s=>s.game), hydrated=useGameStore(s=>s.hydrated), offline=useGameStore(s=>s.offlineCredits), offlineElapsedMs=useGameStore(s=>s.offlineElapsedMs), loadError=useGameStore(s=>s.loadError);
+  const game=useGameStore(s=>s.game), hydrated=useGameStore(s=>s.hydrated), offline=game.pendingOfflineCredits, offlineElapsedMs=game.pendingOfflineMs, loadError=useGameStore(s=>s.loadError);
   const [tab,setTab]=useState<TabId>('floor'),[modal,setModal]=useState<string|null>(null);
   const [tutorialStep,setTutorialStep]=useState(0);
   const [sector,setSector]=useState(1),[selectedFacilityId,setSelectedFacilityId]=useState('garage-bench');
@@ -312,7 +312,7 @@ export function GameApp(){
     const speedTimer=boostClock(game.speedBoostEndsAt),incomeTimer=boostClock(game.boostEndsAt);
     return <View style={{flex:1,flexDirection:wide?'row':'column',gap:8,paddingHorizontal:10,paddingBottom:6}}>
       <ScrollView style={{flex:wide?3:1}} contentContainerStyle={{gap:8,paddingBottom:12}}>
-      <View style={S.row}><Btn title={hasNoAdsEntitlement?`+5 CORES · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'ADS UNAVAILABLE'} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={!canClaimAdFreeReward} onPress={()=>reward('gem')}/><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:hasNoAdsEntitlement?`⚡ SPEED ×2 · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'⚡ SPEED ×2 · ADS UNAVAILABLE'} disabled={!canClaimAdFreeReward} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:hasNoAdsEntitlement?`↗ INCOME ×2 · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'↗ INCOME ×2 · ADS UNAVAILABLE'} disabled={!canClaimAdFreeReward} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View>
+      <View style={[S.row,{alignItems:'stretch'}]}><View style={{flex:1}}><Btn title={hasNoAdsEntitlement?`+5 CORES · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'ADS UNAVAILABLE'} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={!canClaimAdFreeReward} onPress={()=>reward('gem')}/></View><View style={{flex:1}}><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:hasNoAdsEntitlement?`⚡ SPEED ×2 · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'⚡ SPEED ×2 · ADS UNAVAILABLE'} disabled={!canClaimAdFreeReward} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/></View><View style={{flex:1}}><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:hasNoAdsEntitlement?`↗ INCOME ×2 · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'↗ INCOME ×2 · ADS UNAVAILABLE'} disabled={!canClaimAdFreeReward} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View></View>
       <Text style={S.tiny}>{rewardPolicyLabel}</Text>
         <ProductionMap game={game} summary={lastSummary} sector={active.sector} intakeLabel={production.intakeLabel} reduceMotion={reduceMotion||!game.settings.unitPaths}
           onUnlockRoom={id=>{if(useGameStore.getState().unlockRoom(id)){gameAudio.play('upgrade_buy');notify('Side room opened');}}}/>
@@ -337,7 +337,7 @@ export function GameApp(){
           </View>
           <Text style={S.good}>● ACTIVE</Text>
         </View>
-        {ARTWORK.campaigns[activeCountry.id]&&<Image source={ARTWORK.campaigns[activeCountry.id]} style={{width:'100%',height:undefined,aspectRatio:3,borderRadius:12}} resizeMode="cover"/>}
+        {ARTWORK.campaigns[activeCountry.id]&&<Image source={ARTWORK.campaigns[activeCountry.id]} style={{width:'100%',height:'auto',aspectRatio:3,borderRadius:12}} resizeMode="cover"/>}
         <Text style={S.sub}>Build {activeCountry.name} from its first Garage Bench through the electronics and semiconductor sectors. Every other country begins its own fresh industrial campaign using the same opening progression. Facilities, Credits, Patent Credits, Patent Tree unlocks, and Tape-Out progress are country-specific; your career and collected team remain player-wide.</Text>
         <Text style={S.eyebrow}>PLANNED INTERNATIONAL EXPANSION</Text>
         <View style={S.row}>

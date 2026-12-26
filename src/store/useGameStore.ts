@@ -24,7 +24,7 @@ import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT, canClaimAdFre
 import { addWithinSafeRange, clampTickSeconds, canIncreaseProgressionLevel } from '../engine/safeNumbers';
 
 type Store = {
-  game: GameState; lastSummary: FlowSummary | null; hydrated: boolean; offlineCredits: number; offlineElapsedMs: number; loadError: string | null;
+  game: GameState; lastSummary: FlowSummary | null; hydrated: boolean; loadError: string | null;
   init: () => Promise<void>; tick: (now?: number) => void; unlockRoom: (id: string) => boolean; checkpoint: () => Promise<void>;
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
@@ -50,18 +50,20 @@ const offlineCap = (g: GameState) => g.patentNodes.includes('offline-cap') ? 24 
 /** Gaps shorter than this count as continuous play and are credited directly. */
 const AWAY_MS = 60_000;
 
-/** The single catch-up path for load and resume: simulate once from flow.at, then offer the earnings. */
+/** The single catch-up path for load and resume: simulate once from flow.at, then hold the earnings in the save until claimed. */
 function catchUp(game: GameState, now: number) {
   const from = game.flow?.at ?? game.lastSavedAt;
   const elapsedMs = from > 0 ? Math.min(offlineCap(game), Math.max(0, now - from)) : 0;
   const away = elapsedMs >= AWAY_MS;
   const seeded = game.flow || from <= 0 ? game : { ...game, flow: createFlow(from) };
   const result = runFactory(seeded, now, offlineCap(game), !away);
-  return { game: { ...result.game, lastSavedAt: now }, credits: away ? Math.floor(result.summary.earned) : 0, elapsedMs: away ? elapsedMs : 0 };
+  return { ...result.game, lastSavedAt: now,
+    pendingOfflineCredits: addWithinSafeRange(game.pendingOfflineCredits, away ? Math.floor(result.summary.earned) : 0),
+    pendingOfflineMs: game.pendingOfflineMs + (away ? elapsedMs : 0) };
 }
 
 export const useGameStore = create<Store>((set, get) => ({
-  game: initial, lastSummary: null, hydrated: false, offlineCredits: 0, offlineElapsedMs: 0, loadError: null,
+  game: initial, lastSummary: null, hydrated: false, loadError: null,
   init: async () => {
     let loaded: GameState | null;
     try { loaded = await loadSave(); }
@@ -72,14 +74,14 @@ export const useGameStore = create<Store>((set, get) => ({
     const now = Date.now();
     if (!loaded) {
       const fresh = { ...initial, lastSavedAt: now, dailyPullResetDate: today(), contentVersion: CONTENT_VERSION };
-      set({ game: fresh, hydrated: true, offlineCredits: 0, offlineElapsedMs: 0, loadError: null });
+      set({ game: fresh, hydrated: true, loadError: null });
       void persistSave(fresh).catch(() => undefined);
       return;
     }
     const g = resetDaily(loaded);
     const offline = catchUp(g, now);
-    set({ game: offline.game, offlineCredits: offline.credits, offlineElapsedMs: offline.elapsedMs, hydrated: true, loadError: null });
-    save(offline.game);
+    set({ game: offline, hydrated: true, loadError: null });
+    save(offline);
   },
   tick: (now = Date.now()) => {
     if (get().loadError) return;
@@ -131,9 +133,8 @@ export const useGameStore = create<Store>((set, get) => ({
   checkpoint: async () => { if (get().loadError) return; const g = { ...get().game, lastSavedAt: Date.now() }; set({ game: g }); await persistSave(g); },
   resumeFromBackground: () => {
     if (get().loadError) return;
-    const { game, offlineCredits, offlineElapsedMs } = get(), now = Date.now();
-    const offline = catchUp(resetDaily(game), now);
-    set({ game: offline.game, lastSummary: null, offlineCredits: offlineCredits + offline.credits, offlineElapsedMs: offlineElapsedMs + offline.elapsedMs }); save(offline.game);
+    const offline = catchUp(resetDaily(get().game), Date.now());
+    set({ game: offline, lastSummary: null }); save(offline);
   },
   buyUpgrade: (id) => {
     const g = get().game, config = FLOW_UPGRADES.find(x => x.id === id), level = g.upgradeLevels[id] || 0;
@@ -176,7 +177,7 @@ export const useGameStore = create<Store>((set, get) => ({
   activateCountry: (countryId) => {
     try {
       const next = activateCountryCampaign(get().game, countryId);
-      set({ game: next, offlineCredits: 0, offlineElapsedMs: 0 });
+      set({ game: next });
       save(next);
       return true;
     } catch {
@@ -195,7 +196,7 @@ export const useGameStore = create<Store>((set, get) => ({
   claimAdFreeReward: (kind) => {
     const current = get().game;
     const game = resetDaily(current);
-    const availableOfflineCredits = get().offlineCredits;
+    const availableOfflineCredits = get().game.pendingOfflineCredits;
     if (!game.ownedPerks.includes('no-forced-ads') ||
         !canClaimAdFreeReward(game.dailyAdFreeClaims) ||
         (kind === 'offline' && availableOfflineCredits <= 0)) {
@@ -256,8 +257,10 @@ export const useGameStore = create<Store>((set, get) => ({
         credits: addWithinSafeRange(game.credits, doubledCredits),
         runLifetimeCredits: addWithinSafeRange(game.runLifetimeCredits, doubledCredits),
         lastSavedAt: now,
+        pendingOfflineCredits: 0,
+        pendingOfflineMs: 0,
       };
-      set({ game: next, offlineCredits: 0, offlineElapsedMs: 0 });
+      set({ game: next });
       save(next);
       return 'Doubled offline earnings claimed · +' + doubledCredits + ' Credits';
     }
@@ -359,12 +362,15 @@ export const useGameStore = create<Store>((set, get) => ({
       dailyRewardStreak: streak, dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
   }),
   updateSettings: (patch) => set(({ game }) => ({ game: { ...game, settings: { ...game.settings, ...patch } } })),
-  setOfflineClaimed: (multiplier = 1) => set(({ game, offlineCredits }) => {
+  setOfflineClaimed: (multiplier = 1) => {
+    const g = get().game;
     const factor = Math.max(1, Math.min(2, Number.isFinite(multiplier) ? multiplier : 1));
-    const reward = Math.floor(offlineCredits * factor);
-    return { game: { ...game, credits: addWithinSafeRange(game.credits, reward), runLifetimeCredits: addWithinSafeRange(game.runLifetimeCredits, reward) },
-      offlineCredits: 0, offlineElapsedMs: 0 };
-  }),
+    const reward = Math.floor(g.pendingOfflineCredits * factor);
+    const next = { ...g, credits: addWithinSafeRange(g.credits, reward), runLifetimeCredits: addWithinSafeRange(g.runLifetimeCredits, reward),
+      pendingOfflineCredits: 0, pendingOfflineMs: 0 };
+    set({ game: next });
+    save(next);
+  },
   completeTutorial: () => {
     const current = get().game;
     if (current.tutorialCompleted) return;
@@ -385,9 +391,9 @@ export const useGameStore = create<Store>((set, get) => ({
     // Switch memory first so checkpoints queued while storage is clearing can
     // only capture the fresh game, never the progress the player reset.
     const fresh = { ...migrateSave(null), ownedPerks, dailyPullResetDate: today(), lastSavedAt: Date.now() };
-    set({ game: fresh, offlineCredits: 0, offlineElapsedMs: 0, hydrated: true, loadError: null });
+    set({ game: fresh, hydrated: true, loadError: null });
     await clearSave();
     await persistSave(get().game);
   },
-  replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, offlineCredits: 0, offlineElapsedMs: 0, loadError: null })
+  replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, loadError: null })
 }));

@@ -19,8 +19,8 @@ const { advanceFlow, createFlow } = load('engine/flow/simulate.js');
 const { runFactory } = load('engine/flow/apply.js');
 const { deriveStats, estimatedIncomePerMinute, FLOW_UPGRADES } = load('engine/flow/config.js');
 const { isFlowState } = load('engine/flow/validate.js');
-const { migrateSave } = load('lib/validation/migrations.js');
-const { withActiveCountryCampaignSnapshot } = load('engine/campaigns.js');
+const { migrateSave, migrateImportedSave } = load('lib/validation/migrations.js');
+const { withActiveCountryCampaignSnapshot, activateCountryCampaign } = load('engine/campaigns.js');
 
 const T0 = 1_000_000;
 const HOUR = 3_600_000;
@@ -137,6 +137,14 @@ test('the factory survives a save round trip and each country has its own', () =
 test('a version 12 save keeps progress and starts an empty line', () => {
   const old = migrateSave({ saveVersion: 12, credits: 5000, gems: 9, batchProgress: 20, upgradeLevels: { intake: 4 } });
   assert.deepEqual([old.saveVersion, old.credits, old.gems, old.batchProgress, old.upgradeLevels.intake, old.flow], [13, 5000, 9, 0, 4, undefined]);
+});
+test('unclaimed offline earnings survive a reload but not an import', () => {
+  const saved = { ...migrateSave(null), pendingOfflineCredits: 145, pendingOfflineMs: 600_000 };
+  const loaded = migrateSave(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual([loaded.pendingOfflineCredits, loaded.pendingOfflineMs], [145, 600_000]);
+  assert.equal(migrateSave({ ...saved, pendingOfflineCredits: -5 }).pendingOfflineCredits, 0);
+  assert.equal(migrateImportedSave(saved).pendingOfflineCredits, 0);
+  assert.equal(activateCountryCampaign(saved, 'philippines').pendingOfflineCredits, 0);
 });
 test('the first intake and first income upgrades raise income at the start', () => {
   const base = estimatedIncomePerMinute(game(), T0);
