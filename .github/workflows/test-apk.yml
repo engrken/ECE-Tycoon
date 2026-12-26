@@ -3,6 +3,16 @@ name: Build ECE Tycoon Test APK
 on:
   workflow_dispatch:
     inputs:
+      source_ref:
+        description: "Select the exact reviewed source branch to validate and package."
+        required: true
+        type: choice
+        options:
+          - cloud-save-foundation
+          - feat/circular-serpentine-workcell
+          - feat/asset-pack-p6-campaign
+          - feat/idle-flow-tycoon
+        default: cloud-save-foundation
       confirm_apk_smoke_test:
         description: "Approve one manual Philippines-first Android APK smoke-test build."
         required: true
@@ -18,22 +28,22 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ inputs.confirm_apk_smoke_test == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud-save-foundation') }}
+    if: ${{ inputs.confirm_apk_smoke_test == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud-save-foundation') && (inputs.source_ref == 'cloud-save-foundation' || inputs.source_ref == 'feat/circular-serpentine-workcell' || inputs.source_ref == 'feat/asset-pack-p6-campaign' || inputs.source_ref == 'feat/idle-flow-tycoon') }}
     name: Validate and build direct-install Android APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - name: Check out Philippines-first game source
+      - name: Check out selected Philippines-first game source
         uses: actions/checkout@v7.0.1
         with:
-          ref: cloud-save-foundation
+          ref: ${{ inputs.source_ref }}
           persist-credentials: false
 
       - name: Record game source revision
         shell: bash
         run: |
           set -euo pipefail
-          echo "ECE_TYCOON_SOURCE_BRANCH=cloud-save-foundation" >> "$GITHUB_ENV"
+          echo "ECE_TYCOON_SOURCE_BRANCH=${{ inputs.source_ref }}" >> "$GITHUB_ENV"
           echo "ECE_TYCOON_SOURCE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Set up Node.js 22
