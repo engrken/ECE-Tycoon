@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../../lib/config';
 import { upgradeCost } from '../../engine/economy';
 import { peso } from '../../engine/format';
-import { FLOW_UPGRADES, type FlowUpgradeTab } from '../../engine/flow/config';
+import { FLOW_UPGRADES, needsRoom, type FlowUpgradeTab } from '../../engine/flow/config';
 import { MAX_SAVE_PROGRESSION_LEVEL } from '../../engine/safeNumbers';
 import type { GameState } from '../../types/game';
 
@@ -23,15 +23,16 @@ export function UpgradeDock({ game, onBuy }: { game: GameState; onBuy: (id: stri
       const mastery = item.max === 60 && game.prestigeCount >= 1;
       const maxed = level >= MAX_SAVE_PROGRESSION_LEVEL || (level >= item.max && !mastery);
       const cost = upgradeCost(item.baseCost, item.growth, level);
-      const disabled = maxed || game.credits < cost;
+      const locked = needsRoom(item.id, game.upgradeLevels);
+      const disabled = locked || maxed || game.credits < cost;
       return <View key={item.id} style={S.card}>
         <View style={{ flex: 1 }}>
           <Text style={S.title}>{item.title} · {level > item.max ? `Mastery +${level - item.max}` : `Lv. ${level}/${item.max}`}</Text>
-          <Text style={S.benefit}>{maxed ? 'Maximum reached' : `Next: ${item.description}`}</Text>
+          <Text style={S.benefit}>{locked ? 'Unlock a side room on the map first' : maxed ? 'Maximum reached' : `Next: ${item.description}`}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${item.title}`} disabled={disabled}
           onPress={() => onBuy(item.id, item.title)} style={[S.buy, disabled && { backgroundColor: '#E9EEF4' }]}>
-          <Text style={[S.buyText, disabled && { color: COLORS.muted }]}>{maxed ? 'MAX' : peso(cost)}</Text>
+          <Text style={[S.buyText, disabled && { color: COLORS.muted }]}>{locked ? 'LOCKED' : maxed ? 'MAX' : peso(cost)}</Text>
         </Pressable>
       </View>;
     })}</ScrollView>

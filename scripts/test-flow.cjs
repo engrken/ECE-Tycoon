@@ -54,7 +54,7 @@ test('units spawn without input and pass every station in order', () => {
       seen.set(unit.id, index);
     }
   });
-  assert.ok(total.spawned >= 25 && total.inspected > 0 && total.departures > 0);
+  assert.ok(total.spawned >= 20 && total.inspected > 0 && total.departures > 0);
   for (const source of ['s0', 's1', 's2', 'gate', 'truck']) assert.ok(total.payouts[source] > 0, source);
 });
 test('station, waiting-area and transport capacity are never exceeded', () => {
@@ -138,6 +138,13 @@ test('a version 12 save keeps progress and starts an empty line', () => {
   const old = migrateSave({ saveVersion: 12, credits: 5000, gems: 9, batchProgress: 20, upgradeLevels: { intake: 4 } });
   assert.deepEqual([old.saveVersion, old.credits, old.gems, old.batchProgress, old.upgradeLevels.intake, old.flow], [13, 5000, 9, 0, 4, undefined]);
 });
+test('the first intake and first income upgrades raise income at the start', () => {
+  const base = estimatedIncomePerMinute(game(), T0);
+  for (const id of ['intake', 'revenue-unit', 'facility-revenue']) {
+    assert.ok(estimatedIncomePerMinute(game({ [id]: 1 }), T0) > base, id);
+  }
+});
+
 test('every upgrade has rising cost, a maximum and a unique id', () => {
   assert.equal(new Set(FLOW_UPGRADES.map(item => item.id)).size, FLOW_UPGRADES.length);
   for (const item of FLOW_UPGRADES) assert.ok(item.growth > 1 && item.max > 0 && item.baseCost > 0, item.id);

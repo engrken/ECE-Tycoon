@@ -5,7 +5,7 @@ import { loadSave, persistSave, clearSave } from '../lib/adapters/storage';
 import { incomePerMinute, researchCost, upgradeCost } from '../engine/economy';
 import { runFactory } from '../engine/flow/apply';
 import { createFlow } from '../engine/flow/simulate';
-import { FLOW_UPGRADES, SIDE_ROOMS } from '../engine/flow/config';
+import { FLOW_UPGRADES, SIDE_ROOMS, needsRoom } from '../engine/flow/config';
 import type { FlowSummary } from '../engine/flow/types';
 import { applyCareerXp } from '../engine/progression';
 import { FACILITIES, getSectorUnlockStatus } from '../data/facilities';
@@ -137,7 +137,7 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   buyUpgrade: (id) => {
     const g = get().game, config = FLOW_UPGRADES.find(x => x.id === id), level = g.upgradeLevels[id] || 0;
-    if (!config) return false;
+    if (!config || needsRoom(id, g.upgradeLevels)) return false;
     // Long-running upgrades keep the existing post-Tape-Out mastery track beyond their maximum.
     const mastery = config.max === 60 && g.prestigeCount >= 1;
     if (!canIncreaseProgressionLevel(level) || (level >= config.max && !mastery)) return false;

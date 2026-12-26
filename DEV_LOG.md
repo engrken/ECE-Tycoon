@@ -1,3 +1,9 @@
+## 2026-12-26 — First balance pass (simulation only)
+
+- A one-hour scripted play-through showed arrivals and transport capping the line equally (15/min), so most first purchases added nothing. Arrivals are now one per 5 s and the truck is away 4 s; the first Client Intake upgrade raises income.
+- Side-room upgrades are locked until a room is open. The income estimate now counts Instant Fix. Equipment stat "Batch Income" is now "Line Income".
+- Ran `npm run test:systems` (57 systems, 15 flow) and `npm run check:assets`, both passed. One spawn-count assertion was lowered for the slower arrivals. Not yet judged by hand play.
+
 ## 2026-12-26 — Idle-flow tycoon rebuild (`feat/idle-flow-tycoon`)
 
 - Added the shared simulation (`src/engine/flow/`), production map and three-tab upgrade panel, web platform adapters, and save schema v13 migration.

@@ -7,7 +7,7 @@
 
 ## Idle-flow checks (`feat/idle-flow-tycoon`)
 
-**Run so far:** `npm run test:systems` (57 systems checks, 14 flow checks) and `npm run check:assets` passed. **Not run:** app typecheck, Expo Web, Expo Doctor, Android prebuild, APK build, browser or device testing.
+**Run so far:** `npm run test:systems` (57 systems checks, 15 flow checks) and `npm run check:assets` passed. **Not run:** app typecheck, Expo Web, Expo Doctor, Android prebuild, APK build, browser or device testing.
 
 Web (after the install steps in the README) and Android:
 
