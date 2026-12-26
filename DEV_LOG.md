@@ -1,3 +1,9 @@
+## 2026-12-26 — Stand-in typecheck and browser smoke test
+
+- Typechecked `App.tsx` and everything it imports against hand-written stand-ins for React, React Native, Expo and zustand (real zod 3.25 `v4` API). No errors in project code apart from implicit `any` callbacks caused by the loose stand-ins.
+- Booted the whole app in Chromium with stand-in libraries: purchase, save and reload, a simulated 2-hour absence with one Welcome Back claim, a side-room unlock, and all five screens. No runtime errors.
+- This is not Expo Web: real library types, react-native-web layout, Metro bundling and Expo Doctor are still unverified.
+
 ## 2026-12-26 — First balance pass (simulation only)
 
 - A one-hour scripted play-through showed arrivals and transport capping the line equally (15/min), so most first purchases added nothing. Arrivals are now one per 5 s and the truck is away 4 s; the first Client Intake upgrade raises income.
