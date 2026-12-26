@@ -1,3 +1,11 @@
+## 2026-12-26 — Expo Web run and save fixes
+
+- Added the Expo Web packages. Fixed oversized artwork on web, the boost row overflowing narrow screens, unreadable disabled button text and wrapped roster cards.
+- Unclaimed Welcome Back earnings are now stored in the save (optional fields, schema stays v13). Purchases, rewards, team and settings changes are saved at once.
+- Added this branch to the APK workflow's `source_ref` choices.
+- Ran: app typecheck, `npm run test:systems` (57 systems, 16 flow), `npm run check:assets`, Expo Web and Android bundle exports, Android prebuild, and a headless Chrome click-through.
+- Not run: Gradle build or device tests (no Android SDK). Expo Doctor is incomplete: some hosts were unreachable, and its lock-file check flags that the repository has no lockfile. No Actions run, deployment or merge.
+
 ## 2026-12-26 — Stand-in typecheck and browser smoke test
 
 - Typechecked `App.tsx` and everything it imports against hand-written stand-ins for React, React Native, Expo and zustand (real zod 3.25 `v4` API). No errors in project code apart from implicit `any` callbacks caused by the loose stand-ins.

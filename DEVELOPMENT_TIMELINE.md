@@ -70,4 +70,6 @@ This is a release sequence, not a promise of delivery dates. The next gate is on
 
 Branch `feat/idle-flow-tycoon`: source and engine tests written; details in `README.md`.
 
-**Release blockers:** run app typecheck and Expo Doctor; add the web packages and test Expo Web in a browser; build and device-test Android; add this branch to the manual APK workflow's `source_ref` choices before an APK can be built there.
+**Done:** app typecheck, web packages, an Expo Web browser click-through, an Android JavaScript bundle export and Android prebuild.
+
+**Release blockers:** a full Expo Doctor pass; build and device-test Android. This branch is in the APK workflow's `source_ref` choices here, but the workflow only runs from `main` or `cloud-save-foundation`, so that change must reach one of them first.

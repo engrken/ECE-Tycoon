@@ -397,3 +397,17 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   replace: (game) => set({ game: { ...migrateSave(game), lastSavedAt: Date.now() }, loadError: null })
 }));
+
+// Spending, rewards and choices are saved at once. A tick or checkpoint may never come if the app is killed.
+const SAVED_ACTIONS = ['buyUpgrade', 'buyRd', 'buyPatentNode', 'unlockFacility', 'selectFacility', 'buyEngineerMastery', 'pullEngineer',
+  'pullEquipment', 'assignBest', 'claimTask', 'claimDaily', 'applyBoost', 'updateSettings', 'replace'] as const;
+const savedAfter = <A extends unknown[], R>(action: (...args: A) => R) => (...args: A): R => {
+  const before = useGameStore.getState().game;
+  const result = action(...args);
+  const { game, loadError } = useGameStore.getState();
+  if (game !== before && !loadError) save(game);
+  return result;
+};
+const actions = useGameStore.getState();
+useGameStore.setState(Object.fromEntries(SAVED_ACTIONS.map(name =>
+  [name, savedAfter(actions[name] as (...args: unknown[]) => unknown)])) as Partial<Store>);

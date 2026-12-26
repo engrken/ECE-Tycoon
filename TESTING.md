@@ -7,7 +7,7 @@
 
 ## Idle-flow checks (`feat/idle-flow-tycoon`)
 
-**Run so far:** `npm run typecheck`, `npm run test:systems` (57 systems checks, 16 flow checks), `npm run check:assets` and an Expo Web export passed, with a headless Chrome click-through. **Not run:** a full Expo Doctor pass (2 of 20 checks need hosts that were unreachable), Android prebuild, APK build, device testing.
+**Run so far:** `npm run typecheck`, `npm run test:systems` (57 systems checks, 16 flow checks), `npm run check:assets`, Expo Web and Android bundle exports and Android prebuild passed, with a headless Chrome click-through. **Not run:** a full Expo Doctor pass (some hosts were unreachable), Gradle APK build, device testing.
 
 Web (after the install steps in the README) and Android:
 
