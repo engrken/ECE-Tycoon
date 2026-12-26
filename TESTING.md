@@ -5,13 +5,27 @@
 **Release channel:** INTERNAL  
 **Current distribution:** Debug/test-signed Android APK downloaded from GitHub Actions and installed directly on a test device. This is a smoke-test build, not a Play Store upload. A separately gated Play-signed AAB workflow is retained for the later Google Play Internal testing milestone.
 
+## Idle-flow checks (`feat/idle-flow-tycoon`)
+
+**Run so far:** `npm run test:systems` (57 systems checks, 15 flow checks) and `npm run check:assets` passed. **Not run:** app typecheck, Expo Web, Expo Doctor, Android prebuild, APK build, browser or device testing.
+
+Web (after the install steps in the README) and Android:
+
+- Units appear, queue, move through every station, and leave; floating payments match the Credits gained.
+- Each upgrade visibly changes speed, slots, payment, or transport, and stops at its maximum.
+- Locked side rooms show a padlock and price; unlocked rooms take visitors who then return to the line.
+- The map scrolls; the three upgrade tabs stay reachable on a narrow phone and a wide desktop window.
+- Close for over a minute and reopen: one Welcome Back claim, paid once.
+- Import a version 12 backup: progress is kept and the line starts empty.
+- Web only: export downloads a JSON file, import reads it, and confirmation dialogs work.
+
 ## Country campaign checks for the next device test
 
 These are acceptance checks for the current Philippines-first device smoke test; they have **not** been device-tested yet.
 
 - A fresh install identifies the Philippines as the active national campaign.
 - The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
-- A pre-country save migrates to save schema version 12 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
+- A pre-country save migrates to save schema version 13 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, and boosts; legacy batch progress is dropped without a reward.
 - A saved game contains a Philippines campaign snapshot matching its active factory progression and Patent Tree.
 - A schema-version-6 save migrates its existing top-level Patent Tree into the active campaign (Philippines in this release) without changing its unlocked nodes. Schema-version-7 saves initialize each country's new automation-playtime counter to zero without copying the shared player-wide timer.
 - Each country's Patent Credits and Patent Tree are independent; spending a Patent Credit or unlocking a node in one campaign must not change another country's tree.

@@ -1,3 +1,22 @@
+## 2026-12-26 — Stand-in typecheck and browser smoke test
+
+- Typechecked `App.tsx` and everything it imports against hand-written stand-ins for React, React Native, Expo and zustand (real zod 3.25 `v4` API). No errors in project code apart from implicit `any` callbacks caused by the loose stand-ins.
+- Booted the whole app in Chromium with stand-in libraries: purchase, save and reload, a simulated 2-hour absence with one Welcome Back claim, a side-room unlock, and all five screens. No runtime errors.
+- This is not Expo Web: real library types, react-native-web layout, Metro bundling and Expo Doctor are still unverified.
+
+## 2026-12-26 — First balance pass (simulation only)
+
+- A one-hour scripted play-through showed arrivals and transport capping the line equally (15/min), so most first purchases added nothing. Arrivals are now one per 5 s and the truck is away 4 s; the first Client Intake upgrade raises income.
+- Side-room upgrades are locked until a room is open. The income estimate now counts Instant Fix. Equipment stat "Batch Income" is now "Line Income".
+- Ran `npm run test:systems` (57 systems, 15 flow) and `npm run check:assets`, both passed. One spawn-count assertion was lowered for the slower arrivals. Not yet judged by hand play.
+
+## 2026-12-26 — Idle-flow tycoon rebuild (`feat/idle-flow-tycoon`)
+
+- Added the shared simulation (`src/engine/flow/`), production map and three-tab upgrade panel, web platform adapters, and save schema v13 migration.
+- Retired manual batch progress and station tapping. Updated upgrade, R&D, patent, task, and tutorial wording to match. `ProductionFloorScene.tsx` remains in the repository but is no longer rendered.
+- Ran: `npm run test:systems` (57 systems, 14 flow) and `npm run check:assets`, both passed. Updated old save-version and batch-progress assertions for v13.
+- Not run: app typecheck, Expo Web, Expo Doctor, Android build, or device tests (app packages could not be installed). No Actions run, build, deployment, paid service, or merge.
+
 ## 2026-12-25 — Resolve tester-build TypeScript errors in Play billing and GameSheet scope
 
 - Inspected failed manual Actions run `51727528363`. Dependency installation and `npm run check:assets` succeeded (83 imported PNGs, 16 engineers, 24 equipment, 5 sectors, 4 role badges); `npm run typecheck` then stopped the job. Systems tests, Expo Doctor, Android prebuild, Gradle, APK verification, and artifact upload were skipped.

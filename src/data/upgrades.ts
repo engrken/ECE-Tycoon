@@ -17,11 +17,11 @@ export const FLOOR_UPGRADES: Record<UpgradeGroup, { id: string; title: string; b
   ]
 };
 export const RD_UPGRADES = [
-  { id: 'batch-yield', title: 'Batch Yield Bonus', description: '+10% batch-completion credit payout per level.', icon: '▤', baseCost: 240, growth: 1.2, unlock: 'garage-bench' },
+  { id: 'batch-yield', title: 'Batch Yield Bonus', description: '+10% transport delivery bonus per level.', icon: '▤', baseCost: 240, growth: 1.2, unlock: 'garage-bench' },
   { id: 'component-sourcing', title: 'Component Sourcing', description: '+8% passive facility income per level.', icon: '⌁', baseCost: 420, growth: 1.2, unlock: 'diagnostic-bay' },
-  { id: 'esd-conveyor', title: 'ESD Conveyor Tech', description: '+8% production speed per level.', icon: '⇢', baseCost: 680, growth: 1.21, unlock: 'phone-repair' },
-  { id: 'rush-diagnostics', title: 'Rush Diagnostics', description: '+0.5 percentage point station progress per use, up to +5 points.', icon: 'ϟ', baseCost: 1200, growth: 1.21, unlock: 'audio-amp' },
-  { id: 'auto-jigs', title: 'Auto-Testing Jigs', description: '+1 board inspected per batch per level.', icon: '▦', baseCost: 2200, growth: 1.22, unlock: 'psu-lab' },
+  { id: 'esd-conveyor', title: 'ESD Conveyor Tech', description: '+8% station, transfer, and transport speed per level.', icon: '⇢', baseCost: 680, growth: 1.21, unlock: 'phone-repair' },
+  { id: 'rush-diagnostics', title: 'Rush Diagnostics', description: '+5% Circuit Diagnostics speed per level.', icon: 'ϟ', baseCost: 1200, growth: 1.21, unlock: 'audio-amp' },
+  { id: 'auto-jigs', title: 'Auto-Testing Jigs', description: '+1 transport cargo slot per level, up to the 40-slot limit.', icon: '▦', baseCost: 2200, growth: 1.22, unlock: 'psu-lab' },
   { id: 'rd-automation', title: 'R&D Automation', description: 'Reduce R&D upgrade costs by 5% per level, up to 50%.', icon: '⌘', baseCost: 4200, growth: 1.22, unlock: 'plc-workshop' },
   { id: 'iso-qa', title: 'ISO QA Standards', description: '+10% passive facility income per level.', icon: '✓', baseCost: 8000, growth: 1.23, unlock: 'avionics-depot' }
 ];

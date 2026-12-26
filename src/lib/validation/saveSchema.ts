@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { batchCapacity } from '../../engine/prestige';
 import { MAX_CAREER_LEVEL, xpForNextLevel } from '../../engine/progression';
 import { MAX_SAVE_PROGRESSION_LEVEL } from '../../engine/safeNumbers';
+import { isFlowState } from '../../engine/flow/validate';
+import type { FlowState } from '../../engine/flow/types';
 const progressionLevel = z.number().int().nonnegative().max(MAX_SAVE_PROGRESSION_LEVEL);
 const finite = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const counter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -18,7 +20,8 @@ const countryCampaignProgress = z.object({
   speedBoostEndsAt: finite,
   batchProgress: finite,
   campaignPlaySeconds: finite,
-  patentNodes: z.array(z.string())
+  patentNodes: z.array(z.string()),
+  flow: z.custom<FlowState>(isFlowState).optional()
 }).superRefine((value, context) => {
   if (value.batchProgress >= batchCapacity(value)) {
     context.addIssue({ code: 'custom', path: ['batchProgress'], message: 'Batch progress must remain below the next dispatch capacity.' });
@@ -44,6 +47,7 @@ export const SaveSchema = z.object({
   dailyEngineerPulls: counter, dailyEquipmentPulls: counter, dailyPullResetDate: z.string(),
   totalUpgradesPurchased: counter, totalResearchPurchased: counter, totalFacilityUnlocks: counter,
   patentNodes: z.array(z.string()),
+  flow: z.custom<FlowState>(isFlowState).optional(),
   settings: z.object({ music: z.number().finite().min(0).max(100), sounds: z.number().finite().min(0).max(100),
     mute: z.boolean(), haptics: z.boolean(), unitPaths: z.boolean() }),
   lastSeenContentVersion: z.string(), tutorialCompleted: z.boolean()

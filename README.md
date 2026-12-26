@@ -36,7 +36,7 @@ After startup, the game opens on the **Floor** tab at the Garage Bench. The inte
 | --- | --- |
 | **Shop** | Planned Google Play offers (disabled until real billing is configured) |
 | **Facilities** | Circuit-campus map, sectors, and facility unlocks |
-| **Floor** | Garage Bench production loop, stations, upgrades, and batch dispatch |
+| **Floor** | Scrollable idle-flow production map with queues, stations, side rooms, transport, and the upgrade panel |
 | **R&D** | Research upgrades, Patent Tree, and Mastery progression |
 | **Team** | Engineer roster, equipment collection, and engineer/equipment recruitment |
 
@@ -46,18 +46,57 @@ The current repository does **not** include genuine screenshots captured from a 
 
 - Five-tab game shell: Shop, Facilities, Floor, R&D, and Team, with locally bundled custom navigation artwork.
 - Philippines-first national campaign with independent country progress snapshots. The Philippines is the only active market in this build; South Korea and Taiwan are planned expansions, each intended to begin from a fresh Garage Bench campaign.
-- Animated, sector-aware production floor with a 2×2 serpentine pipeline, four circular worker nodes with assigned engineer portraits, smoothly animated radial batch-stage indicators, moving PCB tokens, and a dispatch tray sized to the active boards-per-batch value. The pipeline is a visual projection of the existing batch system; the game store remains authoritative for progress, cooldowns, rewards, and payouts.
-- Active production station controls that add at least 5% batch progress per work order (up to 10% with Rush Diagnostics), with a 4-second global cooldown.
-- Specialized Floor and R&D upgrades with live production-speed, batch-capacity, batch-payout, inspection-yield, passive-income, and research-cost effects; batch-capacity levels add two work slots and one board per dispatch.
+- Idle-flow production floor: work orders move from the entrance through station queues, optional side rooms, a waiting area, final QA, and transport. Each finished service pays once; full trucks add a delivery bonus. See [Idle-flow architecture](#idle-flow-architecture).
 - Passive income, facility upgrades and unlocks, XP/rank progression, and the Tape-Out prestige loop.
 - Five industrial sectors, a selectable circuit-campus facility map, and a multi-facility progression data model.
 - Basic and Premium engineer/equipment recruitment with visible weighted rarity rates, locally bundled briefcase/crate artwork, and illustrated owned-card detail sheets.
 - Seven global R&D upgrades with post-level-60 Mastery, a Patent Tree with implemented gameplay effects, a 16-engineer roster and a 24-tool collection; planned store offers remain disabled.
-- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 12), Zod import validation, JSON export/import, reset confirmation, and a repeatable five-step first-run / How to Play guide.
+- Offline-first AsyncStorage saves, sequential save migrations (currently schema version 13), Zod import validation, JSON export/import, reset confirmation, and a repeatable five-step first-run / How to Play guide.
 - Guest Cloud Save is disabled in the first tester build. The cloud-save implementation remains in source for a later release after database hardening; local saves remain authoritative.
 - Eight-hour base offline-earnings cap, functional 24-hour Patent Tree extension, and Welcome Back Claim / rewarded Claim ×2 flow.
 - Google Play Billing has a native client and source-only ProductPurchaseV2 verifier. Checkout remains gated until real Play SKUs, service-account credentials, the reviewed token table, operator flags, and backend deployment are ready. Rewarded ads remain disabled until AdMob, consent, and server-side reward verification are configured. A verified No Ads lifetime owner receives five shared local instant reward claims per day while the ad provider is unavailable; server-authoritative daily accounting is still a release blocker.
 - Portrait lock, safe-area layout, Android hardware Back handling, haptics, and offline bundled audio with mute/volume controls.
+
+## Idle-flow architecture
+
+| Layer | Location | Notes |
+| --- | --- | --- |
+| Simulation | `src/engine/flow/` | Plain TypeScript, shared by web and Android. Fixed 0.25 s steps, seeded randomness, one timestamp (`flow.at`). |
+| Screens | `src/components/flow/` | Production map and three-tab upgrade panel (React Native components). |
+| Platform adapters | `src/platform/`, `src/lib/adapters/storage.ts` | `.web.ts` files replace native alerts and billing. Web export/import uses browser downloads and the file picker. |
+
+**Production.** Route: intake queue → Circuit Diagnostics → Component Rework → Bench Calibration → waiting area → Final Function QA → transport. Stations pay 25/25/20/30% of a unit's value. Side rooms have a visit chance, capacity, duration, and their own payment.
+
+**Offline.** The same simulation runs from the saved timestamp, capped at 8 hours (24 with the Patent Tree). The first hour is simulated exactly; longer absences are extrapolated from the recent rate. Absences of a minute or more wait for the Welcome Back claim and grant no XP or task progress.
+
+**Save migration (v12 → v13).** Credits, Gems, engineers, equipment, facilities, research, patents, and career are kept. Legacy `batchProgress` is set to 0 without paying anything. Each country starts with an empty line. A damaged `flow` block is discarded without blocking the load. Older app builds cannot read v13 saves, so export a backup before testing.
+
+**Upgrade mapping.** Existing IDs keep their saved levels:
+
+| ID | Effect now |
+| --- | --- |
+| `intake` | Arrival rate |
+| `diagnostic-speed` | Diagnostics speed |
+| `conveyor` | Rework and transfer speed |
+| `revenue-unit`, `facility-revenue` | Payment per service |
+| `instant-fix` | Chance a station finishes at once |
+| `batch-capacity` | Waiting and cargo slots |
+| `dispatch-speed` | Final QA and transport speed |
+| `lot-bonus` | Delivery bonus |
+
+New: `calibration-speed`, four service-slot upgrades, and `side-chance`, `side-value`, `side-speed`, `side-slots`. R&D: Batch Yield raises the delivery bonus, Rush Diagnostics raises diagnostics speed, Auto-Testing Jigs adds cargo slots, ESD Conveyor speeds the line.
+
+## Web version (not yet run)
+
+The code is written to build with Expo Web from the same source, but that build has **not** been run. The web packages are not yet in `package.json`:
+
+```bash
+npm install --no-audit --no-fund
+npx expo install react-dom react-native-web @expo/metro-runtime
+npx expo start --web
+```
+
+Purchases are closed on web. Nothing here deploys or publishes the site.
 
 ## National campaign and international expansion
 
@@ -137,7 +176,7 @@ The APK is a test build signed with the Android debug/test signing configuration
 
 ## Offline and monetization boundaries
 
-Core gameplay is offline-first and progress is stored locally. Previously verified Google Play perks are cached locally; external save imports cannot create, remove, or reset this device's trusted monetization state. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v12.
+Core gameplay is offline-first and progress is stored locally. Previously verified Google Play perks are cached locally; external save imports cannot create, remove, or reset this device's trusted monetization state. Export your save as JSON before uninstalling or resetting the app. Guest Cloud Save remains disabled because the database does not yet enforce per-guest row isolation, and the API-side save validator has not yet been reconciled with app save schema v13.
 
 There are no simulated ads, mock purchase grants, or user-editable paid entitlements. Previously verified Google Play ownership is cached locally for offline play; imported JSON/cloud payloads have paid flags stripped and ownership is rechecked with Play. Google Play checkout remains gated until products, credentials, reviewed ledger SQL, operator flags, deployment, and physical-device acceptance are complete. Rewarded ads remain unavailable pending AdMob IDs, consent, SDK setup, and server-side reward verification.
 

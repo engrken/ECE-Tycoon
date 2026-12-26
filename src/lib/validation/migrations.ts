@@ -4,6 +4,8 @@ import { ENGINEERS } from '../../data/engineers';
 import { DAILY_TASKS } from '../../data/tasks';
 import { COUNTRY_CAMPAIGNS, INITIAL_COUNTRY_ID } from '../../data/countries';
 import type { CountryCampaignProgress, GameState } from '../../types/game';
+import type { FlowState } from '../../engine/flow/types';
+import { isFlowState } from '../../engine/flow/validate';
 import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT } from '../../engine/monetization';
 import { batchCapacity } from '../../engine/prestige';
 import { MAX_CAREER_LEVEL, xpForNextLevel } from '../../engine/progression';
@@ -35,6 +37,10 @@ const asNonNegativeIntRecord = (value: unknown, maximum = MAX_SAVE_PROGRESSION_L
   }
   return result;
 };
+/** A damaged factory snapshot restarts the line; it never blocks loading a player's progress. */
+function normalizeFlow(value: unknown): FlowState | undefined {
+  return isFlowState(value) ? value : undefined;
+}
 function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | null {
   const record = asRecord(value);
   const numeric = ['credits', 'patentCredits', 'runLifetimeCredits', 'boostEndsAt', 'speedBoostEndsAt', 'batchProgress', 'campaignPlaySeconds'];
@@ -63,7 +69,8 @@ function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | nul
     campaignPlaySeconds: record.campaignPlaySeconds as number,
     patentNodes: Array.isArray(record.patentNodes)
       ? [...new Set(record.patentNodes.filter((node): node is string => typeof node === 'string'))]
-      : []
+      : [],
+    flow: normalizeFlow(record.flow)
   };
   if (normalized.batchProgress >= batchCapacity(normalized)) return null;
   return normalized;
@@ -187,6 +194,15 @@ function migrateV11ToV12(source: Record<string, unknown>): Record<string, unknow
   return { ...source, tutorialCompleted: true, saveVersion: 12 };
 }
 
+// The shared batch bar is retired. Its partial progress is dropped, never converted into a reward.
+function migrateV12ToV13(source: Record<string, unknown>): Record<string, unknown> {
+  const campaigns: Record<string, unknown> = {};
+  for (const [countryId, value] of Object.entries(asRecord(source.countryCampaigns))) {
+    campaigns[countryId] = { ...asRecord(value), batchProgress: 0, flow: undefined };
+  }
+  return { ...source, countryCampaigns: campaigns, batchProgress: 0, flow: undefined, saveVersion: 13 };
+}
+
 export function migrateSave(raw: unknown): GameState {
   const isFreshSave = raw == null;
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -210,6 +226,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 9) migrated = migrateV9ToV10(migrated);
     else if (version === 10) migrated = migrateV10ToV11(migrated);
     else if (version === 11) migrated = migrateV11ToV12(migrated);
+    else if (version === 12) migrated = migrateV12ToV13(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -260,9 +277,12 @@ export function migrateSave(raw: unknown): GameState {
     speedBoostEndsAt: current.speedBoostEndsAt,
     batchProgress: current.batchProgress,
     campaignPlaySeconds: current.campaignPlaySeconds,
-    patentNodes: [...current.patentNodes]
+    patentNodes: [...current.patentNodes],
+    flow: current.flow
   };
   current.countryCampaigns = preservedCampaigns;
+  current.flow = normalizeFlow(current.flow);
+  current.countryCampaigns[current.activeCountryId].flow = current.flow;
   current.settings = { ...defaults.settings, ...(current.settings || {}) };
   return current;
 }
