@@ -1,0 +1,152 @@
+'use strict';
+// Idle-flow engine checks. Needs only TypeScript; no app packages.
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { mkdtempSync, rmSync } = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const root = process.cwd();
+const temp = mkdtempSync(path.join(os.tmpdir(), 'bench-to-fab-flow-'));
+execFileSync(process.execPath, [
+  require.resolve('typescript/bin/tsc'), '--ignoreConfig', '--target', 'ES2022', '--module', 'Node16',
+  '--moduleResolution', 'Node16', '--strict', '--skipLibCheck', '--rootDir', path.join(root, 'src'), '--outDir', temp,
+  ...['simulate', 'apply', 'config', 'validate'].map(name => path.join(root, 'src/engine/flow', name + '.ts')),
+  path.join(root, 'src/lib/validation/migrations.ts'), path.join(root, 'src/engine/campaigns.ts')
+], { cwd: root, stdio: 'inherit' });
+const load = file => require(path.join(temp, file));
+const { advanceFlow, createFlow } = load('engine/flow/simulate.js');
+const { runFactory } = load('engine/flow/apply.js');
+const { deriveStats, estimatedIncomePerMinute, FLOW_UPGRADES } = load('engine/flow/config.js');
+const { isFlowState } = load('engine/flow/validate.js');
+const { migrateSave } = load('lib/validation/migrations.js');
+const { withActiveCountryCampaignSnapshot } = load('engine/campaigns.js');
+
+const T0 = 1_000_000;
+const HOUR = 3_600_000;
+const game = (upgradeLevels = {}, extra = {}) => ({ ...migrateSave(null), upgradeLevels, ...extra });
+const run = (g, seconds, flow = createFlow(T0, 7)) => advanceFlow(g, flow, flow.at + seconds * 1000, 24 * HOUR);
+/** Runs in one-second calls, checking invariants after each. */
+function watch(g, seconds, check) {
+  let flow = createFlow(T0, 7);
+  const total = { earned: 0, spawned: 0, inspected: 0, departures: 0, payouts: {} };
+  for (let second = 1; second <= seconds; second += 1) {
+    const result = advanceFlow(g, flow, T0 + second * 1000, HOUR);
+    flow = result.flow;
+    for (const key of ['earned', 'spawned', 'inspected', 'departures']) total[key] += result.summary[key];
+    for (const [key, value] of Object.entries(result.summary.payouts)) total.payouts[key] = (total.payouts[key] || 0) + value;
+    if (check) check(flow, deriveStats(g, flow.at));
+  }
+  return { flow, total };
+}
+const count = (flow, stage) => flow.units.filter(unit => unit.stage === stage).length;
+
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+
+test('units spawn without input and pass every station in order', () => {
+  const order = ['q0', 's0', 'q1', 's1', 'q2', 's2', 'wait', 'gate'];
+  const seen = new Map();
+  const { total } = watch(game(), 120, flow => {
+    for (const unit of flow.units) {
+      const index = order.indexOf(unit.stage);
+      assert.ok(index >= (seen.get(unit.id) ?? 0), 'unit moved backwards');
+      seen.set(unit.id, index);
+    }
+  });
+  assert.ok(total.spawned >= 25 && total.inspected > 0 && total.departures > 0);
+  for (const source of ['s0', 's1', 's2', 'gate', 'truck']) assert.ok(total.payouts[source] > 0, source);
+});
+test('station, waiting-area and transport capacity are never exceeded', () => {
+  watch(game({ intake: 40 }), 600, (flow, stats) => {
+    for (let i = 0; i < 3; i += 1) assert.ok(count(flow, 's' + i) <= stats.slots[i]);
+    assert.ok(count(flow, 'gate') <= stats.slots[3]);
+    assert.ok(count(flow, 'wait') <= stats.waitingSlots);
+    assert.ok(flow.truckLoad <= stats.truckSlots);
+    assert.ok(flow.units.length <= 300 && isFlowState(flow));
+  });
+});
+test('no unit is lost: spawned equals on-line plus inspected', () => {
+  const { flow, total } = watch(game({ intake: 20 }), 900);
+  assert.equal(total.spawned, flow.units.length + total.inspected);
+  assert.equal(flow.nextId, total.spawned + 1);
+});
+test('upgrading the bottleneck shortens its queue and raises throughput', () => {
+  const slow = watch(game({ intake: 10 }), 300);
+  const fast = watch(game({ intake: 10, 'slots-rework': 3, 'conveyor': 5 }), 300);
+  assert.ok(count(slow.flow, 'q1') > count(fast.flow, 'q1'));
+  assert.ok(run(game({ intake: 10, 'slots-rework': 3, 'slots-diagnostics': 3, 'slots-calibration': 3, 'slots-qa': 2 }), 900).summary.inspected
+    > run(game({ intake: 10 }), 900).summary.inspected);
+});
+test('advancing twice to the same time never pays twice', () => {
+  const first = runFactory(game({}, { flow: createFlow(T0, 7) }), T0 + 60_000, HOUR);
+  const again = runFactory(first.game, T0 + 60_000, HOUR);
+  assert.ok(first.game.credits > 420);
+  assert.equal(again.summary.earned, 0);
+  assert.equal(again.game.credits, first.game.credits);
+  assert.deepEqual(again.game.flow, first.game.flow);
+});
+test('a clock moved backwards earns nothing and keeps the timestamp', () => {
+  const flow = run(game(), 60).flow;
+  const back = advanceFlow(game(), flow, flow.at - HOUR, HOUR);
+  assert.equal(back.summary.earned, 0);
+  assert.equal(back.flow.at, flow.at);
+});
+test('equal inputs give equal results, and small steps match one large step', () => {
+  const g = game({ intake: 5, 'instant-fix': 5, 'room-firmware': 1 });
+  assert.deepEqual(run(g, 300), run(g, 300));
+  const chunked = watch(g, 300), whole = run(g, 300);
+  assert.deepEqual(chunked.flow, whole.flow);
+  assert.ok(Math.abs(chunked.total.earned - whole.summary.earned) < 1e-6);
+});
+test('side rooms charge extra once, stay within capacity and release units', () => {
+  const g = game({ 'room-firmware': 1, 'side-chance': 15 });
+  const rooms = watch(g, 600, (flow, stats) => assert.ok(count(flow, 'room') <= stats.rooms[0].slots));
+  assert.ok(rooms.total.payouts.room0 > 0);
+  assert.equal(rooms.total.payouts.room1, undefined);
+  assert.ok(rooms.flow.units.every(unit => unit.stage !== 'room' || unit.id > rooms.total.spawned - 40));
+  assert.equal(watch(game(), 600).total.payouts.room0, undefined);
+});
+test('offline earnings are capped and departures continue', () => {
+  const eight = advanceFlow(game(), createFlow(T0, 7), T0 + 100 * HOUR, 8 * HOUR);
+  const exact = advanceFlow(game(), createFlow(T0, 7), T0 + 8 * HOUR, 8 * HOUR);
+  assert.ok(Math.abs(eight.summary.earned - exact.summary.earned) < 1e-6);
+  assert.equal(eight.flow.at, T0 + 100 * HOUR);
+  assert.ok(eight.summary.departures > 100 && eight.flow.units.length <= 300);
+  const one = run(game(), 3600).summary.earned;
+  assert.ok(Math.abs(eight.summary.earned / one - 8) < 0.6, 'extrapolation should track the measured rate');
+});
+test('unbanked catch-up moves the line without adding Credits', () => {
+  const result = runFactory(game({}, { flow: createFlow(T0, 7) }), T0 + HOUR, 8 * HOUR, false);
+  assert.equal(result.game.credits, 420);
+  assert.ok(result.summary.earned > 0 && result.game.flow.at === T0 + HOUR);
+});
+test('shown income per minute is close to what the line earns', () => {
+  const g = game();
+  const measured = (run(g, 1800).summary.earned) / 30;
+  assert.ok(Math.abs(measured / estimatedIncomePerMinute(g, T0) - 1) < 0.1);
+});
+test('the factory survives a save round trip and each country has its own', () => {
+  const played = runFactory(game({}, { flow: createFlow(T0, 7) }), T0 + 90_000, HOUR).game;
+  const saved = JSON.parse(JSON.stringify(withActiveCountryCampaignSnapshot(played)));
+  const loaded = migrateSave(saved);
+  assert.deepEqual(loaded.flow, played.flow);
+  assert.deepEqual(loaded.countryCampaigns.philippines.flow, played.flow);
+  assert.equal(migrateSave({ ...saved, flow: { bad: true } }).flow, undefined);
+});
+test('a version 12 save keeps progress and starts an empty line', () => {
+  const old = migrateSave({ saveVersion: 12, credits: 5000, gems: 9, batchProgress: 20, upgradeLevels: { intake: 4 } });
+  assert.deepEqual([old.saveVersion, old.credits, old.gems, old.batchProgress, old.upgradeLevels.intake, old.flow], [13, 5000, 9, 0, 4, undefined]);
+});
+test('every upgrade has rising cost, a maximum and a unique id', () => {
+  assert.equal(new Set(FLOW_UPGRADES.map(item => item.id)).size, FLOW_UPGRADES.length);
+  for (const item of FLOW_UPGRADES) assert.ok(item.growth > 1 && item.max > 0 && item.baseCost > 0, item.id);
+});
+
+let failed = 0;
+for (const { name, fn } of tests) {
+  try { fn(); console.log('PASS  ' + name); } catch (error) { failed += 1; console.error('FAIL  ' + name + '\n' + error.stack); }
+}
+console.log(`\n${tests.length - failed}/${tests.length} flow checks passed.`);
+rmSync(temp, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

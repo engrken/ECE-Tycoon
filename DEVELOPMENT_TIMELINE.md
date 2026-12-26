@@ -65,3 +65,9 @@ This is a release sequence, not a promise of delivery dates. The next gate is on
 - Avoid preview deployments and unnecessary Vercel builds. Use one consolidated manual GitHub Actions APK build from the current merged source on the standard hosted Ubuntu runner; no EAS, paid runner, or repeated intermediate runs. Keep the separate signed AAB workflow for the later Play milestone; artifacts are retained for 3 days only.
 - Do not merge PR #1 or deploy the cloud API as part of CI.
 - Keep local AsyncStorage authoritative; cloud upload/restore remains manual and user-confirmed.
+
+## Idle-flow rebuild (26 December 2026)
+
+Branch `feat/idle-flow-tycoon`: source and engine tests written; details in `README.md`.
+
+**Release blockers:** run app typecheck and Expo Doctor; add the web packages and test Expo Web in a browser; build and device-test Android; add this branch to the manual APK workflow's `source_ref` choices before an APK can be built there.

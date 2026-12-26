@@ -193,7 +193,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
     patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
     countryCampaigns: { 'south-korea': legacyKorea }
   });
-  assert.equal(migrated.saveVersion, 12);
+  assert.equal(migrated.saveVersion, 13);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.activeCountryId, 'philippines');
   assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
@@ -204,7 +204,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
   assert.equal(migrated.countryCampaigns['south-korea'].campaignPlaySeconds, 0);
   assert.equal(migrated.countryCampaigns['south-korea'].credits, 800);
   assert.deepEqual(migrated.countryCampaigns['south-korea'].upgradeLevels, { 'dispatch-speed': 2 });
-  assert.equal(migrated.batchProgress, 13, 'legacy in-flight progress below capacity should be preserved');
+  assert.equal(migrated.batchProgress, 0, 'the retired shared batch bar is dropped, never paid out');
 });
 test('schema v7 migration retains independent Patent Trees in saved country snapshots', () => {
   const migrated = migrationModule.migrateSave({
@@ -236,12 +236,11 @@ test('malformed imported career progress is rejected before level-up work', () =
     saveVersion: 9, careerLevel: 10001, careerXp: 0
   }), /career level/i);
 });
-test('imported batch progress must remain below dispatch capacity', () => {
-  assert.throws(() => migrationModule.migrateSave({
-    saveVersion: 9, batchProgress: 24
-  }), /batch progress/i);
-  const valid = migrationModule.migrateSave({ saveVersion: 9, batchProgress: 23.5 });
-  assert.equal(valid.batchProgress, 23.5);
+test('retired batch progress is dropped on migration and still validated on current saves', () => {
+  const legacy = migrationModule.migrateSave({ saveVersion: 9, batchProgress: 24, credits: 900 });
+  assert.equal(legacy.batchProgress, 0);
+  assert.equal(legacy.credits, 900);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 13, batchProgress: 24 }), /batch progress/i);
 });
 test('imported progression levels are bounded before income and mastery math', () => {
   const migrated = migrationModule.migrateSave({
@@ -603,12 +602,12 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
 
 test('fresh installs start with the first-run tutorial available', () => {
   const fresh = migrationModule.migrateSave(null);
-  assert.equal(fresh.saveVersion, 12);
+  assert.equal(fresh.saveVersion, 13);
   assert.equal(fresh.tutorialCompleted, false);
 });
 test('existing schema-v11 saves do not receive a forced first-run tutorial', () => {
   const existing = migrationModule.migrateSave({ saveVersion: 11, credits: 900 });
-  assert.equal(existing.saveVersion, 12);
+  assert.equal(existing.saveVersion, 13);
   assert.equal(existing.tutorialCompleted, true);
   assert.equal(existing.credits, 900);
 });
@@ -626,7 +625,7 @@ test('legacy unversioned saves are treated as established progress', () => {
   assert.equal(existing.credits, 1200);
 });
 test('future save versions fail closed instead of being overwritten', () => {
-  assert.throws(() => migrationModule.migrateSave({ saveVersion: 13 }), /newer game version/);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 14 }), /newer game version/);
 });
 test('schema v10 migration clears all unverified local mock purchases and rewarded claims', () => {
   const migrated = migrationModule.migrateSave({
@@ -635,7 +634,7 @@ test('schema v10 migration clears all unverified local mock purchases and reward
     dailyAdFreeClaims: 3, dailyRewardedAdsShown: 2, lastRewardedAdAt: 123456789,
     dailyGemClaims: 2, dailyEngineerPulls: 1, dailyEquipmentPulls: 1
   });
-  assert.equal(migrated.saveVersion, 12);
+  assert.equal(migrated.saveVersion, 13);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.gems, 11);
   assert.deepEqual(migrated.ownedPerks, []);

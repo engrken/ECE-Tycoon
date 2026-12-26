@@ -46,6 +46,7 @@ export function calculateTapeOut(game: GameState, now = Date.now()): TapeOutCalc
       upgradeLevels: {},
       rdLevels: {},
       batchProgress: 0,
+      flow: undefined,
       lastSavedAt: now
     }
   };

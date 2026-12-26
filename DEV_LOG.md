@@ -1,3 +1,10 @@
+## 2026-12-26 — Idle-flow tycoon rebuild (`feat/idle-flow-tycoon`)
+
+- Added the shared simulation (`src/engine/flow/`), production map and three-tab upgrade panel, web platform adapters, and save schema v13 migration.
+- Retired manual batch progress and station tapping. Updated upgrade, R&D, patent, task, and tutorial wording to match. `ProductionFloorScene.tsx` remains in the repository but is no longer rendered.
+- Ran: `npm run test:systems` (57 systems, 14 flow) and `npm run check:assets`, both passed. Updated old save-version and batch-progress assertions for v13.
+- Not run: app typecheck, Expo Web, Expo Doctor, Android build, or device tests (app packages could not be installed). No Actions run, build, deployment, paid service, or merge.
+
 ## 2026-12-25 — Resolve tester-build TypeScript errors in Play billing and GameSheet scope
 
 - Inspected failed manual Actions run `51727528363`. Dependency installation and `npm run check:assets` succeeded (83 imported PNGs, 16 engineers, 24 equipment, 5 sectors, 4 role badges); `npm run typecheck` then stopped the job. Systems tests, Expo Doctor, Android prebuild, Gradle, APK verification, and artifact upload were skipped.

@@ -15,7 +15,8 @@ function campaignSnapshot(game: GameState): CountryCampaignProgress {
     speedBoostEndsAt: game.speedBoostEndsAt,
     batchProgress: game.batchProgress,
     campaignPlaySeconds: game.campaignPlaySeconds,
-    patentNodes: [...game.patentNodes]
+    patentNodes: [...game.patentNodes],
+    flow: game.flow
   };
 }
 
@@ -35,7 +36,8 @@ function freshCountryCampaign(countryId: string): CountryCampaignProgress {
     speedBoostEndsAt: 0,
     batchProgress: 0,
     campaignPlaySeconds: 0,
-    patentNodes: []
+    patentNodes: [],
+    flow: undefined
   };
 }
 
@@ -71,6 +73,8 @@ export function activateCountryCampaign(game: GameState, countryId: string, now 
     ...target,
     activeCountryId: countryId,
     countryCampaigns: { ...previousCampaigns, [countryId]: target },
+    // A resumed factory continues from now; time spent in another country is not paid out.
+    flow: target.flow && { ...target.flow, at: now },
     lastSavedAt: now
   };
 }
