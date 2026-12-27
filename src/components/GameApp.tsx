@@ -98,6 +98,7 @@ export function GameApp(){
   const game=useGameStore(s=>s.game), hydrated=useGameStore(s=>s.hydrated), offline=game.pendingOfflineCredits, offlineElapsedMs=game.pendingOfflineMs, loadError=useGameStore(s=>s.loadError);
   const [tab,setTab]=useState<TabId>('floor'),[modal,setModal]=useState<string|null>(null);
   const [tutorialStep,setTutorialStep]=useState(0);
+  const [mapHeight,setMapHeight]=useState(0);
   const [sector,setSector]=useState(1),[selectedFacilityId,setSelectedFacilityId]=useState('garage-bench');
   const [teamMode,setTeamMode]=useState('ENGINEERS'),[category,setCategory]=useState('Bench');
   const [hireTier,setHireTier]=useState<GachaTier>('basic'),[crateTier,setCrateTier]=useState<GachaTier>('basic');
@@ -311,14 +312,14 @@ export function GameApp(){
     const boostClock=(endsAt:number)=>{const remaining=Math.max(0,Math.ceil((endsAt-Date.now())/1000));return remaining?`${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`:'';};
     const speedTimer=boostClock(game.speedBoostEndsAt),incomeTimer=boostClock(game.boostEndsAt);
     return <View style={{flex:1,flexDirection:wide?'row':'column',gap:8,paddingHorizontal:10,paddingBottom:6}}>
-      <ScrollView style={{flex:wide?3:1}} contentContainerStyle={{gap:8,paddingBottom:12}}>
+      <ScrollView style={{flex:wide?3:1}} contentContainerStyle={{gap:8,paddingBottom:12}} onLayout={event=>setMapHeight(event.nativeEvent.layout.height)}>
+        <ProductionMap viewHeight={mapHeight} game={game} summary={lastSummary} sector={active.sector} intakeLabel={production.intakeLabel} reduceMotion={reduceMotion||!game.settings.unitPaths}
+          onUnlockRoom={id=>{if(useGameStore.getState().unlockRoom(id)){gameAudio.play('upgrade_buy');notify('Side room opened');}}}/>
       <View style={[S.row,{alignItems:'stretch'}]}><View style={{flex:1}}><Btn title={hasNoAdsEntitlement?`+5 CORES · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'ADS UNAVAILABLE'} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={!canClaimAdFreeReward} onPress={()=>reward('gem')}/></View><View style={{flex:1}}><Btn title={speedTimer?`⚡ SPEED ×2 · ${speedTimer}`:hasNoAdsEntitlement?`⚡ SPEED ×2 · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'⚡ SPEED ×2 · ADS UNAVAILABLE'} disabled={!canClaimAdFreeReward} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/></View><View style={{flex:1}}><Btn title={incomeTimer?`↗ INCOME ×2 · ${incomeTimer}`:hasNoAdsEntitlement?`↗ INCOME ×2 · CLAIM · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`:'↗ INCOME ×2 · ADS UNAVAILABLE'} disabled={!canClaimAdFreeReward} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View></View>
       <Text style={S.tiny}>{rewardPolicyLabel}</Text>
-        <ProductionMap game={game} summary={lastSummary} sector={active.sector} intakeLabel={production.intakeLabel} reduceMotion={reduceMotion||!game.settings.unitPaths}
-          onUnlockRoom={id=>{if(useGameStore.getState().unlockRoom(id)){gameAudio.play('upgrade_buy');notify('Side room opened');}}}/>
       </ScrollView>
-      <View style={wide?{flex:2}:{height:'34%',minHeight:190}}>
-        <UpgradeDock game={game} onBuy={(id,title)=>{if(useGameStore.getState().buyUpgrade(id,'')){gameAudio.play('upgrade_buy');void tapHaptic(game.settings.haptics);notify(`${title} upgraded`);}}}/>
+      <View style={wide?{flex:2}:{height:156}}>
+        <UpgradeDock row={!wide} game={game} onBuy={(id,title)=>{if(useGameStore.getState().buyUpgrade(id,'')){gameAudio.play('upgrade_buy');void tapHaptic(game.settings.haptics);notify(`${title} upgraded`);}}}/>
       </View>
     </View>;
   };
