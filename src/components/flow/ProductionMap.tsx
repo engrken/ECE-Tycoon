@@ -7,6 +7,10 @@ import { peso } from '../../engine/format';
 import { deriveStats, QUEUE_LIMIT, SIDE_ROOMS, STATION_NAMES, STATION_PAY } from '../../engine/flow/config';
 import type { FlowSummary, FlowUnit, PayoutSource } from '../../engine/flow/types';
 import type { GameState } from '../../types/game';
+import {
+  BENCH_Y, benchLane, CORRIDOR, CROSS, dockPoint, doorSpot, GATE_LANE, GATE_SPINE, gatePoint, joinPaths, lengthOf, LOOP_X,
+  type Point, QUEUE_SHOWN, queueLane, ROOM_X, roomLane, route, split, type Spot, spots, WAIT_COLUMNS, WAIT_SPINE, waitLane, waitPoint
+} from './floorTrack';
 
 const DOTS = [COLORS.blue, COLORS.teal, COLORS.violet, COLORS.amber, COLORS.greenDeep];
 const nativeDriver = Platform.OS !== 'web';
@@ -33,99 +37,92 @@ function Pay({ summary, source, reduceMotion }: { summary: FlowSummary | null; s
   }]}>+{amount < 100 ? amount.toFixed(1) : peso(amount)}</Animated.Text>;
 }
 
-/*
- * The workshop floor plan: one building seen from above, drawn on a 360 x 560 design grid that
- * is scaled to the screen. The engine decides what each unit is doing; this decides where it stands.
- */
 const PLAN_W = 360;
 const PLAN_H = 560;
 const DOT = 13;
 const STEP_MS = 500;
 /** Below this scale the labels stop being readable, so the plan scrolls instead. */
 const MIN_SCALE = 0.8;
+const TRACK = '#3B4A63';
+const EQUIPMENT = ['dmm', 'hot-air', 'oscilloscope'] as const;
+const BENCH_TINT = [COLORS.blue, COLORS.greenDeep, COLORS.amber, COLORS.violet];
 
-type Point = { x: number; y: number };
-/** The main walkway from the entrance, and the cross aisles that lead off it. */
-const CORRIDOR = 190;
-const AISLES = [104, 212, 320, 352];
-const aisleFor = (y: number) => y < 120 ? AISLES[0] : y < 228 ? AISLES[1] : y < 338 ? AISLES[2] : AISLES[3];
-
-/** Workbench bays in station order. `queue` is where the line beside each table starts. */
-const BENCHES = [
-  { table: { x: 58, y: 52 }, queue: { x: 20, y: 104 }, equipmentId: 'dmm' },
-  { table: { x: 58, y: 160 }, queue: { x: 20, y: 212 }, equipmentId: 'hot-air' },
-  { table: { x: 58, y: 268 }, queue: { x: 20, y: 320 }, equipmentId: 'oscilloscope' }
-];
-const TABLE_W = 110;
-const TABLE_H = 28;
-const GATE = { x: 238, y: 394 };
-const DOOR: Point = { x: CORRIDOR, y: 10 };
-const ROOM_X = 222;
-const roomY = (index: number) => 22 + index * 108;
-
-/** Seats alternate along the far and near sides of a table. */
-function seat(table: Point, slot: number): Point {
-  return { x: table.x + 14 + Math.floor(slot / 2) * 27, y: slot % 2 ? table.y + TABLE_H + 10 : table.y - 10 };
+/** A stretch of the painted line, between two points that share an x or a y. */
+function Line({ from, to, k }: { from: Point; to: Point; k: number }) {
+  const width = 3 * k;
+  return <View style={{
+    position: 'absolute', backgroundColor: TRACK, borderRadius: width,
+    left: Math.min(from.x, to.x) * k - width / 2, top: Math.min(from.y, to.y) * k - width / 2,
+    width: Math.abs(to.x - from.x) * k + width, height: Math.abs(to.y - from.y) * k + width
+  }} />;
 }
-const line = (origin: Point, index: number, columns: number, dx: number, dy: number): Point =>
-  ({ x: origin.x + (index % columns) * dx, y: origin.y + Math.floor(index / columns) * dy });
+const Track = ({ points, k }: { points: Point[]; k: number }) =>
+  <>{points.slice(1).map((point, i) => <Line key={i} from={points[i]} to={point} k={k} />)}</>;
 
-/** Where every unit should stand once it has arrived. */
-function destinations(units: FlowUnit[]): Map<number, Point> {
-  const seen: Record<string, number> = {};
-  const result = new Map<number, Point>();
-  for (const unit of units) {
-    const key = unit.stage === 'room' ? `room${unit.room}` : unit.stage;
-    const index = seen[key] || 0;
-    seen[key] = index + 1;
-    if (unit.stage === 'q0' || unit.stage === 'q1' || unit.stage === 'q2') result.set(unit.id, line(BENCHES[Number(unit.stage[1])].queue, index, 12, 11.5, 11));
-    else if (unit.stage === 's0' || unit.stage === 's1' || unit.stage === 's2') result.set(unit.id, seat(BENCHES[Number(unit.stage[1])].table, index));
-    else if (unit.stage === 'room') result.set(unit.id, { x: ROOM_X + 24 + index * 19, y: roomY(unit.room) + 80 });
-    else if (unit.stage === 'wait') result.set(unit.id, line({ x: 24, y: 386 }, index, 10, 16, 16));
-    else result.set(unit.id, seat(GATE, index));
-  }
-  return result;
-}
-
-/** Walks out to the nearest aisle, along the corridor, then in to the destination. */
-function alongAisle(from: Point, to: Point, progress: number): Point {
-  const leave = aisleFor(from.y);
-  const arrive = aisleFor(to.y);
-  const stops: Point[] = [from, { x: from.x, y: leave },
-    ...(leave === arrive ? [] : [{ x: CORRIDOR, y: leave }, { x: CORRIDOR, y: arrive }]),
-    { x: to.x, y: arrive }, to];
-  const lengths = stops.slice(1).map((stop, i) => Math.abs(stop.x - stops[i].x) + Math.abs(stop.y - stops[i].y));
-  let left = lengths.reduce((sum, length) => sum + length, 0) * progress;
-  for (let i = 0; i < lengths.length; i += 1) {
-    if (left <= lengths[i] && lengths[i] > 0) {
-      const part = left / lengths[i];
-      return { x: stops[i].x + (stops[i + 1].x - stops[i].x) * part, y: stops[i].y + (stops[i + 1].y - stops[i].y) * part };
-    }
-    left -= lengths[i];
-  }
-  return to;
-}
-
-function Walker({ unit, x, y, size, served, reduceMotion }: { unit: FlowUnit; x: number; y: number; size: number; served?: number; reduceMotion: boolean }) {
-  // Newcomers start at the door.
-  const position = useRef(new Animated.ValueXY(reduceMotion || unit.stage !== 'q0' ? { x, y } : { x: DOOR.x * (size / DOT), y: DOOR.y * (size / DOT) })).current;
+/** Follows its path corner by corner, so it never leaves the line. */
+function Walker({ unit, path, k, served, reduceMotion }: { unit: FlowUnit; path: Point[]; k: number; served?: number; reduceMotion: boolean }) {
+  const size = DOT * k;
+  const motion = React.useMemo(() => {
+    const points = path.length > 1 ? path : [path[0], path[0]];
+    const total = lengthOf(points) || 1;
+    let walked = 0;
+    const stops = points.map((point, i) => {
+      if (i) walked += Math.abs(point.x - points[i - 1].x) + Math.abs(point.y - points[i - 1].y);
+      return path.length > 1 ? walked / total : i;
+    });
+    return { t: new Animated.Value(reduceMotion || path.length < 2 ? 1 : 0), stops, x: points.map(p => p.x * k), y: points.map(p => p.y * k) };
+  }, [path, k, reduceMotion]);
   useEffect(() => {
-    if (reduceMotion) { position.setValue({ x, y }); return; }
-    const animation = Animated.timing(position, { toValue: { x, y }, duration: STEP_MS, easing: Easing.linear, useNativeDriver: nativeDriver });
+    if (reduceMotion || path.length < 2) return;
+    const animation = Animated.timing(motion.t, { toValue: 1, duration: STEP_MS, easing: Easing.linear, useNativeDriver: nativeDriver });
     animation.start();
     return () => animation.stop();
-  }, [x, y, reduceMotion, position]);
+  }, [motion, path, reduceMotion]);
   return <Animated.View pointerEvents="none" style={{
     position: 'absolute', left: -size / 2, top: -size / 2, width: size, height: size, borderRadius: size / 2,
     backgroundColor: DOTS[unit.id % DOTS.length], borderWidth: 2, borderColor: '#fff', zIndex: 3,
-    transform: position.getTranslateTransform()
+    transform: [
+      { translateX: motion.t.interpolate({ inputRange: motion.stops, outputRange: motion.x }) },
+      { translateY: motion.t.interpolate({ inputRange: motion.stops, outputRange: motion.y }) }
+    ]
   }}>
     {served !== undefined && <View style={{
-      position: 'absolute', left: -5, top: -5, right: -5, bottom: -5, borderRadius: size, borderWidth: 2,
+      position: 'absolute', left: -4, top: -4, right: -4, bottom: -4, borderRadius: size, borderWidth: 2,
       borderTopColor: served > 0 ? COLORS.blue : '#D5E2F1', borderRightColor: served >= 0.25 ? COLORS.blue : '#D5E2F1',
       borderBottomColor: served >= 0.5 ? COLORS.blue : '#D5E2F1', borderLeftColor: served >= 0.75 ? COLORS.blue : '#D5E2F1'
     }} />}
   </Animated.View>;
+}
+
+type Trip = { stage: string; spot: Spot; ahead: Point[]; path: Point[]; at: number };
+
+/** Turns the engine's units into the stretch of line each one covers in this update. */
+function useTrips(units: FlowUnit[], travelSeconds: number, at: number) {
+  const trips = useRef(new Map<number, Trip>());
+  const targets = spots(units);
+  const next = new Map<number, Trip>();
+  const walkers = units.map(unit => {
+    const spot = targets.get(unit.id)!;
+    let trip = trips.current.get(unit.id);
+    if (!trip) {
+      const start = unit.stage === 'q0' && unit.travel > 0 ? doorSpot : spot;
+      trip = { stage: unit.stage, spot: start, ahead: [{ x: start.x, y: start.y }], path: [{ x: start.x, y: start.y }], at };
+    }
+    const moved = trip.stage !== unit.stage || trip.spot.x !== spot.x || trip.spot.y !== spot.y;
+    const ahead = moved ? joinPaths(trip.ahead, route(trip.spot, spot)) : trip.ahead;
+    // Cover an equal share of what is left on every update until the engine says it has arrived.
+    const share = unit.travel > 0 ? STEP_MS / 1000 / (unit.travel + STEP_MS / 1000) : 1;
+    let entry: Trip = trip;
+    // Redraws between engine updates must not move anyone on.
+    if (moved || (trip.at !== at && (ahead.length > 1 || trip.path.length > 1))) {
+      const [walked, rest] = split(ahead, lengthOf(ahead) * Math.min(1, Math.max(0, travelSeconds ? share : 1)));
+      entry = { stage: unit.stage, spot, ahead: rest, path: walked, at };
+    }
+    next.set(unit.id, entry);
+    return { unit, path: entry.path, hidden: !!spot.hidden && entry.ahead.length < 2 };
+  });
+  trips.current = next;
+  return walkers.filter(walker => !walker.hidden);
 }
 
 type Props = {
@@ -133,7 +130,7 @@ type Props = {
   reduceMotion: boolean; viewHeight: number; onUnlockRoom: (id: string) => void;
 };
 
-export function ProductionMap({ game, summary, intakeLabel, sector, reduceMotion, viewHeight, onUnlockRoom }: Props) {
+export function ProductionMap({ game, summary, intakeLabel, reduceMotion, viewHeight, onUnlockRoom }: Props) {
   const [width, setWidth] = useState(0);
   const now = game.flow?.at ?? Date.now();
   const stats = deriveStats(game, now);
@@ -145,116 +142,137 @@ export function ProductionMap({ game, summary, intakeLabel, sector, reduceMotion
   const k = Math.min(width / PLAN_W, Math.max(MIN_SCALE, (viewHeight || Infinity) / PLAN_H));
   const box = (x: number, y: number, w: number, h: number) => ({ position: 'absolute' as const, left: x * k, top: y * k, width: w * k, height: h * k });
   const text = (size: number) => ({ fontSize: size * k });
+  const walkers = useTrips(units, stats.travelSeconds, now);
 
-  // Remember where each walk began so a unit takes the aisle instead of cutting across tables.
-  const trips = useRef(new Map<number, { stage: string; from: Point; at: Point }>());
-  const targets = destinations(units);
-  const next = new Map<number, { stage: string; from: Point; at: Point }>();
-  const positions = units.map(unit => {
-    const to = targets.get(unit.id)!;
-    const trip = trips.current.get(unit.id);
-    const from = !trip ? (unit.stage === 'q0' ? DOOR : to) : trip.stage === unit.stage ? trip.from : trip.at;
-    const progress = unit.travel > 0 ? Math.min(1, Math.max(0, 1 - unit.travel / stats.travelSeconds)) : 1;
-    const at = progress < 1 ? alongAisle(from, to, progress) : to;
-    next.set(unit.id, { stage: unit.stage, from: progress < 1 ? from : to, at });
-    return { unit, at };
-  });
-  trips.current = next;
+  const serving = (unit: FlowUnit) => {
+    const index = ['s0', 's1', 's2', 'gate'].indexOf(unit.stage);
+    if ((unit.stage !== 'room' && index < 0) || unit.travel > 0) return undefined;
+    const total = unit.stage === 'room' ? stats.rooms[unit.room].seconds : stats.seconds[index];
+    return 1 - Math.min(1, unit.work / total);
+  };
 
-  const bench = (index: 0 | 1 | 2 | 3) => {
-    const table = index === 3 ? GATE : BENCHES[index].table;
-    const stage = (index === 3 ? 'gate' : `s${index}`) as FlowUnit['stage'];
+  const staff = (index: number, x: number, y: number) => {
     const engineer = ENGINEERS.find(item => item.id === game.activeTeam[ROLES[index]] && game.engineerIds.includes(item.id));
-    const art = engineer ? ARTWORK.engineers[engineer.id] : ARTWORK.roles[ROLES[index]];
-    const busy = count(stage);
-    return <React.Fragment key={stage}>
-      <View style={box(table.x - (index === 3 ? 30 : 46), table.y - (index === 3 ? 30 : 30), TABLE_W + 40, 14)}>
-        <Text numberOfLines={1} style={[S.name, text(10)]}>{STATION_NAMES[index]} · {busy}/{stats.slots[index]}</Text>
-      </View>
-      <View style={[box(table.x, table.y, index === 3 ? 100 : TABLE_W, TABLE_H), S.table, { borderRadius: 6 * k }]}>
-        {index < 3 && <Image source={ARTWORK.equipment[BENCHES[index].equipmentId]} style={{ width: 30 * k, height: 30 * k }} resizeMode="contain" />}
+    return <Image source={engineer ? ARTWORK.engineers[engineer.id] : ARTWORK.roles[ROLES[index]]}
+      style={[box(x, y, 28, 28), S.avatar, { borderRadius: 14 * k, borderColor: BENCH_TINT[index] }]} resizeMode="contain" />;
+  };
+  const header = (index: number, x: number, y: number, w: number) => {
+    const busy = count((index === 3 ? 'gate' : `s${index}`) as FlowUnit['stage']);
+    const full = busy >= stats.slots[index];
+    return <View style={[box(x, y, w, 14), S.header]}>
+      <Text numberOfLines={1} style={[S.name, text(10)]}>{STATION_NAMES[index]}</Text>
+      <View style={[S.pill, full && { backgroundColor: '#FFE8D6' }]}><Text style={[S.pillText, text(8)]}>{busy}/{stats.slots[index]}</Text></View>
+    </View>;
+  };
+  const docks = (slots: number, point: (slot: number) => Point) => Array.from({ length: slots }, (_, slot) => {
+    const at = point(slot);
+    return <View key={slot} style={[box(at.x - 8, at.y - 8, 16, 16), S.dock, { borderRadius: 8 * k }]} />;
+  });
+
+  const bench = (index: 0 | 1 | 2) => {
+    const top = BENCH_Y[index];
+    const length = count(`q${index}` as FlowUnit['stage']);
+    const extra = length - QUEUE_SHOWN;
+    return <React.Fragment key={index}>
+      {header(index, 12, top, 168)}
+      {staff(index, 20, top + 20)}
+      <View style={[box(54, top + 18, 122, 30), S.table, { borderRadius: 7 * k }]}>
+        <Image source={ARTWORK.equipment[EQUIPMENT[index]]} style={{ width: 26 * k, height: 26 * k }} resizeMode="contain" />
         <Text style={[S.small, text(9)]}>{stats.seconds[index].toFixed(1)}s · {Math.round(STATION_PAY[index] * 100)}%</Text>
       </View>
-      {Array.from({ length: stats.slots[index] }, (_, slot) => {
-        const spot = seat(table, slot);
-        return <View key={slot} style={[box(spot.x - 9, spot.y - 9, 18, 18), S.stool, { borderRadius: 9 * k }]} />;
-      })}
-      <Image source={art} style={[box(table.x - (index === 3 ? 34 : 42), table.y - 2, 32, 32), S.avatar, { borderRadius: 16 * k }]} resizeMode="contain" />
-      <View style={[index === 3 ? box(table.x + 50, table.y + 32, 50, 18) : box(table.x + TABLE_W + 1, table.y + 6, 50, 18), S.payBox]} pointerEvents="none">
-        <Pay summary={summary} source={stage as PayoutSource} reduceMotion={reduceMotion} />
+      {docks(stats.slots[index], slot => dockPoint(index, slot))}
+      <View style={box(24, queueLane(index) + 8, 156, 11)}>
+        <Text numberOfLines={1} style={[S.small, text(7.5), length >= QUEUE_LIMIT * 0.75 && { color: COLORS.red }]}>
+          {['INTAKE', 'REWORK', 'CHECKPOINT'][index]} QUEUE · {length}{length >= QUEUE_LIMIT ? ' · FULL' : ''}{extra > 0 ? ` (+${extra} not shown)` : ''}
+        </Text>
+      </View>
+      <View style={[box(140, benchLane(index) + 5, 46, 14), S.payBox]} pointerEvents="none">
+        <Pay summary={summary} source={`s${index}` as PayoutSource} reduceMotion={reduceMotion} />
       </View>
     </React.Fragment>;
   };
 
-  const queueLabel = (index: number, label: string) => {
-    const origin = BENCHES[index].queue;
-    const length = count(`q${index}` as FlowUnit['stage']);
-    return <View style={box(origin.x, origin.y + 14, 160, 12)}>
-      <Text numberOfLines={1} style={[S.small, text(8), length >= QUEUE_LIMIT * 0.75 && { color: COLORS.red }]}>{label} · {length >= QUEUE_LIMIT ? 'FULL' : `${length} waiting`}</Text>
-    </View>;
-  };
-
-  const serving = (unit: FlowUnit) => {
-    const index = unit.stage === 'room' ? -1 : ['s0', 's1', 's2', 'gate'].indexOf(unit.stage);
-    if (unit.stage !== 'room' && index < 0) return undefined;
-    if (unit.travel > 0) return undefined;
-    const total = index < 0 ? stats.rooms[unit.room].seconds : stats.seconds[index];
-    return 1 - Math.min(1, unit.work / total);
-  };
+  const waitRows = Math.ceil(stats.waitingSlots / WAIT_COLUMNS);
 
   return <View style={S.map}>
     <View style={S.frame} onLayout={event => setWidth(Math.min(MAX_PLAN_WIDTH, event.nativeEvent.layout.width))}>
       {width > 0 && <View style={[S.plan, { width: PLAN_W * k, height: PLAN_H * k }]}>
-        {AISLES.slice(0, 3).map(y => <View key={y} style={[box(20, y - 1, 265, 2), S.path]} />)}
-        <View style={[box(90, AISLES[3] - 1, 200, 2), S.path]} />
-        <View style={[box(CORRIDOR - 1, 8, 2, AISLES[3] - 8), S.path]} />
-        <View style={[box(CORRIDOR - 36, -2, 72, 18), S.door]}><Text style={[S.doorText, text(8)]}>ENTRANCE</Text></View>
-        <View style={box(8, 4, 140, 14)}><Text numberOfLines={1} style={[S.small, text(8)]}>{intakeLabel}</Text></View>
-        {queueLabel(0, 'INTAKE')}
-        {queueLabel(1, 'REWORK QUEUE')}
-        {queueLabel(2, 'CHECKPOINT')}
+        {/* Room shells sit under the line so the branch can run into them. */}
+        {SIDE_ROOMS.map((room, index) => {
+          const open = stats.rooms[index].open;
+          return <View key={room.id} style={[box(ROOM_X, BENCH_Y[index], 126, 100), S.room, !open && S.locked]} />;
+        })}
+        <View style={[box(10, 370, 160, 88), S.zone]} />
+        <View style={[box(216, 370, 134, 88), S.zone]} />
+
+        <Track k={k} points={[{ x: CORRIDOR, y: 8 }, { x: CORRIDOR, y: CROSS }]} />
+        {[0, 1, 2].map(i => <React.Fragment key={i}>
+          <Track k={k} points={[{ x: CORRIDOR, y: queueLane(i) }, { x: LOOP_X, y: queueLane(i) }, { x: LOOP_X, y: benchLane(i) }, { x: CORRIDOR, y: benchLane(i) }]} />
+          {stats.rooms[i].open && <Track k={k} points={[{ x: CORRIDOR, y: roomLane(i) }, { x: ROOM_X + 24 + (stats.rooms[i].slots - 1) * 20, y: roomLane(i) }]} />}
+        </React.Fragment>)}
+        <Track k={k} points={[{ x: WAIT_SPINE, y: CROSS }, { x: GATE_SPINE, y: CROSS }]} />
+        <Track k={k} points={[{ x: WAIT_SPINE, y: CROSS }, { x: WAIT_SPINE, y: waitLane(waitRows - 1) }]} />
+        {Array.from({ length: waitRows }, (_, row) =>
+          <Track key={row} k={k} points={[{ x: WAIT_SPINE, y: waitLane(row) }, { x: waitPoint(0).x, y: waitLane(row) }]} />)}
+        <Track k={k} points={[{ x: GATE_SPINE, y: CROSS }, { x: GATE_SPINE, y: GATE_LANE }, { x: 340, y: GATE_LANE }, { x: 340, y: 494 }]} />
+
+        <View style={[box(CORRIDOR - 36, -2, 72, 16), S.door]}><Text style={[S.doorText, text(8)]}>ENTRANCE</Text></View>
+        <View style={box(10, 4, 140, 12)}><Text numberOfLines={1} style={[S.small, text(7.5)]}>{intakeLabel}</Text></View>
         {bench(0)}{bench(1)}{bench(2)}
 
         {SIDE_ROOMS.map((room, index) => {
           const config = stats.rooms[index];
           const inside = units.filter(unit => unit.stage === 'room' && unit.room === index).length;
-          return <Pressable key={room.id} disabled={config.open || game.credits < room.price} onPress={() => onUnlockRoom(room.id)}
+          const affordable = game.credits >= room.price;
+          return <Pressable key={room.id} disabled={config.open || !affordable} onPress={() => onUnlockRoom(room.id)}
             accessibilityRole="button" accessibilityLabel={config.open ? room.name : `Unlock ${room.name} for ${peso(room.price)}`}
-            style={[box(ROOM_X, roomY(index), 126, 96), S.room, !config.open && S.locked]}>
-            <Text numberOfLines={2} style={[S.small, text(8), { textAlign: 'center' }]}>{room.name}</Text>
-            <Image source={config.open ? ARTWORK.equipment[room.equipmentId] : ARTWORK.ui.iconLock} style={{ width: 28 * k, height: 28 * k }} resizeMode="contain" />
-            {config.open ? <Text style={[S.small, text(8), S.roomCount]}>{inside}/{config.slots}</Text>
-              : <View style={[S.priceTag, game.credits >= room.price && { backgroundColor: COLORS.blue }]}>
-                <Text style={[S.price, text(10)]}>{peso(room.price)}</Text>
-              </View>}
-            <Pay summary={summary} source={`room${index}` as PayoutSource} reduceMotion={reduceMotion} />
+            style={[box(ROOM_X, BENCH_Y[index], 126, 100), S.roomBody]}>
+            <Text numberOfLines={1} style={[S.name, text(8), !config.open && { color: COLORS.muted }]}>{room.name}</Text>
+            <Image source={config.open ? ARTWORK.equipment[room.equipmentId] : ARTWORK.ui.iconLock} style={{ width: 26 * k, height: 26 * k }} resizeMode="contain" />
+            {config.open ? <Text style={[S.small, text(8), S.roomCount]}>{inside}/{config.slots}</Text> : <>
+              <View style={[S.priceTag, affordable && { backgroundColor: COLORS.blue }]}>
+                <Text style={[S.price, text(10)]}>{affordable ? 'UNLOCK ' : ''}{peso(room.price)}</Text>
+              </View>
+              <Text style={[S.small, text(7)]}>Skipped until unlocked</Text>
+            </>}
+            <View style={{ position: 'absolute', left: 6 * k, top: 40 * k }} pointerEvents="none">
+              <Pay summary={summary} source={`room${index}` as PayoutSource} reduceMotion={reduceMotion} />
+            </View>
           </Pressable>;
         })}
+        {stats.rooms.map((room, index) => room.open && <React.Fragment key={index}>
+          {docks(room.slots, slot => ({ x: ROOM_X + 24 + slot * 20, y: roomLane(index) }))}
+        </React.Fragment>)}
 
-        <View style={[box(12, 360, 170, 88), S.zone]}>
-          <Text style={[S.small, text(9)]}>WAITING AREA · {count('wait')}/{stats.waitingSlots}</Text>
-        </View>
+        <View style={box(16, 372, 150, 11)}><Text style={[S.small, text(8)]}>WAITING AREA · {count('wait')}/{stats.waitingSlots}</Text></View>
         {Array.from({ length: stats.waitingSlots }, (_, slot) => {
-          const spot = line({ x: 24, y: 386 }, slot, 10, 16, 16);
-          return <View key={slot} style={[box(spot.x - 6, spot.y - 6, 12, 12), S.chair]} />;
+          const at = waitPoint(slot);
+          return <View key={slot} style={[box(at.x - 5, at.y - 5, 10, 10), S.chair]} />;
         })}
-        <View style={[box(202, 360, 146, 88), S.zone]} />
-        {bench(3)}
 
-        <View style={[box(CORRIDOR + 96, 448, 4, 52), S.path]} />
-        <View style={box(12, 466, 250, 14)}>
+        {header(3, 220, 374, 126)}
+        {staff(3, 222, 392)}
+        <View style={[box(254, 391, 90, 28), S.table, { borderRadius: 7 * k }]}>
+          <Text style={[S.small, text(9)]}>{stats.seconds[3].toFixed(1)}s · {Math.round(STATION_PAY[3] * 100)}%</Text>
+        </View>
+        {docks(stats.slots[3], gatePoint)}
+        <View style={[box(286, 440, 46, 14), S.payBox]} pointerEvents="none">
+          <Pay summary={summary} source="gate" reduceMotion={reduceMotion} />
+        </View>
+
+        <View style={box(12, 470, 260, 14)}>
           <Text style={[S.name, text(10)]}>BATCH TRANSPORT · {away > 0 ? `next truck in ${Math.ceil(away)}s` : `${load}/${stats.truckSlots}`}</Text>
         </View>
         <View style={[box(12, 494, 290, 40), S.cargo, away > 0 && { opacity: 0.3 }]}>
           {Array.from({ length: stats.truckSlots }, (_, slot) =>
             <View key={slot} style={{ width: 9 * k, height: 9 * k, borderRadius: 2, backgroundColor: slot < load ? COLORS.greenDeep : '#fff' }} />)}
         </View>
-        <View style={[box(306, 502, 40, 32), S.cab, away > 0 && { opacity: 0.3 }]} />
-        <View style={box(252, 464, 90, 18)} pointerEvents="none">
+        <View style={[box(306, 494, 40, 40), S.cab, away > 0 && { opacity: 0.3 }]} />
+        <View style={box(240, 470, 80, 18)} pointerEvents="none">
           <Pay summary={summary} source="truck" reduceMotion={reduceMotion} />
         </View>
 
-        {positions.map(({ unit, at }) => <Walker key={unit.id} unit={unit} x={at.x * k} y={at.y * k} size={DOT * k} served={serving(unit)} reduceMotion={reduceMotion} />)}
+        {walkers.map(({ unit, path }) => <Walker key={unit.id} unit={unit} path={path} k={k} served={serving(unit)} reduceMotion={reduceMotion} />)}
       </View>}
     </View>
   </View>;
@@ -263,23 +281,26 @@ export function ProductionMap({ game, summary, intakeLabel, sector, reduceMotion
 const S = StyleSheet.create({
   map: { gap: 6 },
   frame: { width: '100%', alignItems: 'center' },
-  plan: { backgroundColor: '#F7FAFD', borderWidth: 4, borderColor: '#7F9AB8', borderRadius: 18, overflow: 'hidden' },
-  path: { backgroundColor: '#C9D6E6' },
-  chair: { backgroundColor: '#DCE3EC', borderRadius: 3 },
-  door: { backgroundColor: COLORS.blueLight, borderRadius: 4, alignItems: 'center', justifyContent: 'flex-end' },
+  plan: { backgroundColor: '#F4F7FB', borderWidth: 3, borderColor: '#7F9AB8', borderRadius: 18, overflow: 'hidden' },
+  door: { backgroundColor: COLORS.blueLight, borderRadius: 4, alignItems: 'center', justifyContent: 'flex-end', zIndex: 2 },
   doorText: { fontWeight: '900', color: COLORS.navy },
-  table: { backgroundColor: '#BFE3DA', borderWidth: 2, borderColor: '#3F8F80', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  stool: { backgroundColor: COLORS.paleBlue, borderWidth: 1, borderColor: '#AFC3DB' },
-  avatar: { backgroundColor: COLORS.paleBlue },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pill: { backgroundColor: COLORS.paleBlue, borderRadius: 8, paddingHorizontal: 5 },
+  pillText: { fontWeight: '900', color: COLORS.ink },
+  table: { backgroundColor: '#CDEBE3', borderWidth: 2, borderColor: '#3F8F80', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  dock: { backgroundColor: '#fff', borderWidth: 2, borderColor: TRACK },
+  chair: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#9DB3CC', borderRadius: 3 },
+  avatar: { backgroundColor: '#fff', borderWidth: 2 },
   name: { fontWeight: '900', color: COLORS.ink },
   small: { fontWeight: '800', color: COLORS.muted },
-  room: { backgroundColor: '#fff', borderWidth: 2, borderColor: '#9DB3CC', borderRadius: 8, padding: 3, alignItems: 'center', gap: 2 },
-  locked: { backgroundColor: '#E9EEF4' },
-  roomCount: { position: 'absolute', right: 4, bottom: 2 },
-  priceTag: { backgroundColor: '#B6C0CC', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
+  room: { backgroundColor: '#fff', borderWidth: 2, borderColor: '#9DB3CC', borderRadius: 10 },
+  roomBody: { alignItems: 'center', padding: 4, gap: 2 },
+  locked: { backgroundColor: '#E9EEF4', borderStyle: 'dashed' },
+  roomCount: { position: 'absolute', right: 5, top: 36 },
+  priceTag: { backgroundColor: '#8D9BB0', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 2 },
   price: { fontWeight: '900', color: '#fff' },
-  zone: { borderWidth: 1, borderStyle: 'dashed', borderColor: '#AFC3DB', borderRadius: 10, padding: 5, backgroundColor: '#fff' },
-  payBox: { alignItems: 'flex-start', zIndex: 4 },
+  zone: { borderWidth: 1, borderColor: '#C3D4EA', borderRadius: 10, backgroundColor: '#fff' },
+  payBox: { alignItems: 'flex-end', zIndex: 4 },
   pay: { fontSize: 12, fontWeight: '900', color: COLORS.greenDeep },
   cargo: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', gap: 3, paddingHorizontal: 6, borderRadius: 7, backgroundColor: COLORS.paleBlue, borderWidth: 2, borderColor: COLORS.ink },
   cab: { borderTopRightRadius: 12, backgroundColor: COLORS.blue, borderWidth: 2, borderColor: COLORS.ink }

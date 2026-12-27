@@ -27,7 +27,7 @@ export function UpgradeDock({ game, onBuy, row }: { game: GameState; onBuy: (id:
       const locked = needsRoom(item.id, game.upgradeLevels);
       const disabled = locked || maxed || game.credits < cost;
       const rank = level > item.max ? `Mastery +${level - item.max}` : `Lv. ${level}/${item.max}`;
-      return <View key={item.id} style={[S.card, row && S.tile]}>
+      return <View key={item.id} style={[S.card, row && S.tile, !disabled && { borderColor: COLORS.blue, borderWidth: 2 }]}>
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={S.title}>{item.title}{row ? '' : ` · ${rank}`}</Text>
           {row && <Text numberOfLines={1} style={S.benefit}>{rank}</Text>}
