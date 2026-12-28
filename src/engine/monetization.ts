@@ -82,3 +82,10 @@ export function mergeTrustedMonetizationState(
     dailyPullResetDate: today,
   };
 }
+
+/** Each speed or income claim adds five minutes; a boost holds at most twenty. */
+export const BOOST_STEP_MS = 5 * 60_000;
+export const BOOST_MAX_MS = 20 * 60_000;
+/** A claim is only offered when the whole five minutes still fits. */
+export const canExtendBoost = (endsAt: number, now: number) => Math.max(0, endsAt - now) <= BOOST_MAX_MS - BOOST_STEP_MS;
+export const extendBoost = (endsAt: number, now: number) => Math.max(now, endsAt) + BOOST_STEP_MS;

@@ -193,7 +193,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
     patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
     countryCampaigns: { 'south-korea': legacyKorea }
   });
-  assert.equal(migrated.saveVersion, 12);
+  assert.equal(migrated.saveVersion, 15);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.activeCountryId, 'philippines');
   assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
@@ -204,7 +204,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
   assert.equal(migrated.countryCampaigns['south-korea'].campaignPlaySeconds, 0);
   assert.equal(migrated.countryCampaigns['south-korea'].credits, 800);
   assert.deepEqual(migrated.countryCampaigns['south-korea'].upgradeLevels, { 'dispatch-speed': 2 });
-  assert.equal(migrated.batchProgress, 13, 'legacy in-flight progress below capacity should be preserved');
+  assert.equal(migrated.batchProgress, 0, 'the retired shared batch bar is dropped, never paid out');
 });
 test('schema v7 migration retains independent Patent Trees in saved country snapshots', () => {
   const migrated = migrationModule.migrateSave({
@@ -236,21 +236,20 @@ test('malformed imported career progress is rejected before level-up work', () =
     saveVersion: 9, careerLevel: 10001, careerXp: 0
   }), /career level/i);
 });
-test('imported batch progress must remain below dispatch capacity', () => {
-  assert.throws(() => migrationModule.migrateSave({
-    saveVersion: 9, batchProgress: 24
-  }), /batch progress/i);
-  const valid = migrationModule.migrateSave({ saveVersion: 9, batchProgress: 23.5 });
-  assert.equal(valid.batchProgress, 23.5);
+test('retired batch progress is dropped on migration and still validated on current saves', () => {
+  const legacy = migrationModule.migrateSave({ saveVersion: 9, batchProgress: 24, credits: 900 });
+  assert.equal(legacy.batchProgress, 0);
+  assert.equal(legacy.credits, 900);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 13, batchProgress: 24 }), /batch progress/i);
 });
 test('imported progression levels are bounded before income and mastery math', () => {
   const migrated = migrationModule.migrateSave({
     saveVersion: 9, upgradeLevels: { intake: 9000 }, rdLevels: { 'rd-automation': 9000 },
     engineerMastery: { mika: 9000 }
   });
-  assert.equal(migrated.upgradeLevels.intake, 5000);
-  assert.equal(migrated.rdLevels['rd-automation'], 5000);
-  assert.equal(migrated.engineerMastery.mika, 5000);
+  assert.equal(migrated.upgradeLevels.intake, 10);
+  assert.equal(migrated.rdLevels['rd-automation'], 10);
+  assert.ok(Object.values(migrated.engineerMastery).every(level => level === 0));
 });
 
 test('auto-upgrade intervals use robust elapsed-time boundaries', () => {
@@ -266,6 +265,7 @@ test('auto-upgrade intervals use robust elapsed-time boundaries', () => {
 function economyState(overrides = {}) {
   return makeGame({
     unlockedFacilityIds: ['garage-bench'],
+    activeFacilityId: 'garage-bench',
     activeTeam: {},
     engineerIds: [],
     engineerStars: {},
@@ -281,9 +281,11 @@ function economyState(overrides = {}) {
   });
 }
 
-test('base income starts from unlocked facility production only', () => {
+test('only the floor being run earns, plus a bonus for each maxed floor', () => {
   assert.equal(economyModule.incomePerMinute(economyState(), 1000), 12);
-  assert.equal(economyModule.incomePerMinute(economyState({ unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'] }), 1000), 46);
+  const two = { unlockedFacilityIds: ['garage-bench', 'diagnostic-bay'] };
+  assert.equal(economyModule.incomePerMinute(economyState(two), 1000), 12, 'unlocking alone adds nothing');
+  assert.equal(economyModule.incomePerMinute(economyState({ ...two, activeFacilityId: 'diagnostic-bay' }), 1000), 34);
 });
 
 test('income modifiers stack only from owned and assigned player assets', () => {
@@ -305,57 +307,6 @@ test('timed income boosts expire at their exact deadline', () => {
   assert.equal(economyModule.incomePerMinute(boosted, 2000), 12);
 });
 
-test('offline earnings apply a boost only for the part of the absence it overlaps', () => {
-  const start = 1_000_000;
-  const twoHours = 2 * 60 * 60 * 1000;
-  const expiresAfterOneHour = start + 60 * 60 * 1000;
-  const game = economyState({ boostEndsAt: expiresAfterOneHour });
-  const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
-  assert.equal(result.elapsedMs, twoHours);
-  // One hour at 2x and one hour at 1x = 3 hours of base-rate income.
-  assert.equal(result.credits, 12 * 180);
-});
-
-test('offline earnings double only when the timed boost spans the full absence', () => {
-  const start = 2_000_000;
-  const twoHours = 2 * 60 * 60 * 1000;
-  const game = economyState({ boostEndsAt: start + twoHours + 1 });
-  const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
-  assert.equal(result.credits, 12 * 2 * 120);
-});
-
-test('offline earnings do not apply a timed boost that expired before the absence', () => {
-  const start = 3_000_000;
-  const twoHours = 2 * 60 * 60 * 1000;
-  const game = economyState({ boostEndsAt: start - 1 });
-  const result = economyModule.calculateOfflineEarnings(game, start, start + twoHours, twoHours);
-  // The boost expired before the two-hour absence, so base income is earned for 120 minutes.
-  assert.equal(result.credits, 12 * 120);
-});
-
-test('offline earnings respect the 8-hour or 24-hour cap before calculating production', () => {
-  const start = 4_000_000;
-  const requested = 30 * 60 * 60 * 1000;
-  const cap = 8 * 60 * 60 * 1000;
-  const result = economyModule.calculateOfflineEarnings(economyState(), start, start + requested, cap);
-  assert.equal(result.elapsedMs, cap);
-  assert.equal(result.credits, 12 * 8 * 60);
-});
-
-test('offline earnings require a full minute and reject invalid clock values safely', () => {
-  const start = 5_000_000;
-  const game = economyState({ boostEndsAt: start + 30_000 });
-  assert.deepEqual(economyModule.calculateOfflineEarnings(game, start, start + 59_999, 60_000), {
-    elapsedMs: 59_999, credits: 0
-  });
-  assert.deepEqual(economyModule.calculateOfflineEarnings(game, NaN, start + 10_000, 60_000), {
-    elapsedMs: 0, credits: 0
-  });
-  assert.deepEqual(economyModule.calculateOfflineEarnings(game, start, start - 1, 60_000), {
-    elapsedMs: 0, credits: 0
-  });
-});
-
 test('Patent Tree and Patent Credits income bonuses remain explicit multipliers', () => {
   const noPatent = economyState();
   const localYield = economyState({ patentNodes: ['base-yield'] });
@@ -363,20 +314,6 @@ test('Patent Tree and Patent Credits income bonuses remain explicit multipliers'
   assert.equal(economyModule.incomePerMinute(localYield, 1000), 15);
   assert.ok(Math.abs(economyModule.incomePerMinute(unspentCredits, 1000) - 14.4) < 1e-9);
   assert.equal(economyModule.incomePerMinute(noPatent, 1000), 12);
-});
-
-test('mastery income compounding stays finite at the maximum imported progression levels', () => {
-  const maxUpgrades = ['intake','conveyor','facility-revenue','batch-capacity','dispatch-speed','lot-bonus','diagnostic-speed','instant-fix','revenue-unit'];
-  const maxResearch = ['batch-yield','component-sourcing','esd-conveyor','rush-diagnostics','auto-jigs','rd-automation','iso-qa'];
-  const maxState = economyState({
-    patentCredits: Number.MAX_SAFE_INTEGER,
-    upgradeLevels: Object.fromEntries(maxUpgrades.map(id => [id, 5000])),
-    rdLevels: Object.fromEntries(maxResearch.map(id => [id, 5000]))
-  });
-  assert.equal(economyModule.masteryIncomeMultiplier(10), Math.pow(1.01, 10));
-  assert.ok(Number.isFinite(economyModule.masteryIncomeMultiplier(80_000)));
-  assert.equal(economyModule.masteryIncomeMultiplier(80_000), Math.pow(1.01, 20_000));
-  assert.ok(Number.isFinite(economyModule.incomePerMinute(maxState, 1000)));
 });
 
 test('production speed and manual station progress use the documented upgrade effects', () => {
@@ -443,15 +380,10 @@ test('equipment rarity thresholds and deterministic rarity selection remain stab
   assert.throws(() => gachaModule.pickByRarity(items, 'Epic', item => item.rarity, () => 0.99), /No items are configured/);
 });
 
-test('engineer mastery cost and power scale monotonically', () => {
+test('engineer power grows with stars', () => {
   const engineer = { id: 'sample', name: 'Sample', role: 'Lead', rarity: 'Rare', boost: 0.12 };
-  assert.equal(masteryModule.engineerMasteryCost(0), 3);
-  assert.equal(masteryModule.engineerMasteryCost(1), 5);
-  assert.equal(masteryModule.engineerMasteryCost(5), 13);
-  assert.ok(masteryModule.engineerPower(engineer, 5, 0) > masteryModule.engineerPower(engineer, 1, 0));
-  assert.ok(masteryModule.engineerPower(engineer, 1, 10) > masteryModule.engineerPower(engineer, 1, 0));
+  assert.ok(masteryModule.engineerPower(engineer, 5) > masteryModule.engineerPower(engineer, 1));
 });
-
 
 test('every advertised gacha rarity has a real engineer and equipment pool', () => {
   const rarities = ['Common', 'Rare', 'Epic', 'Legendary'];
@@ -603,12 +535,12 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
 
 test('fresh installs start with the first-run tutorial available', () => {
   const fresh = migrationModule.migrateSave(null);
-  assert.equal(fresh.saveVersion, 12);
+  assert.equal(fresh.saveVersion, 15);
   assert.equal(fresh.tutorialCompleted, false);
 });
 test('existing schema-v11 saves do not receive a forced first-run tutorial', () => {
   const existing = migrationModule.migrateSave({ saveVersion: 11, credits: 900 });
-  assert.equal(existing.saveVersion, 12);
+  assert.equal(existing.saveVersion, 15);
   assert.equal(existing.tutorialCompleted, true);
   assert.equal(existing.credits, 900);
 });
@@ -626,7 +558,7 @@ test('legacy unversioned saves are treated as established progress', () => {
   assert.equal(existing.credits, 1200);
 });
 test('future save versions fail closed instead of being overwritten', () => {
-  assert.throws(() => migrationModule.migrateSave({ saveVersion: 13 }), /newer game version/);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 16 }), /newer game version/);
 });
 test('schema v10 migration clears all unverified local mock purchases and rewarded claims', () => {
   const migrated = migrationModule.migrateSave({
@@ -635,7 +567,7 @@ test('schema v10 migration clears all unverified local mock purchases and reward
     dailyAdFreeClaims: 3, dailyRewardedAdsShown: 2, lastRewardedAdAt: 123456789,
     dailyGemClaims: 2, dailyEngineerPulls: 1, dailyEquipmentPulls: 1
   });
-  assert.equal(migrated.saveVersion, 12);
+  assert.equal(migrated.saveVersion, 15);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.gems, 11);
   assert.deepEqual(migrated.ownedPerks, []);
@@ -719,7 +651,17 @@ test('No Ads remains a planned Play product and local save flags never grant own
   assert.equal(monetizationModule.hasAdFreeEntitlement(['double-income']), false);
   assert.equal(monetizationModule.AD_FREE_DAILY_REWARD_LIMIT, 5);
   assert.match(offer.detail, /five shared instant claims per day/);
-  assert.match(offer.detail, /doubled offline earnings/);
+  assert.doesNotMatch(offer.detail, /offline/i);
+});
+test('boosts add five minutes and stop at twenty', () => {
+  const { canExtendBoost, extendBoost } = monetizationModule;
+  const now = 1_000_000;
+  let endsAt = 0, claims = 0;
+  while (canExtendBoost(endsAt, now)) { endsAt = extendBoost(endsAt, now); claims += 1; }
+  assert.equal(claims, 4);
+  assert.equal(endsAt - now, 20 * 60_000);
+  assert.equal(canExtendBoost(endsAt, now + 5 * 60_000 - 1), false);
+  assert.equal(canExtendBoost(endsAt, now + 5 * 60_000), true);
 });
 test('No Ads replacement rewards have a five-claim daily cap', () => {
   assert.equal(monetizationModule.canClaimAdFreeReward(0), true);

@@ -18,12 +18,12 @@ const names: [string, string, Equipment['category'], number, Equipment['stat']][
   ['spectrum','Spectrum Analyzer','RF/Comms',.2,'QA Speed'],
   ['signal-gen','Signal Generator','RF/Comms',.21,'Station Income'],
   ['emc','EMC Chamber','RF/Comms',.22,'QA Speed'],
-  ['wafer-slicer','Wafer Slicer','Fab',.23,'Batch Income'],
-  ['spin-coater','Spin Coater','Fab',.24,'Batch Income'],
-  ['mask-aligner','Photomask Aligner','Fab',.25,'Batch Income'],
-  ['etcher','Dry Etcher','Fab',.26,'Batch Income'],
+  ['wafer-slicer','Wafer Slicer','Fab',.23,'Line Income'],
+  ['spin-coater','Spin Coater','Fab',.24,'Line Income'],
+  ['mask-aligner','Photomask Aligner','Fab',.25,'Line Income'],
+  ['etcher','Dry Etcher','Fab',.26,'Line Income'],
   ['probe-station','Automated Probe Station','Fab',.28,'QA Speed'],
-  ['euv','EUV Lithography Stepper','Fab',.32,'Batch Income']
+  ['euv','EUV Lithography Stepper','Fab',.32,'Line Income']
 ];
 export const EQUIPMENT: Equipment[] = names.map(([id,name,category,boost,stat]) => ({
   id, name, category: category as Equipment['category'], stat: stat as Equipment['stat'], boost: Number(boost)

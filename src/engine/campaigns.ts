@@ -10,12 +10,14 @@ function campaignSnapshot(game: GameState): CountryCampaignProgress {
     unlockedFacilityIds: [...game.unlockedFacilityIds],
     activeFacilityId: game.activeFacilityId,
     upgradeLevels: { ...game.upgradeLevels },
+    facilityStates: { ...(game.facilityStates || {}) },
     rdLevels: { ...game.rdLevels },
     boostEndsAt: game.boostEndsAt,
     speedBoostEndsAt: game.speedBoostEndsAt,
     batchProgress: game.batchProgress,
     campaignPlaySeconds: game.campaignPlaySeconds,
-    patentNodes: [...game.patentNodes]
+    patentNodes: [...game.patentNodes],
+    flow: game.flow
   };
 }
 
@@ -30,12 +32,14 @@ function freshCountryCampaign(countryId: string): CountryCampaignProgress {
     unlockedFacilityIds: [country.startingFacilityId],
     activeFacilityId: country.startingFacilityId,
     upgradeLevels: {},
+    facilityStates: {},
     rdLevels: {},
     boostEndsAt: 0,
     speedBoostEndsAt: 0,
     batchProgress: 0,
     campaignPlaySeconds: 0,
-    patentNodes: []
+    patentNodes: [],
+    flow: undefined
   };
 }
 
@@ -71,6 +75,11 @@ export function activateCountryCampaign(game: GameState, countryId: string, now 
     ...target,
     activeCountryId: countryId,
     countryCampaigns: { ...previousCampaigns, [countryId]: target },
+    // A resumed factory continues from now; time spent in another country is not paid out.
+    flow: target.flow && { ...target.flow, at: now },
+    // An unclaimed Welcome Back amount belongs to the country being left.
+    pendingOfflineCredits: 0,
+    pendingOfflineMs: 0,
     lastSavedAt: now
   };
 }

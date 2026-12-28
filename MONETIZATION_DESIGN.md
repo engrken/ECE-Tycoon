@@ -10,6 +10,10 @@
 - A reward must not be granted based only on the mobile SDK's client callback. The production implementation must use a verified server-side reward callback, unique transaction/impression identifier, and idempotent reward ledger.
 - Failed loads, cancelled views, incomplete views, invalid signatures, duplicate callbacks, or server failures must not grant rewards.
 
+### Speed and income boosts
+
+Each rewarded view adds 5 minutes of Speed ×2 or Income ×2, up to 20 minutes per boost. A claim is offered only when the full 5 minutes fits. Boosts do not use the daily impression limit or cooldown above. No Ads owners claim them without an ad and without using their daily claims. Free players cannot claim until a rewarded ad provider is connected.
+
 ## Lifetime No Ads product
 
 - Planned product: **NO ADS · LIFETIME**, a non-consumable one-time purchase.

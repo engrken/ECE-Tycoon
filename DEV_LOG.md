@@ -1,3 +1,51 @@
+## 2026-12-28 — Ad-gated boosts
+
+- Speed ×2 and Income ×2 give 5 minutes a claim, up to 20 minutes each. Free players must finish a rewarded ad; No Ads owners claim without one. No ad provider is connected yet, so free players' buttons are disabled.
+
+## 2026-12-28 — Own rooms per facility, fixed slots, higher prices
+
+- All 45 side rooms are distinct (`src/data/rooms.ts`); only the RF Chamber has RF tuning. Save keys are unchanged.
+- A unit keeps its place at a station, room or seat until it leaves. Queues and the bus line still move up.
+- Removed Revenue / Unit, Facility Revenue and Instant Fix Chance, refunding their levels (save schema v15). A unit is now worth three times as much to compensate in part.
+- A scripted greedy play-through maxes the first facility in about 83 minutes (was 40) and later ones in about 95–100.
+- Raised room, upgrade and facility prices.
+
+## 2026-12-28 — Fresh floors, batch bus, no passive income
+
+- Nothing is earned while closed, hidden, or idle: the factory pauses after one minute without input. Welcome Back pay is removed. Earnings an older save was holding are paid once by the v14 migration.
+- Each facility has its own plan arrangement, colours, equipment, upgrades and rooms. The next one needs the previous facility maxed; each maxed facility adds +10% earnings.
+- Finished units line up and board a bus one at a time. It leaves when full. Waiting & Cargo now adds waiting seats and bus seats.
+- Mastery removed and refunded (save schema v14). Free players get three boosts a day with a ten-minute wait; No Ads keeps five instant claims.
+- Balance: a scripted greedy play-through maxes the first facility in about 40 minutes and later ones in about 50–65. Not yet judged by hand play.
+- Ran: typecheck, `npm run test:systems` (51 systems, 20 flow), Expo Web export, headless Chrome click-through. The reported idle laptop crash was not reproduced. No device test.
+
+## 2026-12-26 — Expo Web run and save fixes
+
+- Added the Expo Web packages. Fixed oversized artwork on web, the boost row overflowing narrow screens, unreadable disabled button text and wrapped roster cards.
+- Unclaimed Welcome Back earnings are now stored in the save (optional fields, schema stays v13). Purchases, rewards, team and settings changes are saved at once.
+- Added this branch to the APK workflow's `source_ref` choices.
+- Ran: app typecheck, `npm run test:systems` (57 systems, 16 flow), `npm run check:assets`, Expo Web and Android bundle exports, Android prebuild, and a headless Chrome click-through.
+- Not run: Gradle build or device tests (no Android SDK). Expo Doctor is incomplete: some hosts were unreachable, and its lock-file check flags that the repository has no lockfile. No Actions run, deployment or merge.
+
+## 2026-12-26 — Stand-in typecheck and browser smoke test
+
+- Typechecked `App.tsx` and everything it imports against hand-written stand-ins for React, React Native, Expo and zustand (real zod 3.25 `v4` API). No errors in project code apart from implicit `any` callbacks caused by the loose stand-ins.
+- Booted the whole app in Chromium with stand-in libraries: purchase, save and reload, a simulated 2-hour absence with one Welcome Back claim, a side-room unlock, and all five screens. No runtime errors.
+- This is not Expo Web: real library types, react-native-web layout, Metro bundling and Expo Doctor are still unverified.
+
+## 2026-12-26 — First balance pass (simulation only)
+
+- A one-hour scripted play-through showed arrivals and transport capping the line equally (15/min), so most first purchases added nothing. Arrivals are now one per 5 s and the truck is away 4 s; the first Client Intake upgrade raises income.
+- Side-room upgrades are locked until a room is open. The income estimate now counts Instant Fix. Equipment stat "Batch Income" is now "Line Income".
+- Ran `npm run test:systems` (57 systems, 15 flow) and `npm run check:assets`, both passed. One spawn-count assertion was lowered for the slower arrivals. Not yet judged by hand play.
+
+## 2026-12-26 — Idle-flow tycoon rebuild (`feat/idle-flow-tycoon`)
+
+- Added the shared simulation (`src/engine/flow/`), production map and three-tab upgrade panel, web platform adapters, and save schema v13 migration.
+- Retired manual batch progress and station tapping. Updated upgrade, R&D, patent, task, and tutorial wording to match. `ProductionFloorScene.tsx` remains in the repository but is no longer rendered.
+- Ran: `npm run test:systems` (57 systems, 14 flow) and `npm run check:assets`, both passed. Updated old save-version and batch-progress assertions for v13.
+- Not run: app typecheck, Expo Web, Expo Doctor, Android build, or device tests (app packages could not be installed). No Actions run, build, deployment, paid service, or merge.
+
 ## 2026-12-25 — Resolve tester-build TypeScript errors in Play billing and GameSheet scope
 
 - Inspected failed manual Actions run `51727528363`. Dependency installation and `npm run check:assets` succeeded (83 imported PNGs, 16 engineers, 24 equipment, 5 sectors, 4 role badges); `npm run typecheck` then stopped the job. Systems tests, Expo Doctor, Android prebuild, Gradle, APK verification, and artifact upload were skipped.

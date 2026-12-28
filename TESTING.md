@@ -5,13 +5,27 @@
 **Release channel:** INTERNAL  
 **Current distribution:** Debug/test-signed Android APK downloaded from GitHub Actions and installed directly on a test device. This is a smoke-test build, not a Play Store upload. A separately gated Play-signed AAB workflow is retained for the later Google Play Internal testing milestone.
 
+## Idle-flow checks (`feat/idle-flow-tycoon`)
+
+**Run so far:** `npm run typecheck`, `npm run test:systems` (57 systems checks, 16 flow checks), `npm run check:assets`, Expo Web and Android bundle exports and Android prebuild passed, with a headless Chrome click-through. **Not run:** a full Expo Doctor pass (some hosts were unreachable), Gradle APK build, device testing.
+
+Web (after the install steps in the README) and Android:
+
+- Units appear, queue, move through every station, and leave; floating payments match the Credits gained.
+- Each upgrade visibly changes speed, slots, payment, or transport, and stops at its maximum.
+- Locked side rooms show a padlock and price; unlocked rooms take visitors who then return to the line.
+- The map scrolls; the three upgrade tabs stay reachable on a narrow phone and a wide desktop window.
+- Close for over a minute and reopen: one Welcome Back claim, paid once.
+- Import a version 12 backup: progress is kept and the line starts empty.
+- Web only: export downloads a JSON file, import reads it, and confirmation dialogs work.
+
 ## Country campaign checks for the next device test
 
 These are acceptance checks for the current Philippines-first device smoke test; they have **not** been device-tested yet.
 
 - A fresh install identifies the Philippines as the active national campaign.
 - The Facilities screen shows South Korea and Taiwan as planned expansions without allowing either to be selected.
-- A pre-country save migrates to save schema version 12 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, boosts, and batch progress.
+- A pre-country save migrates to save schema version 13 and keeps its existing Philippine Credits, unlocked facilities, facility selection, upgrades, R&D, and boosts; legacy batch progress is dropped without a reward.
 - A saved game contains a Philippines campaign snapshot matching its active factory progression and Patent Tree.
 - A schema-version-6 save migrates its existing top-level Patent Tree into the active campaign (Philippines in this release) without changing its unlocked nodes. Schema-version-7 saves initialize each country's new automation-playtime counter to zero without copying the shared player-wide timer.
 - Each country's Patent Credits and Patent Tree are independent; spending a Patent Credit or unlocking a node in one campaign must not change another country's tree.
@@ -134,7 +148,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - [ ] **Active station work:** Tap any production station and confirm batch progress advances by 5% (plus any Rush Diagnostics bonus); verify the 4-second global cooldown prevents rapid repeated boosts and any completed batch updates payouts and counters.
 - [ ] **Navigation:** Open Shop, Facilities, Floor, R&D, and Team. Check that each screen loads and can be scrolled/tapped.
 - [ ] **Upgrades:** Purchase an affordable Floor upgrade and confirm its cost, level, and income/production effect.
-- [ ] **Upgrade specialization:** Confirm Intake, Conveyor, Dispatch, and Diagnostic Speed increase batch progress; Facility Revenue and Revenue / Unit raise Income/Min; each Batch Capacity level adds two work slots and one board to each dispatch; Lot Bonus increases batch-completion credits; Instant Fix occasionally adds a bonus inspected board.
+- [ ] **Upgrade specialization:** Confirm Intake, Conveyor, Dispatch, and Diagnostic Speed increase batch progress.
 - [ ] **Batch summary:** Confirm the Floor displays current work slots, boards per dispatch, XP, and credit payout; verify these values respond to the relevant upgrades and Patent Tree effects.
 - [ ] **R&D specialization:** Confirm Batch Yield increases batch payout, Component Sourcing and ISO QA raise income, ESD Conveyor increases production speed, Rush Diagnostics improves station work, Auto-Testing Jigs add inspected boards per batch, and R&D Automation discounts later research costs.
 - [ ] **Facilities:** Inspect locked and unlocked campus nodes. Confirm later sectors explain their prerequisites and cannot be unlocked ahead of the previous sector.
@@ -142,7 +156,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - [ ] **Team and equipment:** Inspect engineer profiles, assign an engineer, inspect equipment, and verify the roster/boost display.
 - [ ] **Recruitment:** Try Basic engineer and equipment pulls. Confirm the revealed item enters the collection and the displayed rarity rates are visible.
 - [ ] **Tasks and daily rewards:** Make progress toward tasks, claim a completed task, and claim the daily login reward once.
-- [ ] **Offline earnings:** Close or background the app, return later, and verify the Welcome Back earnings calculation and claim flow.
+- [ ] **No passive income:** Close, background, or leave the game untouched for a minute. Return and confirm Credits have not grown.
 - [ ] **Monetization fail-closed behavior:** Confirm reward buttons and shop purchase controls are disabled and never show a fake countdown, fake price, fake receipt, or locally granted item.
 - [ ] **Audio and haptics:** Use Test Sound, adjust volume/mute, and toggle haptics.
 - [ ] **Local save persistence:** Play, close, and reopen. Confirm progress persists.
@@ -239,14 +253,13 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Career XP never advances beyond level 10,000; capped XP remains below the next threshold and saves successfully.
 - [ ] Career-level rewards are unchanged below the ceiling: +1 Gem and 80 Credits multiplied by the newly reached level for each level gained.
 - [ ] Imported finite numeric values above Number.MAX_SAFE_INTEGER and integer counters beyond the safe range are rejected.
-- [ ] The compounding mastery-income multiplier remains finite at the maximum allowed imported upgrade/research levels, while normal ranks retain the existing 1.01× formula.
 
 ## Additional monetization integrity checks
 
 - [ ] A schema-v10 save containing local purchase flags migrates to schema v11 with no mock purchase ownership.
 - [ ] A schema-v11 JSON file that adds purchase flags manually is normalized so that no local perk becomes a paid entitlement.
 - [ ] The Shop shows no fake price, TEST PURCHASE button, or local purchase success.
-- [ ] Rewarded actions show no simulated countdown and grant no reward or doubled offline credits.
+- [ ] Rewarded actions show no simulated countdown and grant no reward.
 - [ ] Restore Purchases remains disabled until the real Play Billing restore/verification path is configured.
 - [ ] Core gameplay, gem-paid recruitment, daily tasks, daily login rewards, and local save persistence remain functional independently of monetization.
 - [ ] The app does not apply the retired mock Double Income or Master Engineers purchase multipliers.

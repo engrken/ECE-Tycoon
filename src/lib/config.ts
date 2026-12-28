@@ -1,6 +1,6 @@
 export const APP_NAME='Bench to Fab: ECE Tycoon';
 export const PACKAGE_ID='com.benchtofab.ecetycoon';
-export const SAVE_SCHEMA_VERSION=12;
+export const SAVE_SCHEMA_VERSION=15;
 export const CONTENT_VERSION='1.0.9';
 export const RELEASE_CHANNEL='INTERNAL';
 // Keep cloud saves off until per-guest database isolation is implemented, reviewed, and deployed.
@@ -9,7 +9,7 @@ export const ENABLE_LEADERBOARD=false;
 // Live providers remain fail-closed until real store/ad accounts, IDs, verification, and consent are configured.
 export const ENABLE_REWARDED_ADS=false;
 export const ENABLE_PLAY_BILLING=true;
-export const BASE_OFFLINE_CAP_MS=8*60*60*1000;
+/** Time away pays this share of what the floor would have made. */
 // Synchronized with design/bench-to-fab-assets/design_tokens.json.
 export const DESIGN_COLORS={
  navy:'#162A4C',navyMid:'#23406E',navyDark:'#0F1E38',blue:'#1A73E8',blueDark:'#1255B2',blueLight:'#60A5FA',bluePale:'#E6F0FD',

@@ -7,6 +7,10 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "benchtofab",
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/app-icon.png"
+    },
     "android": {
       "package": "com.benchtofab.ecetycoon",
       "versionCode": 5,

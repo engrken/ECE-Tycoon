@@ -11,6 +11,7 @@ on:
           - cloud-save-foundation
           - feat/circular-serpentine-workcell
           - feat/asset-pack-p6-campaign
+          - feat/idle-flow-tycoon
         default: cloud-save-foundation
       confirm_apk_smoke_test:
         description: "Approve one manual Philippines-first Android APK smoke-test build."
@@ -27,7 +28,7 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ inputs.confirm_apk_smoke_test == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud-save-foundation') && (inputs.source_ref == 'cloud-save-foundation' || inputs.source_ref == 'feat/circular-serpentine-workcell' || inputs.source_ref == 'feat/asset-pack-p6-campaign') }}
+    if: ${{ inputs.confirm_apk_smoke_test == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cloud-save-foundation') && (inputs.source_ref == 'cloud-save-foundation' || inputs.source_ref == 'feat/circular-serpentine-workcell' || inputs.source_ref == 'feat/asset-pack-p6-campaign' || inputs.source_ref == 'feat/idle-flow-tycoon') }}
     name: Validate and build direct-install Android APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
