@@ -1,17 +1,24 @@
+import { FACILITY_ROOMS } from '../../data/rooms';
 import type { GameState } from '../../types/game';
 import { facilityScale, incomePerMinute, upgradeCost } from '../economy';
 
+/** The three room slots on every floor. What fills them depends on the facility (see roomsFor). */
 export const SIDE_ROOMS = [
-  { id: 'room-firmware', name: 'Firmware Flashing Room', equipmentId: 'logic-analyzer', price: 150, seconds: 6, value: 0.5 },
-  { id: 'room-thermal', name: 'Thermal Imaging Room', equipmentId: 'thermal-camera', price: 600, seconds: 8, value: 0.9 },
-  { id: 'room-rf', name: 'RF Tuning Room', equipmentId: 'spectrum', price: 1_500, seconds: 10, value: 1.5 }
+  { id: 'room-firmware', price: 400, seconds: 6, value: 0.5 },
+  { id: 'room-thermal', price: 1_200, seconds: 8, value: 0.9 },
+  { id: 'room-rf', price: 3_000, seconds: 10, value: 1.5 }
 ] as const;
+
+export const roomsFor = (facilityId: string) => {
+  const rooms = FACILITY_ROOMS[facilityId] ?? FACILITY_ROOMS['garage-bench'];
+  return SIDE_ROOMS.map((room, i) => ({ ...room, name: rooms[i][0], equipmentId: rooms[i][1] }));
+};
 
 export const STATION_NAMES = ['Circuit Diagnostics', 'Component Rework', 'Bench Calibration', 'Final Function QA'] as const;
 /** Share of a unit's value paid when each station finishes it. */
 export const STATION_PAY = [0.25, 0.25, 0.2, 0.3] as const;
-/** Units per minute at which station payments add up to the classic facility income. */
-export const REFERENCE_UNITS_PER_MIN = 12;
+/** Sets what one unit is worth: a facility pays its listed income at this many units a minute. */
+export const REFERENCE_UNITS_PER_MIN = 4;
 export const QUEUE_LIMIT = 24;
 
 export type FlowUpgradeTab = 'front' | 'transport' | 'rooms';
@@ -27,9 +34,6 @@ export const FLOW_UPGRADES: FlowUpgrade[] = [
   { id: 'slots-diagnostics', tab: 'front', title: 'Diagnostics Bench', description: '+1 service slot', baseCost: 100, growth: 2.2, max: 3 },
   { id: 'slots-rework', tab: 'front', title: 'Rework Bench', description: '+1 service slot', baseCost: 120, growth: 2.2, max: 3 },
   { id: 'slots-calibration', tab: 'front', title: 'Calibration Bench', description: '+1 service slot', baseCost: 140, growth: 2.2, max: 3 },
-  { id: 'revenue-unit', tab: 'front', title: 'Revenue / Unit', description: '+16% payment per service', baseCost: 65, growth: 1.19, max: 10 },
-  { id: 'facility-revenue', tab: 'front', title: 'Facility Revenue', description: '+15% payment per service', baseCost: 60, growth: 1.19, max: 10 },
-  { id: 'instant-fix', tab: 'front', title: 'Instant Fix Chance', description: '+2% chance a station finishes at once', baseCost: 100, growth: 1.22, max: 5 },
   { id: 'batch-capacity', tab: 'transport', title: 'Waiting & Cargo', description: '+2 waiting seats, +1 bus seat', baseCost: 55, growth: 1.2, max: 10 },
   { id: 'dispatch-speed', tab: 'transport', title: 'Dispatch Speed', description: '+12% final QA, boarding and bus speed', baseCost: 75, growth: 1.18, max: 10 },
   { id: 'slots-qa', tab: 'transport', title: 'QA Gate Lanes', description: '+1 final gate slot', baseCost: 160, growth: 2.2, max: 3 },
@@ -45,7 +49,7 @@ export const isFacilityMaxed = (levels: Record<string, number>) =>
   FLOW_UPGRADES.every(item => (levels[item.id] || 0) >= item.max) && SIDE_ROOMS.every(room => (levels[room.id] || 0) > 0);
 
 /** Tunes how long a floor takes to max out in active play. */
-const COST_SCALE = 0.25;
+const COST_SCALE = 0.32;
 /** Prices grow with the facility's own income, so every new floor is a fresh climb. */
 export const flowCost = (game: GameState, item: FlowUpgrade, level = game.upgradeLevels[item.id] || 0) =>
   upgradeCost(item.baseCost * COST_SCALE * facilityScale(game.activeFacilityId), item.growth, level);
@@ -70,7 +74,6 @@ export type FlowStats = {
   boardSeconds: number;
   unitValue: number;
   deliveryShare: number;
-  instantChance: number;
   roomChance: number;
   rooms: { open: boolean; seconds: number; slots: number; value: number }[];
 };
@@ -101,7 +104,6 @@ export function deriveStats(game: GameState, now: number): FlowStats {
     boardSeconds: 0.6 / (dispatch * global),
     unitValue: incomePerMinute(game, now) / REFERENCE_UNITS_PER_MIN,
     deliveryShare: 0.1 * (1 + up('lot-bonus') * 0.2) * (1 + rd('batch-yield') * 0.1) * (game.patentNodes.includes('offline-cap') ? 1.25 : 1),
-    instantChance: Math.min(0.5, up('instant-fix') * 0.02),
     roomChance: Math.min(0.8, 0.2 + up('side-chance') * 0.03),
     rooms: SIDE_ROOMS.map(room => ({
       open: up(room.id) > 0,
@@ -117,7 +119,7 @@ export function estimatedIncomePerMinute(game: GameState, now: number): number {
   const s = deriveStats(game, now);
   const perMinute = Math.min(
     60 / s.spawnSeconds,
-    ...s.seconds.map((seconds, i) => 60 * s.slots[i] / (seconds * (1 - s.instantChance) + 0.25 * s.instantChance)),
+    ...s.seconds.map((seconds, i) => 60 * s.slots[i] / seconds),
     60 * s.truckSlots / (s.truckSeconds + s.truckSlots * Math.max(s.boardSeconds, s.seconds[3] / s.slots[3]))
   );
   const open = s.rooms.filter(room => room.open);

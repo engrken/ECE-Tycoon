@@ -7,7 +7,7 @@ import type { CountryCampaignProgress, FacilityState, GameState } from '../../ty
 import type { FlowState } from '../../engine/flow/types';
 import { isFlowState } from '../../engine/flow/validate';
 import { FLOW_UPGRADES } from '../../engine/flow/config';
-import { upgradeCost } from '../../engine/economy';
+import { facilityScale, upgradeCost } from '../../engine/economy';
 import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT } from '../../engine/monetization';
 import { batchCapacity } from '../../engine/prestige';
 import { MAX_CAREER_LEVEL, xpForNextLevel } from '../../engine/progression';
@@ -259,6 +259,40 @@ function migrateV13ToV14(source: Record<string, unknown>): Record<string, unknow
     ...payHeldOffline(refunded), saveVersion: 14 };
 }
 
+/** v15 retires three front-area upgrades. Whatever was paid for their levels is returned. */
+const RETIRED_UPGRADES = [
+  { id: 'revenue-unit', baseCost: 65, growth: 1.19 },
+  { id: 'facility-revenue', baseCost: 60, growth: 1.19 },
+  { id: 'instant-fix', baseCost: 100, growth: 1.22 }
+];
+
+function migrateV14ToV15(source: Record<string, unknown>, paidUnscaled: boolean): Record<string, unknown> {
+  const refundRecord = (record: Record<string, unknown>): Record<string, unknown> => {
+    let refund = 0;
+    // Version 14 charged a quarter of the list price, scaled by the facility.
+    const strip = (value: unknown, facilityId: unknown) => {
+      const levels = asNonNegativeIntRecord(value);
+      const rate = paidUnscaled ? 1 : 0.25 * facilityScale(typeof facilityId === 'string' ? facilityId : 'garage-bench');
+      for (const item of RETIRED_UPGRADES) {
+        for (let level = 0; level < (levels[item.id] || 0) && refund < Number.MAX_SAFE_INTEGER; level += 1) {
+          refund += upgradeCost(item.baseCost * rate, item.growth, level);
+        }
+        delete levels[item.id];
+      }
+      return levels;
+    };
+    const facilityStates = Object.fromEntries(Object.entries(asRecord(record.facilityStates)).map(([id, state]) =>
+      [id, { ...asRecord(state), upgradeLevels: strip(asRecord(state).upgradeLevels, id) }]));
+    const upgradeLevels = strip(record.upgradeLevels, record.activeFacilityId);
+    const credits = typeof record.credits === 'number' ? record.credits : 0;
+    return { ...record, upgradeLevels, facilityStates,
+      credits: refund ? Math.min(Number.MAX_SAFE_INTEGER, credits + refund) : record.credits };
+  };
+  const countryCampaigns = Object.fromEntries(Object.entries(asRecord(source.countryCampaigns))
+    .map(([id, value]) => [id, refundRecord(asRecord(value))]));
+  return { ...refundRecord(source), countryCampaigns, saveVersion: 15 };
+}
+
 export function migrateSave(raw: unknown): GameState {
   const isFreshSave = raw == null;
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -284,6 +318,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 11) migrated = migrateV11ToV12(migrated);
     else if (version === 12) migrated = migrateV12ToV13(migrated);
     else if (version === 13 && !isFreshSave) migrated = migrateV13ToV14(migrated);
+    else if (version === 14 && !isFreshSave) migrated = migrateV14ToV15(migrated, sourceVersion < 14);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);

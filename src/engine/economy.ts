@@ -23,14 +23,12 @@ export function incomePerMinute(s: GameState, now = Date.now()): number {
   const gearBoost = EQUIPMENT.filter(e => s.equipmentIds.includes(e.id)).reduce((sum, e) => sum + e.boost, 0);
   const patentBoost = s.patentCredits * 0.10;
   const patentYield = s.patentNodes.includes('base-yield') ? 1.25 : 1;
-  const facilityRevenue = 1 + level(s.upgradeLevels, 'facility-revenue') * 0.15;
-  const unitRevenue = 1 + level(s.upgradeLevels, 'revenue-unit') * 0.16;
   const componentSourcing = 1 + level(s.rdLevels, 'component-sourcing') * 0.08;
   const qualityRevenue = 1 + level(s.rdLevels, 'iso-qa') * 0.10;
   const timed = s.boostEndsAt > now ? 2 : 1;
   const permanentPurchaseMultiplier = (s.ownedPerks.includes('double-income') ? 2 : 1)
     * (s.ownedPerks.includes('master-engineers') ? 1.42 : 1);
-  return Math.max(1, facilityBase * facilityRevenue * unitRevenue * componentSourcing * qualityRevenue
+  return Math.max(1, facilityBase * componentSourcing * qualityRevenue
     * patentYield * (1 + engineerBoost) * (1 + gearBoost) * (1 + patentBoost)
     * timed * permanentPurchaseMultiplier * completionBonus);
 }

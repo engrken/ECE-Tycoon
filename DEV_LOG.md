@@ -1,3 +1,11 @@
+## 2026-12-28 — Own rooms per facility, fixed slots, higher prices
+
+- All 45 side rooms are distinct (`src/data/rooms.ts`); only the RF Chamber has RF tuning. Save keys are unchanged.
+- A unit keeps its place at a station, room or seat until it leaves. Queues and the bus line still move up.
+- Removed Revenue / Unit, Facility Revenue and Instant Fix Chance, refunding their levels (save schema v15). A unit is now worth three times as much to compensate in part.
+- A scripted greedy play-through maxes the first facility in about 83 minutes (was 40) and later ones in about 95–100.
+- Raised room, upgrade and facility prices.
+
 ## 2026-12-28 — Fresh floors, batch bus, no passive income
 
 - Nothing is earned while closed, hidden, or idle: the factory pauses after one minute without input. Welcome Back pay is removed. Earnings an older save was holding are paid once by the v14 migration.

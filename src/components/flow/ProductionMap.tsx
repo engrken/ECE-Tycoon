@@ -4,14 +4,14 @@ import { ARTWORK } from '../../assets/artwork';
 import { COLORS } from '../../lib/config';
 import { ENGINEERS } from '../../data/engineers';
 import { peso } from '../../engine/format';
-import { BUS_LINE, deriveStats, QUEUE_LIMIT, roomPrice, SIDE_ROOMS, STATION_PAY } from '../../engine/flow/config';
+import { BUS_LINE, deriveStats, QUEUE_LIMIT, roomPrice, roomsFor, STATION_PAY } from '../../engine/flow/config';
 import type { FlowSummary, FlowUnit, PayoutSource } from '../../engine/flow/types';
 import { FACILITY_PRODUCTION } from '../../data/production';
 import { FACILITIES } from '../../data/facilities';
 import type { Facility, GameState } from '../../types/game';
 import {
   BENCH_Y, benchLane, BUS_DOOR_X, BUS_LANE, busPoint, CORRIDOR, CROSS, dockPoint, doorSpot, GATE_LANE, GATE_SPINE, gatePoint, joinPaths, lengthOf, LOOP_X,
-  placePoint, placeX, PLAN_W, type Point, QUEUE_SHOWN, queueLane, ROOM_X, roomLane, route, split, type Spot, spots, WAIT_COLUMNS, WAIT_SPINE, waitLane, waitPoint
+  placePoint, placeX, PLAN_W, type Held, type Point, QUEUE_SHOWN, queueLane, ROOM_X, roomLane, route, split, type Spot, spots, WAIT_COLUMNS, WAIT_SPINE, waitLane, waitPoint
 } from './floorTrack';
 
 const DOTS = [COLORS.blue, COLORS.teal, COLORS.violet, COLORS.amber, COLORS.greenDeep];
@@ -138,7 +138,8 @@ type Trip = { stage: string; spot: Spot; ahead: Point[]; path: Point[]; at: numb
 /** Turns the engine's units into the stretch of line each one covers in this update. */
 function useTrips(units: FlowUnit[], travelSeconds: number, at: number, layout: number) {
   const trips = useRef(new Map<number, Trip>());
-  const targets = spots(units);
+  const held = useRef<Held>(new Map()).current;
+  const targets = spots(units, held);
   const next = new Map<number, Trip>();
   const walkers = units.map(unit => {
     const spot = targets.get(unit.id)!;
@@ -184,6 +185,7 @@ export function ProductionMap({ facility, game, summary, intakeLabel, reduceMoti
   const k = Math.min(width / PLAN_W, Math.max(MIN_SCALE, (viewHeight || Infinity) / PLAN_H));
   const order = Math.max(0, FACILITIES.findIndex(item => item.id === facility.id));
   const layout = order % 16;
+  const rooms = roomsFor(facility.id);
   const look = SECTOR_LOOK[facility.sector - 1] ?? SECTOR_LOOK[0];
   const stations = FACILITY_PRODUCTION[facility.id]?.stations ?? FACILITY_PRODUCTION['garage-bench'].stations;
   const stationName = (index: number) => stations[index][1];
@@ -246,7 +248,7 @@ export function ProductionMap({ facility, game, summary, intakeLabel, reduceMoti
     <View style={S.frame} onLayout={event => setWidth(Math.min(MAX_PLAN_WIDTH, event.nativeEvent.layout.width))}>
       {width > 0 && <View key={facility.id} style={[S.plan, { width: PLAN_W * k, height: PLAN_H * k, backgroundColor: look.floor, borderColor: look.wall }]}>
         {/* Room shells sit under the line so the branch can run into them. */}
-        {SIDE_ROOMS.map((room, index) => {
+        {rooms.map((room, index) => {
           const open = stats.rooms[index].open;
           return <View key={room.id} style={[box(ROOM_X, BENCH_Y[index], 156, 100), S.room, { borderColor: look.wall }, !open && S.locked]} />;
         })}
@@ -271,7 +273,7 @@ export function ProductionMap({ facility, game, summary, intakeLabel, reduceMoti
         <View style={box(10, 4, 130, 12)}><Text numberOfLines={1} style={[S.small, text(7.5)]}>{intakeLabel}</Text></View>
         {bench(0)}{bench(1)}{bench(2)}
 
-        {SIDE_ROOMS.map((room, index) => {
+        {rooms.map((room, index) => {
           const config = stats.rooms[index];
           const inside = units.filter(unit => unit.stage === 'room' && unit.room === index).length;
           const price = roomPrice(game, room);
@@ -280,7 +282,7 @@ export function ProductionMap({ facility, game, summary, intakeLabel, reduceMoti
             accessibilityRole="button" accessibilityLabel={config.open ? room.name : `Unlock ${room.name} for ${peso(price)}`}
             style={[box(ROOM_X, BENCH_Y[index], 156, 100), S.roomBody]}>
             <Text numberOfLines={1} style={[S.name, text(8), !config.open && { color: COLORS.muted }]}>{room.name}</Text>
-            <Image source={config.open ? ARTWORK.equipment[room.equipmentId] : ARTWORK.ui.iconLock} style={{ width: 26 * k, height: 26 * k }} resizeMode="contain" />
+            <Image source={config.open ? ARTWORK.equipment[room.equipmentId as keyof typeof ARTWORK.equipment] : ARTWORK.ui.iconLock} style={{ width: 26 * k, height: 26 * k }} resizeMode="contain" />
             {config.open ? <Text style={[S.small, text(8), S.roomCount]}>{inside}/{config.slots}</Text> : <>
               <View style={[S.priceTag, affordable && { backgroundColor: COLORS.blue }]}>
                 <Text style={[S.price, text(10)]}>{affordable ? 'UNLOCK ' : ''}{peso(price)}</Text>

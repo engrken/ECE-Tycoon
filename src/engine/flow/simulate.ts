@@ -128,8 +128,7 @@ function step(flow: FlowState, stats: FlowStats, summary: FlowSummary) {
     for (const unit of flow.units) {
       if (count[to] >= stats.slots[station]) return;
       if (unit.stage !== from || unit.travel > 0) continue;
-      const instant = stats.instantChance > 0 && random(flow) < stats.instantChance;
-      move(unit, to, instant ? STEP_SECONDS : stats.seconds[station]);
+      move(unit, to, stats.seconds[station]);
     }
   };
   start('wait', 'gate', 3);

@@ -193,7 +193,7 @@ test('schema v6 migration assigns legacy Patent Tree only to the active country'
     patentNodes: ['faster-start', 'offline-cap', 'faster-start'],
     countryCampaigns: { 'south-korea': legacyKorea }
   });
-  assert.equal(migrated.saveVersion, 14);
+  assert.equal(migrated.saveVersion, 15);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.activeCountryId, 'philippines');
   assert.deepEqual(migrated.patentNodes, ['faster-start', 'offline-cap']);
@@ -535,12 +535,12 @@ test('large national lifetime earnings award multiple Patent Credits', () => {
 
 test('fresh installs start with the first-run tutorial available', () => {
   const fresh = migrationModule.migrateSave(null);
-  assert.equal(fresh.saveVersion, 14);
+  assert.equal(fresh.saveVersion, 15);
   assert.equal(fresh.tutorialCompleted, false);
 });
 test('existing schema-v11 saves do not receive a forced first-run tutorial', () => {
   const existing = migrationModule.migrateSave({ saveVersion: 11, credits: 900 });
-  assert.equal(existing.saveVersion, 14);
+  assert.equal(existing.saveVersion, 15);
   assert.equal(existing.tutorialCompleted, true);
   assert.equal(existing.credits, 900);
 });
@@ -558,7 +558,7 @@ test('legacy unversioned saves are treated as established progress', () => {
   assert.equal(existing.credits, 1200);
 });
 test('future save versions fail closed instead of being overwritten', () => {
-  assert.throws(() => migrationModule.migrateSave({ saveVersion: 15 }), /newer game version/);
+  assert.throws(() => migrationModule.migrateSave({ saveVersion: 16 }), /newer game version/);
 });
 test('schema v10 migration clears all unverified local mock purchases and rewarded claims', () => {
   const migrated = migrationModule.migrateSave({
@@ -567,7 +567,7 @@ test('schema v10 migration clears all unverified local mock purchases and reward
     dailyAdFreeClaims: 3, dailyRewardedAdsShown: 2, lastRewardedAdAt: 123456789,
     dailyGemClaims: 2, dailyEngineerPulls: 1, dailyEquipmentPulls: 1
   });
-  assert.equal(migrated.saveVersion, 14);
+  assert.equal(migrated.saveVersion, 15);
   assert.equal(migrated.credits, 900);
   assert.equal(migrated.gems, 11);
   assert.deepEqual(migrated.ownedPerks, []);

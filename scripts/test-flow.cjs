@@ -12,12 +12,13 @@ execFileSync(process.execPath, [
   require.resolve('typescript/bin/tsc'), '--ignoreConfig', '--target', 'ES2022', '--module', 'Node16',
   '--moduleResolution', 'Node16', '--strict', '--skipLibCheck', '--rootDir', path.join(root, 'src'), '--outDir', temp,
   ...['simulate', 'apply', 'config', 'validate'].map(name => path.join(root, 'src/engine/flow', name + '.ts')),
+  path.join(root, 'src/components/flow/floorTrack.ts'),
   path.join(root, 'src/lib/validation/migrations.ts'), path.join(root, 'src/engine/campaigns.ts')
 ], { cwd: root, stdio: 'inherit' });
 const load = file => require(path.join(temp, file));
 const { advanceFlow, createFlow } = load('engine/flow/simulate.js');
 const { runFactory } = load('engine/flow/apply.js');
-const { deriveStats, estimatedIncomePerMinute, FLOW_UPGRADES, SIDE_ROOMS, BUS_LINE, isFacilityMaxed, flowCost } = load('engine/flow/config.js');
+const { deriveStats, estimatedIncomePerMinute, FLOW_UPGRADES, SIDE_ROOMS, BUS_LINE, isFacilityMaxed, flowCost, roomsFor } = load('engine/flow/config.js');
 const { isFlowState } = load('engine/flow/validate.js');
 const { migrateSave, migrateImportedSave } = load('lib/validation/migrations.js');
 const { withActiveCountryCampaignSnapshot, activateCountryCampaign } = load('engine/campaigns.js');
@@ -94,7 +95,7 @@ test('a clock moved backwards earns nothing and keeps the timestamp', () => {
   assert.equal(back.flow.at, flow.at);
 });
 test('equal inputs give equal results, and small steps match one large step', () => {
-  const g = game({ intake: 5, 'instant-fix': 5, 'room-firmware': 1 });
+  const g = game({ intake: 5, 'room-firmware': 1 });
   assert.deepEqual(run(g, 300), run(g, 300));
   const chunked = watch(g, 300), whole = run(g, 300);
   assert.deepEqual(chunked.flow, whole.flow);
@@ -137,7 +138,7 @@ test('the factory survives a save round trip and each country has its own', () =
 });
 test('a version 12 save keeps progress and starts an empty line', () => {
   const old = migrateSave({ saveVersion: 12, credits: 5000, gems: 9, batchProgress: 20, upgradeLevels: { intake: 4 } });
-  assert.deepEqual([old.saveVersion, old.credits, old.gems, old.batchProgress, old.upgradeLevels.intake, old.flow], [14, 5000, 9, 0, 4, undefined]);
+  assert.deepEqual([old.saveVersion, old.credits, old.gems, old.batchProgress, old.upgradeLevels.intake, old.flow], [15, 5000, 9, 0, 4, undefined]);
 });
 test('unclaimed offline earnings survive a reload but not an import', () => {
   const saved = { ...migrateSave(null), pendingOfflineCredits: 145, pendingOfflineMs: 600_000 };
@@ -149,7 +150,7 @@ test('unclaimed offline earnings survive a reload but not an import', () => {
 });
 test('the first intake and first income upgrades raise income at the start', () => {
   const base = estimatedIncomePerMinute(game(), T0);
-  for (const id of ['intake', 'revenue-unit', 'facility-revenue']) {
+  for (const id of ['intake']) {
     assert.ok(estimatedIncomePerMinute(game({ [id]: 1 }), T0) > base, id);
   }
 });
@@ -187,6 +188,39 @@ test('upgrading from version 13 refunds removed levels and pays held earnings on
   assert.equal(next.upgradeLevels.intake, 10);
   assert.ok(next.credits > 1145);
   assert.equal(next.pendingOfflineCredits, 0);
+  assert.equal(migrateSave(JSON.parse(JSON.stringify(next))).credits, next.credits);
+});
+test('every facility has its own three rooms, and only the RF chamber tunes RF', () => {
+  const { FACILITIES } = load('data/facilities.js');
+  const names = FACILITIES.flatMap(f => roomsFor(f.id).map(room => room.name));
+  assert.equal(new Set(names).size, FACILITIES.length * 3);
+  assert.deepEqual(FACILITIES.filter(f => roomsFor(f.id).some(room => /RF Tuning/.test(room.name))).map(f => f.id), ['rf-chamber']);
+});
+test('a unit keeps its place at a station or room until it leaves', () => {
+  const { spots } = load('components/flow/floorTrack.js');
+  const g = game({ intake: 10, 'slots-diagnostics': 3, 'slots-rework': 3, 'slots-calibration': 3, 'slots-qa': 2, 'room-firmware': 1, 'side-slots': 2 });
+  const held = new Map(), last = new Map();
+  let flow = createFlow(T0, 7);
+  for (let step = 1; step <= 2400; step += 1) {
+    flow = advanceFlow(g, flow, T0 + step * 500, HOUR).flow;
+    const places = spots(flow.units, held);
+    const used = new Set();
+    for (const unit of flow.units) {
+      if (unit.stage === 'bus' || unit.stage[0] === 'q') continue;
+      const at = places.get(unit.id), key = `${unit.stage}:${unit.room}`, before = last.get(unit.id);
+      if (before && before.key === key) assert.deepEqual([at.x, at.y], before.at, 'moved within a station');
+      assert.ok(!used.has(`${at.x},${at.y}`), 'two units in one place');
+      used.add(`${at.x},${at.y}`);
+      last.set(unit.id, { key, at: [at.x, at.y] });
+    }
+  }
+});
+test('retired upgrades are removed and refunded on every floor, once', () => {
+  const next = migrateSave({ saveVersion: 14, credits: 100, activeFacilityId: 'garage-bench', tutorialCompleted: true,
+    upgradeLevels: { 'revenue-unit': 3, intake: 2 }, facilityStates: { 'diagnostic-bay': { upgradeLevels: { 'instant-fix': 2 } } } });
+  assert.deepEqual([next.upgradeLevels['revenue-unit'] || 0, next.upgradeLevels.intake], [0, 2]);
+  assert.ok(!next.facilityStates['diagnostic-bay'].upgradeLevels['instant-fix']);
+  assert.ok(next.credits > 100);
   assert.equal(migrateSave(JSON.parse(JSON.stringify(next))).credits, next.credits);
 });
 test('every upgrade has rising cost, a maximum and a unique id', () => {

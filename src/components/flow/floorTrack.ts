@@ -41,13 +41,37 @@ const onCorridor = (y: number): Point => ({ x: CORRIDOR, y });
 const branchTo = (to: Point, ...via: Point[]): Spot => ({ ...to, branch: [...via, to] });
 export const doorSpot: Spot = { ...DOOR, branch: [DOOR] };
 
-export function spots(units: FlowUnit[]): Map<number, Spot> {
-  const seen: Record<string, number> = {};
+/** Which place each unit has within its current station, room or seating. */
+export type Held = Map<number, { key: string; slot: number }>;
+const keyOf = (unit: FlowUnit) => unit.stage === 'room' ? `room${unit.room}` : unit.stage;
+/** Lines move up as the front leaves; everywhere else a unit keeps the place it took. */
+const isLine = (stage: FlowUnit['stage']) => stage === 'bus' || stage[0] === 'q';
+
+/** `held` is updated in place and carries each unit's place from one update to the next. */
+export function spots(units: FlowUnit[], held: Held = new Map()): Map<number, Spot> {
+  const taken: Record<string, Set<number>> = {};
+  const next: Held = new Map();
+  for (const unit of units) {
+    const key = keyOf(unit), before = held.get(unit.id);
+    if (!isLine(unit.stage) && before?.key === key) {
+      (taken[key] ||= new Set()).add(before.slot);
+      next.set(unit.id, before);
+    }
+  }
+  for (const unit of units) {
+    if (next.has(unit.id)) continue;
+    const key = keyOf(unit), used = (taken[key] ||= new Set());
+    let slot = 0;
+    while (used.has(slot)) slot += 1;
+    used.add(slot);
+    next.set(unit.id, { key, slot });
+  }
+  held.clear();
+  next.forEach((place, id) => held.set(id, place));
+
   const result = new Map<number, Spot>();
   for (const unit of units) {
-    const key = unit.stage === 'room' ? `room${unit.room}` : unit.stage;
-    const index = seen[key] || 0;
-    seen[key] = index + 1;
+    const index = next.get(unit.id)!.slot;
     const bench = Number(unit.stage[1]);
     let spot: Spot;
     if (unit.stage === 'q0' || unit.stage === 'q1' || unit.stage === 'q2') {
