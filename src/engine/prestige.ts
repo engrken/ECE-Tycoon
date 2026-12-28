@@ -44,6 +44,7 @@ export function calculateTapeOut(game: GameState, now = Date.now()): TapeOutCalc
       unlockedFacilityIds: ['garage-bench'],
       activeFacilityId: 'garage-bench',
       upgradeLevels: {},
+      facilityStates: {},
       rdLevels: {},
       batchProgress: 0,
       flow: undefined,

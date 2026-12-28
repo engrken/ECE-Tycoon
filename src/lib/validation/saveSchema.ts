@@ -7,7 +7,12 @@ import type { FlowState } from '../../engine/flow/types';
 const progressionLevel = z.number().int().nonnegative().max(MAX_SAVE_PROGRESSION_LEVEL);
 const finite = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const counter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const facilityStates = z.record(z.string(), z.object({
+  upgradeLevels: z.record(z.string(), progressionLevel),
+  flow: z.custom<FlowState>(isFlowState).optional()
+})).optional();
 const countryCampaignProgress = z.object({
+  facilityStates,
   credits: finite,
   patentCredits: finite,
   prestigeCount: counter,
@@ -46,7 +51,7 @@ export const SaveSchema = z.object({
   dailyRewardClaimed: counter, dailyRewardStreak: counter, lastDailyClaimAt: finite,
   dailyEngineerPulls: counter, dailyEquipmentPulls: counter, dailyPullResetDate: z.string(),
   totalUpgradesPurchased: counter, totalResearchPurchased: counter, totalFacilityUnlocks: counter,
-  patentNodes: z.array(z.string()),
+  patentNodes: z.array(z.string()), facilityStates,
   flow: z.custom<FlowState>(isFlowState).optional(),
   settings: z.object({ music: z.number().finite().min(0).max(100), sounds: z.number().finite().min(0).max(100),
     mute: z.boolean(), haptics: z.boolean(), unitPaths: z.boolean() }),

@@ -1,6 +1,6 @@
 import type { GameState } from '../../types/game';
 import { addWithinSafeRange } from '../safeNumbers';
-import { deriveStats, QUEUE_LIMIT, STATION_PAY, type FlowStats } from './config';
+import { BUS_LINE, deriveStats, QUEUE_LIMIT, STATION_PAY, type FlowStats } from './config';
 import type { FlowState, FlowSummary, FlowUnit, PayoutSource, UnitStage } from './types';
 
 export const STEP_SECONDS = 0.25;
@@ -34,7 +34,7 @@ function pay(summary: FlowSummary, source: PayoutSource, amount: number) {
 /** Advances one fixed step, mutating `flow` (callers pass a private copy). */
 function step(flow: FlowState, stats: FlowStats, summary: FlowSummary) {
   const dt = STEP_SECONDS;
-  const count: Record<UnitStage, number> = { q0: 0, s0: 0, q1: 0, s1: 0, q2: 0, s2: 0, room: 0, wait: 0, gate: 0 };
+  const count: Record<UnitStage, number> = { q0: 0, s0: 0, q1: 0, s1: 0, q2: 0, s2: 0, room: 0, wait: 0, gate: 0, bus: 0 };
   const inRoom = [0, 0, 0];
   for (const unit of flow.units) {
     count[unit.stage] += 1;
@@ -52,25 +52,35 @@ function step(flow: FlowState, stats: FlowStats, summary: FlowSummary) {
 
   for (const unit of flow.units) {
     if (unit.travel > 0) { unit.travel = Math.max(0, unit.travel - dt); continue; }
-    if (unit.work > 0) unit.work = Math.max(0, unit.work - dt);
+    // Riders in the bus line only count down while they are the one boarding.
+    if (unit.work > 0 && unit.stage !== 'bus') unit.work = Math.max(0, unit.work - dt);
   }
 
-  // Downstream first, so a freed slot can be refilled in the same step.
-  const departed: FlowUnit[] = [];
-  for (const unit of flow.units) {
-    if (unit.stage !== 'gate' || unit.work > 0 || flow.truckAway > 0 || flow.truckLoad >= stats.truckSlots) continue;
-    pay(summary, 'gate', stats.unitValue * STATION_PAY[3]);
-    summary.inspected += 1;
-    flow.truckLoad += 1;
-    count.gate -= 1;
-    departed.push(unit);
+  // Boarding: one rider at a time, only while the bus is at the stop. It leaves when full.
+  if (flow.truckAway === 0 && flow.truckLoad < stats.truckSlots) {
+    const rider = flow.units.find(unit => unit.stage === 'bus' && unit.travel === 0);
+    if (rider) {
+      rider.work = Math.max(0, rider.work - dt);
+      if (rider.work === 0) {
+        flow.truckLoad += 1;
+        count.bus -= 1;
+        flow.units = flow.units.filter(unit => unit !== rider);
+      }
+    }
   }
-  if (departed.length) flow.units = flow.units.filter(unit => !departed.includes(unit));
   if (flow.truckAway === 0 && flow.truckLoad >= stats.truckSlots) {
     pay(summary, 'truck', stats.unitValue * stats.deliveryShare * flow.truckLoad);
     summary.departures += 1;
     flow.truckLoad = 0;
     flow.truckAway = stats.truckSeconds;
+  }
+
+  // Downstream first, so a freed slot can be refilled in the same step.
+  for (const unit of flow.units) {
+    if (unit.stage !== 'gate' || unit.work > 0 || count.bus >= BUS_LINE) continue;
+    pay(summary, 'gate', stats.unitValue * STATION_PAY[3]);
+    summary.inspected += 1;
+    move(unit, 'bus', stats.boardSeconds);
   }
 
   for (const unit of flow.units) {

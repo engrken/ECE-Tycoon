@@ -1,6 +1,6 @@
 import type { FlowState } from './types';
 
-const STAGES = ['q0', 's0', 'q1', 's1', 'q2', 's2', 'room', 'wait', 'gate'];
+const STAGES = ['q0', 's0', 'q1', 's1', 'q2', 's2', 'room', 'wait', 'gate', 'bus'];
 const amount = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 const whole = (value: unknown, min: number, max: number) => Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
 

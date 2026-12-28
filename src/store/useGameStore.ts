@@ -1,3 +1,7 @@
+import { canStartRewardedAd } from '../engine/monetization';
+import { ENABLE_REWARDED_ADS } from '../lib/config';
+import { maxedFacilities } from '../engine/economy';
+import { flowCost, roomPrice } from '../engine/flow/config';
 import { create } from 'zustand';
 import type { GameState } from '../types/game';
 import { migrateSave } from '../lib/validation/migrations';
@@ -14,10 +18,10 @@ import { ENGINEERS } from '../data/engineers';
 import { EQUIPMENT } from '../data/equipment';
 import { PATENT_NODES } from '../data/prestige';
 import { calculateTapeOut, countElapsedIntervals } from '../engine/prestige';
-import { BASE_OFFLINE_CAP_MS, CONTENT_VERSION } from '../lib/config';
+import { CONTENT_VERSION } from '../lib/config';
 import { DAILY_TASKS } from '../data/tasks';
 import { ENGINEER_GACHA_RATES, EQUIPMENT_GACHA_RATES, equipmentRarity, pickByRarity, rollRarity, withPatentDropBonus } from '../engine/gacha';
-import { engineerMasteryCost, engineerPower } from '../engine/mastery';
+import { engineerPower } from '../engine/mastery';
 import { dailyLoginReward } from '../engine/rewards';
 import { activateCountryCampaign } from '../engine/campaigns';
 import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT, canClaimAdFreeReward, monotonicRewardedAdTimestamp, sanitizeVerifiedEntitlements } from '../engine/monetization';
@@ -29,12 +33,12 @@ type Store = {
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
   recordRewardedAd: (now: number) => boolean; applyVerifiedEntitlements: (perks: string[]) => Promise<void>;
-  claimAdFreeReward: (kind: 'income'|'speed'|'gem'|'engineer'|'equipment'|'offline') => string | null;
+  claimAdFreeReward: (kind: 'income'|'speed'|'gem'|'engineer'|'equipment') => string | null;
   claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost: number, premium?: boolean) => string;
-  pullEquipment: (gemCost: number, premium?: boolean) => string; buyEngineerMastery: (id: string) => boolean;
+  pullEquipment: (gemCost: number, premium?: boolean) => string;
   applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
-  updateSettings: (patch: Partial<GameState['settings']>) => void; setOfflineClaimed: (multiplier?: number) => void;
+  updateSettings: (patch: Partial<GameState['settings']>) => void;
   tapeOut: () => number; completeTutorial: () => void; reset: () => Promise<void>; replace: (game: GameState) => void;
 };
 const initial = migrateSave(null);
@@ -46,20 +50,12 @@ const resetDaily = (g: GameState): GameState => g.dailyPullResetDate === today()
 };
 const addXp = (g: GameState, amount: number): GameState => applyCareerXp(g, amount);
 const save = (g: GameState) => { void persistSave(g).catch(() => undefined); };
-const offlineCap = (g: GameState) => g.patentNodes.includes('offline-cap') ? 24 * 3600000 : BASE_OFFLINE_CAP_MS;
 /** Gaps shorter than this count as continuous play and are credited directly. */
 const AWAY_MS = 60_000;
 
-/** The single catch-up path for load and resume: simulate once from flow.at, then hold the earnings in the save until claimed. */
-function catchUp(game: GameState, now: number) {
-  const from = game.flow?.at ?? game.lastSavedAt;
-  const elapsedMs = from > 0 ? Math.min(offlineCap(game), Math.max(0, now - from)) : 0;
-  const away = elapsedMs >= AWAY_MS;
-  const seeded = game.flow || from <= 0 ? game : { ...game, flow: createFlow(from) };
-  const result = runFactory(seeded, now, offlineCap(game), !away);
-  return { ...result.game, lastSavedAt: now,
-    pendingOfflineCredits: addWithinSafeRange(game.pendingOfflineCredits, away ? Math.floor(result.summary.earned) : 0),
-    pendingOfflineMs: game.pendingOfflineMs + (away ? elapsedMs : 0) };
+/** Nothing is produced while the player is away: the line picks up where it stopped. */
+function catchUp(game: GameState, now: number): GameState {
+  return { ...game, lastSavedAt: now, flow: { ...(game.flow ?? createFlow(now)), at: now } };
 }
 
 export const useGameStore = create<Store>((set, get) => ({
@@ -105,15 +101,15 @@ export const useGameStore = create<Store>((set, get) => ({
       : 0;
     for (let interval = 0; interval < automationIntervals; interval += 1) {
       const candidates = [
-        ...FLOW_UPGRADES.filter(item => (next.upgradeLevels[item.id] || 0) < item.max || (item.max === 60 && next.prestigeCount >= 1)).map(item => {
+        ...FLOW_UPGRADES.filter(item => (next.upgradeLevels[item.id] || 0) < item.max && !needsRoom(item.id, next.upgradeLevels)).map(item => {
           const level = next.upgradeLevels[item.id] || 0;
-          return { ...item, kind: 'floor' as const, level, cost: upgradeCost(item.baseCost, item.growth, level) };
+          return { ...item, kind: 'floor' as const, level, cost: flowCost(next, item, level) };
         }),
         ...RD_UPGRADES.filter(item => next.unlockedFacilityIds.includes(item.unlock)).map(item => {
           const level = next.rdLevels[item.id] || 0;
           return { ...item, kind: 'rd' as const, level, cost: researchCost(item.baseCost, item.growth, level, next) };
         })
-      ].filter(item => canIncreaseProgressionLevel(item.level) && (item.kind === 'floor' || item.level < 60 || next.prestigeCount >= 1) && item.cost <= next.credits)
+      ].filter(item => canIncreaseProgressionLevel(item.level) && (item.kind === 'floor' || item.level < item.max) && item.cost <= next.credits)
         .sort((a, b) => a.cost - b.cost);
       const choice = candidates[0];
       if (!choice) break;
@@ -139,18 +135,17 @@ export const useGameStore = create<Store>((set, get) => ({
   buyUpgrade: (id) => {
     const g = get().game, config = FLOW_UPGRADES.find(x => x.id === id), level = g.upgradeLevels[id] || 0;
     if (!config || needsRoom(id, g.upgradeLevels)) return false;
-    // Long-running upgrades keep the existing post-Tape-Out mastery track beyond their maximum.
-    const mastery = config.max === 60 && g.prestigeCount >= 1;
-    if (!canIncreaseProgressionLevel(level) || (level >= config.max && !mastery)) return false;
-    const cost = upgradeCost(config.baseCost, config.growth, level); if (g.credits < cost) return false;
+    if (level >= config.max) return false;
+    const cost = flowCost(g, config, level); if (g.credits < cost) return false;
     set({ game: addXp({ ...g, credits: g.credits - cost, dailyUpgradeCount: addWithinSafeRange(g.dailyUpgradeCount, 1),
       totalUpgradesPurchased: addWithinSafeRange(g.totalUpgradesPurchased, 1),
       upgradeLevels: { ...g.upgradeLevels, [id]: level + 1 } }, 12) }); return true;
   },
   unlockRoom: (id) => {
     const g = get().game, room = SIDE_ROOMS.find(x => x.id === id);
-    if (!room || (g.upgradeLevels[id] || 0) > 0 || g.credits < room.price) return false;
-    set({ game: addXp({ ...g, credits: g.credits - room.price, upgradeLevels: { ...g.upgradeLevels, [id]: 1 } }, 40) });
+    if (!room || (g.upgradeLevels[id] || 0) > 0) return false;
+    const price = roomPrice(g, room); if (g.credits < price) return false;
+    set({ game: addXp({ ...g, credits: g.credits - price, upgradeLevels: { ...g.upgradeLevels, [id]: 1 } }, 40) });
     save(get().game);
     return true;
   },
@@ -162,7 +157,7 @@ export const useGameStore = create<Store>((set, get) => ({
   },
   buyRd: (id) => {
     const g = get().game, config = RD_UPGRADES.find(x => x.id === id), level = g.rdLevels[id] || 0;
-    if (!config || !canIncreaseProgressionLevel(level) || !g.unlockedFacilityIds.includes(config.unlock) || (level >= 60 && g.prestigeCount < 1)) return false;
+    if (!config || !canIncreaseProgressionLevel(level) || !g.unlockedFacilityIds.includes(config.unlock) || level >= config.max) return false;
     const cost = researchCost(config.baseCost, config.growth, level, g); if (g.credits < cost) return false;
     set({ game: addXp({ ...g, credits: g.credits - cost, dailyResearchCount: addWithinSafeRange(g.dailyResearchCount, 1),
       totalResearchPurchased: addWithinSafeRange(g.totalResearchPurchased, 1),
@@ -172,6 +167,9 @@ export const useGameStore = create<Store>((set, get) => ({
     const g = get().game, facility = FACILITIES.find(f => f.id === id);
     if (!facility || g.unlockedFacilityIds.includes(id) || g.credits < facility.unlockCost) return false;
     if (!getSectorUnlockStatus(facility.sector, g.unlockedFacilityIds).unlocked) return false;
+    // The floor before this one has to be finished first.
+    const previous = FACILITIES[FACILITIES.indexOf(facility) - 1];
+    if (previous && !maxedFacilities(g).includes(previous.id)) return false;
     set({ game: addXp({ ...g, credits: g.credits - facility.unlockCost, totalFacilityUnlocks: addWithinSafeRange(g.totalFacilityUnlocks, 1), unlockedFacilityIds: [...g.unlockedFacilityIds, id] }, 65) }); return true;
   },
   activateCountry: (countryId) => {
@@ -184,7 +182,15 @@ export const useGameStore = create<Store>((set, get) => ({
       return false;
     }
   },
-  selectFacility: (id) => set(({ game }) => game.unlockedFacilityIds.includes(id) ? ({ game: { ...game, activeFacilityId: id } }) : ({})),
+  selectFacility: (id) => set(({ game }) => {
+    if (!game.unlockedFacilityIds.includes(id) || id === game.activeFacilityId) return {};
+    const states = { ...(game.facilityStates || {}),
+      [game.activeFacilityId]: { upgradeLevels: game.upgradeLevels, flow: game.flow } };
+    const target = states[id] || { upgradeLevels: {} };
+    return { lastSummary: null, game: { ...game, activeFacilityId: id, facilityStates: states, upgradeLevels: target.upgradeLevels,
+      // A floor left behind stood still; it carries on from now.
+      flow: target.flow && { ...target.flow, at: Date.now() } } };
+  }),
   applyVerifiedEntitlements: async (perks) => {
     const current = get().game;
     const ownedPerks = sanitizeVerifiedEntitlements([...current.ownedPerks, ...perks]);
@@ -196,16 +202,20 @@ export const useGameStore = create<Store>((set, get) => ({
   claimAdFreeReward: (kind) => {
     const current = get().game;
     const game = resetDaily(current);
-    const availableOfflineCredits = get().game.pendingOfflineCredits;
-    if (!game.ownedPerks.includes('no-forced-ads') ||
-        !canClaimAdFreeReward(game.dailyAdFreeClaims) ||
-        (kind === 'offline' && availableOfflineCredits <= 0)) {
+    const paid = game.ownedPerks.includes('no-forced-ads');
+    // Without No Ads: boosts only, fewer a day and with a wait between them.
+    const allowed = paid ? canClaimAdFreeReward(game.dailyAdFreeClaims)
+      : !ENABLE_REWARDED_ADS && (kind === 'income' || kind === 'speed')
+        && canStartRewardedAd(game.dailyRewardedAdsShown, game.lastRewardedAdAt, Date.now());
+    if (!allowed) {
       if (game !== current) set({ game });
       return null;
     }
 
     const now = Date.now();
-    let next: GameState = { ...game, dailyAdFreeClaims: addWithinSafeRange(game.dailyAdFreeClaims, 1, AD_FREE_DAILY_REWARD_LIMIT) };
+    let next: GameState = paid
+      ? { ...game, dailyAdFreeClaims: addWithinSafeRange(game.dailyAdFreeClaims, 1, AD_FREE_DAILY_REWARD_LIMIT) }
+      : { ...game, dailyRewardedAdsShown: game.dailyRewardedAdsShown + 1, lastRewardedAdAt: now };
     let message: string;
 
     if (kind === 'income') {
@@ -227,8 +237,8 @@ export const useGameStore = create<Store>((set, get) => ({
         dailyCollectionCount: addWithinSafeRange(game.dailyCollectionCount, 1),
       };
       if (stars >= 5) {
-        next = { ...base, wildcardShards: addWithinSafeRange(game.wildcardShards, 1) };
-        message = engineer.name + ' duplicate converted to +1 Wildcard Shard';
+        next = { ...base, gems: addWithinSafeRange(game.gems, 2) };
+        message = engineer.name + ' duplicate converted to +2 Gems';
       } else {
         next = addXp({
           ...base,
@@ -237,7 +247,7 @@ export const useGameStore = create<Store>((set, get) => ({
         }, 20);
         message = engineer.name + ' recruited · ' + (stars + 1) + '/5 stars';
       }
-    } else if (kind === 'equipment') {
+    } else {
       const rarity = rollRarity(withPatentDropBonus(EQUIPMENT_GACHA_RATES.basic, game.patentNodes.includes('drop-rates')));
       const equipment = pickByRarity(EQUIPMENT, rarity, item => equipmentRarity(item.boost));
       const duplicate = game.equipmentIds.includes(equipment.id);
@@ -250,19 +260,6 @@ export const useGameStore = create<Store>((set, get) => ({
       };
       next = duplicate ? base : addXp(base, 20);
       message = duplicate ? equipment.name + ' duplicate · +1 Gem' : equipment.name + ' added to equipment';
-    } else {
-      const doubledCredits = Math.min(Number.MAX_SAFE_INTEGER, Math.floor(availableOfflineCredits) * 2);
-      next = {
-        ...next,
-        credits: addWithinSafeRange(game.credits, doubledCredits),
-        runLifetimeCredits: addWithinSafeRange(game.runLifetimeCredits, doubledCredits),
-        lastSavedAt: now,
-        pendingOfflineCredits: 0,
-        pendingOfflineMs: 0,
-      };
-      set({ game: next });
-      save(next);
-      return 'Doubled offline earnings claimed · +' + doubledCredits + ' Credits';
     }
 
     set({ game: next });
@@ -305,7 +302,7 @@ export const useGameStore = create<Store>((set, get) => ({
   assignBest: () => set(({ game }) => {
     const team: Record<string,string> = {};
     for (const role of ['Lead','Diagnostics','Supply','QA']) {
-      const best = ENGINEERS.filter(e => e.role === role && game.engineerIds.includes(e.id)).sort((a,b) => engineerPower(b, game.engineerStars[b.id] || 1, game.engineerMastery[b.id] || 0) - engineerPower(a, game.engineerStars[a.id] || 1, game.engineerMastery[a.id] || 0))[0];
+      const best = ENGINEERS.filter(e => e.role === role && game.engineerIds.includes(e.id)).sort((a,b) => engineerPower(b, game.engineerStars[b.id] || 1) - engineerPower(a, game.engineerStars[a.id] || 1))[0];
       if (best) team[role] = best.id;
     }
     return { game: { ...game, activeTeam: team } };
@@ -319,22 +316,11 @@ export const useGameStore = create<Store>((set, get) => ({
     const stars = g.engineerStars[e.id] || 0;
     const base = { ...g, gems: g.gems - cost, dailyCollectionCount: addWithinSafeRange(g.dailyCollectionCount, 1) };
     if (stars >= 5) {
-      set({ game: { ...base, wildcardShards: addWithinSafeRange(base.wildcardShards, 1) } });
-      return e.name + ' · +1 WILDCARD SHARD';
+      set({ game: { ...base, gems: addWithinSafeRange(base.gems, 2) } });
+      return e.name + ' · DUPLICATE · +2 GEMS';
     }
     set({ game: addXp({ ...base, engineerIds: [...new Set([...base.engineerIds, e.id])], engineerStars: { ...base.engineerStars, [e.id]: stars + 1 } }, 20) });
     return e.name + ' · ' + (stars + 1) + '/5★';
-  },
-  buyEngineerMastery: (id) => {
-    const g = get().game;
-    if (!g.engineerIds.includes(id)) return false;
-    const rank = g.engineerMastery[id] || 0;
-    if (!canIncreaseProgressionLevel(rank)) return false;
-    const cost = engineerMasteryCost(rank);
-    if (g.wildcardShards < cost) return false;
-    set({ game: addXp({ ...g, wildcardShards: g.wildcardShards - cost,
-      engineerMastery: { ...g.engineerMastery, [id]: rank + 1 } }, 10) });
-    return true;
   },
   pullEquipment: (cost, premium = false) => {
     const g = get().game;
@@ -362,14 +348,12 @@ export const useGameStore = create<Store>((set, get) => ({
       dailyRewardStreak: streak, dailyRewardClaimed: new Date(now).getDate(), lastDailyClaimAt: now } };
   }),
   updateSettings: (patch) => set(({ game }) => ({ game: { ...game, settings: { ...game.settings, ...patch } } })),
-  setOfflineClaimed: (multiplier = 1) => {
-    const g = get().game;
-    const factor = Math.max(1, Math.min(2, Number.isFinite(multiplier) ? multiplier : 1));
-    const reward = Math.floor(g.pendingOfflineCredits * factor);
-    const next = { ...g, credits: addWithinSafeRange(g.credits, reward), runLifetimeCredits: addWithinSafeRange(g.runLifetimeCredits, reward),
-      pendingOfflineCredits: 0, pendingOfflineMs: 0 };
-    set({ game: next });
-    save(next);
+  tapeOut: () => {
+    const result = calculateTapeOut(get().game);
+    if (!result) return 0;
+    set({ game: result.game });
+    save(result.game);
+    return result.patents;
   },
   completeTutorial: () => {
     const current = get().game;
@@ -377,13 +361,6 @@ export const useGameStore = create<Store>((set, get) => ({
     const next = { ...current, tutorialCompleted: true };
     set({ game: next });
     save(next);
-  },
-  tapeOut: () => {
-    const result = calculateTapeOut(get().game);
-    if (!result) return 0;
-    set({ game: result.game });
-    save(result.game);
-    return result.patents;
   },
   reset: async () => {
     // Reset gameplay progression without revoking lifetime products verified by Google Play.
@@ -399,7 +376,7 @@ export const useGameStore = create<Store>((set, get) => ({
 }));
 
 // Spending, rewards and choices are saved at once. A tick or checkpoint may never come if the app is killed.
-const SAVED_ACTIONS = ['buyUpgrade', 'buyRd', 'buyPatentNode', 'unlockFacility', 'selectFacility', 'buyEngineerMastery', 'pullEngineer',
+const SAVED_ACTIONS = ['buyUpgrade', 'buyRd', 'buyPatentNode', 'unlockFacility', 'selectFacility', 'pullEngineer',
   'pullEquipment', 'assignBest', 'claimTask', 'claimDaily', 'applyBoost', 'updateSettings', 'replace'] as const;
 const savedAfter = <A extends unknown[], R>(action: (...args: A) => R) => (...args: A): R => {
   const before = useGameStore.getState().game;
@@ -411,3 +388,4 @@ const savedAfter = <A extends unknown[], R>(action: (...args: A) => R) => (...ar
 const actions = useGameStore.getState();
 useGameStore.setState(Object.fromEntries(SAVED_ACTIONS.map(name =>
   [name, savedAfter(actions[name] as (...args: unknown[]) => unknown)])) as Partial<Store>);
+

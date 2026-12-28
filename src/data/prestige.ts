@@ -5,6 +5,6 @@ export const PATENT_NODES = [
   { id: 'base-yield', name: 'Higher Base Yield', detail: 'Increase base facility income by 25%.' },
   { id: 'drop-rates', name: 'Bonus Drop Rates', detail: 'Add 2 percentage points to Epic/Legendary odds combined.' },
   { id: 'auto-upgrades', name: 'Auto-Unlock Upgrades', detail: 'Automatically buy the cheapest affordable Floor or unlocked R&D upgrade every 15 seconds.' },
-  { id: 'offline-cap', name: 'Offline Cap Extension', detail: 'Extend offline earnings to 24 hours.' }
+  { id: 'offline-cap', name: 'Delivery Contracts', detail: 'Increase the delivery reward from every bus by 25%.' }
 ];
 export const PRESTIGE_THRESHOLD = 1_000_000;

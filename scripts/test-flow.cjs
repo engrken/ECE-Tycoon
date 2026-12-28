@@ -17,7 +17,7 @@ execFileSync(process.execPath, [
 const load = file => require(path.join(temp, file));
 const { advanceFlow, createFlow } = load('engine/flow/simulate.js');
 const { runFactory } = load('engine/flow/apply.js');
-const { deriveStats, estimatedIncomePerMinute, FLOW_UPGRADES } = load('engine/flow/config.js');
+const { deriveStats, estimatedIncomePerMinute, FLOW_UPGRADES, SIDE_ROOMS, BUS_LINE, isFacilityMaxed, flowCost } = load('engine/flow/config.js');
 const { isFlowState } = load('engine/flow/validate.js');
 const { migrateSave, migrateImportedSave } = load('lib/validation/migrations.js');
 const { withActiveCountryCampaignSnapshot, activateCountryCampaign } = load('engine/campaigns.js');
@@ -45,7 +45,7 @@ const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
 test('units spawn without input and pass every station in order', () => {
-  const order = ['q0', 's0', 'q1', 's1', 'q2', 's2', 'wait', 'gate'];
+  const order = ['q0', 's0', 'q1', 's1', 'q2', 's2', 'wait', 'gate', 'bus'];
   const seen = new Map();
   const { total } = watch(game(), 120, flow => {
     for (const unit of flow.units) {
@@ -68,7 +68,8 @@ test('station, waiting-area and transport capacity are never exceeded', () => {
 });
 test('no unit is lost: spawned equals on-line plus inspected', () => {
   const { flow, total } = watch(game({ intake: 20 }), 900);
-  assert.equal(total.spawned, flow.units.length + total.inspected);
+  // Riders in the bus line have passed inspection but are still on the floor.
+  assert.equal(total.spawned, flow.units.length - count(flow, 'bus') + total.inspected);
   assert.equal(flow.nextId, total.spawned + 1);
 });
 test('upgrading the bottleneck shortens its queue and raises throughput', () => {
@@ -107,7 +108,7 @@ test('side rooms charge extra once, stay within capacity and release units', () 
   assert.ok(rooms.flow.units.every(unit => unit.stage !== 'room' || unit.id > rooms.total.spawned - 40));
   assert.equal(watch(game(), 600).total.payouts.room0, undefined);
 });
-test('offline earnings are capped and departures continue', () => {
+test('the engine caps a long catch-up and departures continue', () => {
   const eight = advanceFlow(game(), createFlow(T0, 7), T0 + 100 * HOUR, 8 * HOUR);
   const exact = advanceFlow(game(), createFlow(T0, 7), T0 + 8 * HOUR, 8 * HOUR);
   assert.ok(Math.abs(eight.summary.earned - exact.summary.earned) < 1e-6);
@@ -136,7 +137,7 @@ test('the factory survives a save round trip and each country has its own', () =
 });
 test('a version 12 save keeps progress and starts an empty line', () => {
   const old = migrateSave({ saveVersion: 12, credits: 5000, gems: 9, batchProgress: 20, upgradeLevels: { intake: 4 } });
-  assert.deepEqual([old.saveVersion, old.credits, old.gems, old.batchProgress, old.upgradeLevels.intake, old.flow], [13, 5000, 9, 0, 4, undefined]);
+  assert.deepEqual([old.saveVersion, old.credits, old.gems, old.batchProgress, old.upgradeLevels.intake, old.flow], [14, 5000, 9, 0, 4, undefined]);
 });
 test('unclaimed offline earnings survive a reload but not an import', () => {
   const saved = { ...migrateSave(null), pendingOfflineCredits: 145, pendingOfflineMs: 600_000 };
@@ -153,6 +154,41 @@ test('the first intake and first income upgrades raise income at the start', () 
   }
 });
 
+test('the bus line boards one at a time, and only a full bus leaves', () => {
+  const g = game({ intake: 10 });
+  let last = 0, departed = 0;
+  let flow = createFlow(T0, 7);
+  for (let step = 1; step <= 2400; step += 1) {
+    const result = advanceFlow(g, flow, T0 + step * 250, HOUR);
+    const stats = deriveStats(g, result.flow.at);
+    assert.ok(count(result.flow, 'bus') <= BUS_LINE);
+    if (result.summary.departures) { departed += 1; assert.equal(last, stats.truckSlots - 1, 'left before it was full'); }
+    else assert.ok(result.flow.truckLoad - last <= 1, 'more than one boarded at once');
+    if (result.flow.truckAway > 0) assert.equal(result.flow.truckLoad, 0);
+    flow = result.flow; last = flow.truckLoad;
+  }
+  assert.ok(departed > 3);
+});
+test('Waiting & Cargo adds seats in the waiting area and on the bus', () => {
+  const base = deriveStats(game(), T0), one = deriveStats(game({ 'batch-capacity': 1 }), T0);
+  assert.equal(one.waitingSlots, base.waitingSlots + 2);
+  assert.equal(one.truckSlots, base.truckSlots + 1);
+});
+test('a floor is maxed only with every upgrade and room, and later floors cost more', () => {
+  const full = Object.fromEntries([...FLOW_UPGRADES.map(item => [item.id, item.max]), ...SIDE_ROOMS.map(room => [room.id, 1])]);
+  assert.equal(isFacilityMaxed(full), true);
+  assert.equal(isFacilityMaxed({ ...full, intake: 9 }), false);
+  assert.equal(isFacilityMaxed({ ...full, 'room-rf': 0 }), false);
+  assert.ok(flowCost(game({}, { activeFacilityId: 'phone-repair' }), FLOW_UPGRADES[0]) > flowCost(game(), FLOW_UPGRADES[0]));
+});
+test('upgrading from version 13 refunds removed levels and pays held earnings once', () => {
+  const old = { saveVersion: 13, credits: 1000, gems: 3, upgradeLevels: { intake: 12 }, pendingOfflineCredits: 145, tutorialCompleted: true };
+  const next = migrateSave(old);
+  assert.equal(next.upgradeLevels.intake, 10);
+  assert.ok(next.credits > 1145);
+  assert.equal(next.pendingOfflineCredits, 0);
+  assert.equal(migrateSave(JSON.parse(JSON.stringify(next))).credits, next.credits);
+});
 test('every upgrade has rising cost, a maximum and a unique id', () => {
   assert.equal(new Set(FLOW_UPGRADES.map(item => item.id)).size, FLOW_UPGRADES.length);
   for (const item of FLOW_UPGRADES) assert.ok(item.growth > 1 && item.max > 0 && item.baseCost > 0, item.id);

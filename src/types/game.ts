@@ -4,7 +4,10 @@ export type TabId = 'shop' | 'facilities' | 'floor' | 'rd' | 'team';
 export type Facility = { id: string; name: string; short: string; sector: number; unlockCost: number; income: number; subtitle: string };
 export type Engineer = { id: string; name: string; role: 'Lead' | 'Diagnostics' | 'Supply' | 'QA'; rarity: 'Common' | 'Rare' | 'Epic' | 'Legendary'; boost: number };
 export type Equipment = { id: string; name: string; category: 'Bench' | 'Factory' | 'RF/Comms' | 'Fab'; stat: 'Assembly Speed' | 'Line Income' | 'Diagnostic Speed' | 'Station Income' | 'QA Speed'; boost: number };
+/** Upgrades, rooms and the live line of a facility that is not currently being run. */
+export type FacilityState = { upgradeLevels: Record<string, number>; flow?: FlowState };
 export type CountryCampaignProgress = {
+  facilityStates?: Record<string, FacilityState>;
   credits: number;
   patentCredits: number;
   prestigeCount: number;
@@ -33,5 +36,6 @@ export type GameState = {
   dailyDispatches: number; dailyBoardsInspected: number; dailyPlaySeconds: number; dailyUpgradeCount: number; dailyResearchCount: number; dailyCollectionCount: number; dailyTaskGemsClaimed: number; dailyTaskGemRewards: Record<string, number>; dailyGemClaims: number; dailyAdFreeClaims: number; dailyRewardedAdsShown: number; lastRewardedAdAt: number;
   dailyRewardClaimed: number; dailyRewardStreak: number; lastDailyClaimAt: number; dailyEngineerPulls: number; dailyEquipmentPulls: number; dailyPullResetDate: string;
   totalUpgradesPurchased: number; totalResearchPurchased: number; totalFacilityUnlocks: number;
+  facilityStates?: Record<string, FacilityState>;
   patentNodes: string[]; flow?: FlowState; settings: GameSettings; lastSeenContentVersion: string; tutorialCompleted: boolean;
 };

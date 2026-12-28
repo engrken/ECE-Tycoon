@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../../lib/config';
-import { upgradeCost } from '../../engine/economy';
 import { peso } from '../../engine/format';
-import { FLOW_UPGRADES, needsRoom, type FlowUpgradeTab } from '../../engine/flow/config';
-import { MAX_SAVE_PROGRESSION_LEVEL } from '../../engine/safeNumbers';
+import { FLOW_UPGRADES, flowCost, needsRoom, type FlowUpgradeTab } from '../../engine/flow/config';
 import type { GameState } from '../../types/game';
 
 const TABS: { id: FlowUpgradeTab; label: string }[] = [
@@ -21,12 +19,11 @@ export function UpgradeDock({ game, onBuy, row }: { game: GameState; onBuy: (id:
     </Pressable>)}</View>
     <ScrollView horizontal={row} contentContainerStyle={{ gap: 6 }}>{FLOW_UPGRADES.filter(item => item.tab === tab).map(item => {
       const level = game.upgradeLevels[item.id] || 0;
-      const mastery = item.max === 60 && game.prestigeCount >= 1;
-      const maxed = level >= MAX_SAVE_PROGRESSION_LEVEL || (level >= item.max && !mastery);
-      const cost = upgradeCost(item.baseCost, item.growth, level);
+      const maxed = level >= item.max;
+      const cost = flowCost(game, item, level);
       const locked = needsRoom(item.id, game.upgradeLevels);
       const disabled = locked || maxed || game.credits < cost;
-      const rank = level > item.max ? `Mastery +${level - item.max}` : `Lv. ${level}/${item.max}`;
+      const rank = `Lv. ${level}/${item.max}`;
       return <View key={item.id} style={[S.card, row && S.tile, !disabled && { borderColor: COLORS.blue, borderWidth: 2 }]}>
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={S.title}>{item.title}{row ? '' : ` · ${rank}`}</Text>

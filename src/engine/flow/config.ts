@@ -1,10 +1,10 @@
 import type { GameState } from '../../types/game';
-import { incomePerMinute } from '../economy';
+import { facilityScale, incomePerMinute, upgradeCost } from '../economy';
 
 export const SIDE_ROOMS = [
-  { id: 'room-firmware', name: 'Firmware Flashing Room', equipmentId: 'logic-analyzer', price: 250, seconds: 6, value: 0.5 },
-  { id: 'room-thermal', name: 'Thermal Imaging Room', equipmentId: 'thermal-camera', price: 4_000, seconds: 8, value: 0.9 },
-  { id: 'room-rf', name: 'RF Tuning Room', equipmentId: 'spectrum', price: 60_000, seconds: 10, value: 1.5 }
+  { id: 'room-firmware', name: 'Firmware Flashing Room', equipmentId: 'logic-analyzer', price: 150, seconds: 6, value: 0.5 },
+  { id: 'room-thermal', name: 'Thermal Imaging Room', equipmentId: 'thermal-camera', price: 600, seconds: 8, value: 0.9 },
+  { id: 'room-rf', name: 'RF Tuning Room', equipmentId: 'spectrum', price: 1_500, seconds: 10, value: 1.5 }
 ] as const;
 
 export const STATION_NAMES = ['Circuit Diagnostics', 'Component Rework', 'Bench Calibration', 'Final Function QA'] as const;
@@ -20,25 +20,40 @@ export type FlowUpgrade = {
 };
 /** IDs that already existed keep their saved levels; their effects now act on real units. */
 export const FLOW_UPGRADES: FlowUpgrade[] = [
-  { id: 'intake', tab: 'front', title: 'Client Intake', description: '+12% arrival rate', baseCost: 30, growth: 1.17, max: 60 },
-  { id: 'diagnostic-speed', tab: 'front', title: 'Diagnostic Speed', description: '+14% diagnostics speed', baseCost: 40, growth: 1.18, max: 60 },
-  { id: 'conveyor', tab: 'front', title: 'Rework Line', description: '+10% rework and transfer speed', baseCost: 45, growth: 1.18, max: 60 },
-  { id: 'calibration-speed', tab: 'front', title: 'Calibration Speed', description: '+12% calibration speed', baseCost: 50, growth: 1.18, max: 60 },
-  { id: 'slots-diagnostics', tab: 'front', title: 'Diagnostics Bench', description: '+1 service slot', baseCost: 150, growth: 3, max: 5 },
-  { id: 'slots-rework', tab: 'front', title: 'Rework Bench', description: '+1 service slot', baseCost: 180, growth: 3, max: 5 },
-  { id: 'slots-calibration', tab: 'front', title: 'Calibration Bench', description: '+1 service slot', baseCost: 220, growth: 3, max: 5 },
-  { id: 'revenue-unit', tab: 'front', title: 'Revenue / Unit', description: '+16% payment per service', baseCost: 65, growth: 1.19, max: 60 },
-  { id: 'facility-revenue', tab: 'front', title: 'Facility Revenue', description: '+15% payment per service', baseCost: 60, growth: 1.19, max: 60 },
-  { id: 'instant-fix', tab: 'front', title: 'Instant Fix Chance', description: '+2% chance a station finishes at once', baseCost: 100, growth: 1.22, max: 25 },
-  { id: 'batch-capacity', tab: 'transport', title: 'Waiting & Cargo', description: '+2 waiting slots, +1 transport slot', baseCost: 55, growth: 1.2, max: 60 },
-  { id: 'dispatch-speed', tab: 'transport', title: 'Dispatch Speed', description: '+12% final QA and transport speed', baseCost: 75, growth: 1.18, max: 60 },
-  { id: 'slots-qa', tab: 'transport', title: 'QA Gate Lanes', description: '+1 final gate slot', baseCost: 260, growth: 3, max: 5 },
-  { id: 'lot-bonus', tab: 'transport', title: 'Delivery Bonus', description: '+20% delivery reward', baseCost: 90, growth: 1.2, max: 60 },
-  { id: 'side-chance', tab: 'rooms', title: 'Service Upsell', description: '+3 points side-room visit chance', baseCost: 120, growth: 1.3, max: 15 },
-  { id: 'side-value', tab: 'rooms', title: 'Premium Services', description: '+15% side-room spending', baseCost: 150, growth: 1.22, max: 30 },
-  { id: 'side-speed', tab: 'rooms', title: 'Specialist Speed', description: '+10% side-room speed', baseCost: 130, growth: 1.22, max: 30 },
-  { id: 'side-slots', tab: 'rooms', title: 'Room Capacity', description: '+1 slot in every open room', baseCost: 500, growth: 3, max: 4 }
+  { id: 'intake', tab: 'front', title: 'Client Intake', description: '+12% arrival rate', baseCost: 30, growth: 1.17, max: 10 },
+  { id: 'diagnostic-speed', tab: 'front', title: 'Diagnostic Speed', description: '+14% diagnostics speed', baseCost: 40, growth: 1.18, max: 10 },
+  { id: 'conveyor', tab: 'front', title: 'Rework Line', description: '+10% rework and transfer speed', baseCost: 45, growth: 1.18, max: 10 },
+  { id: 'calibration-speed', tab: 'front', title: 'Calibration Speed', description: '+12% calibration speed', baseCost: 50, growth: 1.18, max: 10 },
+  { id: 'slots-diagnostics', tab: 'front', title: 'Diagnostics Bench', description: '+1 service slot', baseCost: 100, growth: 2.2, max: 3 },
+  { id: 'slots-rework', tab: 'front', title: 'Rework Bench', description: '+1 service slot', baseCost: 120, growth: 2.2, max: 3 },
+  { id: 'slots-calibration', tab: 'front', title: 'Calibration Bench', description: '+1 service slot', baseCost: 140, growth: 2.2, max: 3 },
+  { id: 'revenue-unit', tab: 'front', title: 'Revenue / Unit', description: '+16% payment per service', baseCost: 65, growth: 1.19, max: 10 },
+  { id: 'facility-revenue', tab: 'front', title: 'Facility Revenue', description: '+15% payment per service', baseCost: 60, growth: 1.19, max: 10 },
+  { id: 'instant-fix', tab: 'front', title: 'Instant Fix Chance', description: '+2% chance a station finishes at once', baseCost: 100, growth: 1.22, max: 5 },
+  { id: 'batch-capacity', tab: 'transport', title: 'Waiting & Cargo', description: '+2 waiting seats, +1 bus seat', baseCost: 55, growth: 1.2, max: 10 },
+  { id: 'dispatch-speed', tab: 'transport', title: 'Dispatch Speed', description: '+12% final QA, boarding and bus speed', baseCost: 75, growth: 1.18, max: 10 },
+  { id: 'slots-qa', tab: 'transport', title: 'QA Gate Lanes', description: '+1 final gate slot', baseCost: 160, growth: 2.2, max: 3 },
+  { id: 'lot-bonus', tab: 'transport', title: 'Delivery Bonus', description: '+20% delivery reward', baseCost: 90, growth: 1.2, max: 10 },
+  { id: 'side-chance', tab: 'rooms', title: 'Service Upsell', description: '+3 points side-room visit chance', baseCost: 120, growth: 1.3, max: 5 },
+  { id: 'side-value', tab: 'rooms', title: 'Premium Services', description: '+15% side-room spending', baseCost: 150, growth: 1.22, max: 10 },
+  { id: 'side-speed', tab: 'rooms', title: 'Specialist Speed', description: '+10% side-room speed', baseCost: 130, growth: 1.22, max: 5 },
+  { id: 'side-slots', tab: 'rooms', title: 'Room Capacity', description: '+1 slot in every open room', baseCost: 200, growth: 2.2, max: 3 }
 ];
+
+/** A facility is complete once every upgrade is maxed and every side room is open. */
+export const isFacilityMaxed = (levels: Record<string, number>) =>
+  FLOW_UPGRADES.every(item => (levels[item.id] || 0) >= item.max) && SIDE_ROOMS.every(room => (levels[room.id] || 0) > 0);
+
+/** Tunes how long a floor takes to max out in active play. */
+const COST_SCALE = 0.25;
+/** Prices grow with the facility's own income, so every new floor is a fresh climb. */
+export const flowCost = (game: GameState, item: FlowUpgrade, level = game.upgradeLevels[item.id] || 0) =>
+  upgradeCost(item.baseCost * COST_SCALE * facilityScale(game.activeFacilityId), item.growth, level);
+export const roomPrice = (game: GameState, room: (typeof SIDE_ROOMS)[number]) =>
+  Math.floor(room.price * facilityScale(game.activeFacilityId));
+
+/** Places in the line at the bus stop. */
+export const BUS_LINE = 10;
 
 /** Side-room upgrades do nothing until a room is open, so they stay unavailable until then. */
 export const needsRoom = (id: string, levels: Record<string, number>) =>
@@ -52,6 +67,7 @@ export type FlowStats = {
   waitingSlots: number;
   truckSlots: number;
   truckSeconds: number;
+  boardSeconds: number;
   unitValue: number;
   deliveryShare: number;
   instantChance: number;
@@ -81,9 +97,10 @@ export function deriveStats(game: GameState, now: number): FlowStats {
     travelSeconds: 1.5 / ((1 + up('conveyor') * 0.10) * global),
     waitingSlots: Math.min(40, Math.ceil((8 + up('batch-capacity') * 2) * extra)),
     truckSlots: Math.min(40, Math.ceil((6 + up('batch-capacity') + rd('auto-jigs')) * extra)),
-    truckSeconds: 4 / (dispatch * global),
+    truckSeconds: 6 / (dispatch * global),
+    boardSeconds: 0.6 / (dispatch * global),
     unitValue: incomePerMinute(game, now) / REFERENCE_UNITS_PER_MIN,
-    deliveryShare: 0.1 * (1 + up('lot-bonus') * 0.2) * (1 + rd('batch-yield') * 0.1),
+    deliveryShare: 0.1 * (1 + up('lot-bonus') * 0.2) * (1 + rd('batch-yield') * 0.1) * (game.patentNodes.includes('offline-cap') ? 1.25 : 1),
     instantChance: Math.min(0.5, up('instant-fix') * 0.02),
     roomChance: Math.min(0.8, 0.2 + up('side-chance') * 0.03),
     rooms: SIDE_ROOMS.map(room => ({
@@ -101,7 +118,7 @@ export function estimatedIncomePerMinute(game: GameState, now: number): number {
   const perMinute = Math.min(
     60 / s.spawnSeconds,
     ...s.seconds.map((seconds, i) => 60 * s.slots[i] / (seconds * (1 - s.instantChance) + 0.25 * s.instantChance)),
-    60 * s.truckSlots / (s.truckSeconds + s.truckSlots * s.seconds[3] / s.slots[3])
+    60 * s.truckSlots / (s.truckSeconds + s.truckSlots * Math.max(s.boardSeconds, s.seconds[3] / s.slots[3]))
   );
   const open = s.rooms.filter(room => room.open);
   const roomIncome = open.reduce((sum, room) => sum + s.unitValue * room.value

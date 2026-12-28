@@ -1,3 +1,12 @@
+## 2026-12-28 — Fresh floors, batch bus, no passive income
+
+- Nothing is earned while closed, hidden, or idle: the factory pauses after one minute without input. Welcome Back pay is removed. Earnings an older save was holding are paid once by the v14 migration.
+- Each facility has its own plan arrangement, colours, equipment, upgrades and rooms. The next one needs the previous facility maxed; each maxed facility adds +10% earnings.
+- Finished units line up and board a bus one at a time. It leaves when full. Waiting & Cargo now adds waiting seats and bus seats.
+- Mastery removed and refunded (save schema v14). Free players get three boosts a day with a ten-minute wait; No Ads keeps five instant claims.
+- Balance: a scripted greedy play-through maxes the first facility in about 40 minutes and later ones in about 50–65. Not yet judged by hand play.
+- Ran: typecheck, `npm run test:systems` (51 systems, 20 flow), Expo Web export, headless Chrome click-through. The reported idle laptop crash was not reproduced. No device test.
+
 ## 2026-12-26 — Expo Web run and save fixes
 
 - Added the Expo Web packages. Fixed oversized artwork on web, the boost row overflowing narrow screens, unreadable disabled button text and wrapped roster cards.

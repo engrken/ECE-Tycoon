@@ -156,7 +156,7 @@ This first tester release is for **offline core-gameplay and usability feedback*
 - [ ] **Team and equipment:** Inspect engineer profiles, assign an engineer, inspect equipment, and verify the roster/boost display.
 - [ ] **Recruitment:** Try Basic engineer and equipment pulls. Confirm the revealed item enters the collection and the displayed rarity rates are visible.
 - [ ] **Tasks and daily rewards:** Make progress toward tasks, claim a completed task, and claim the daily login reward once.
-- [ ] **Offline earnings:** Close or background the app, return later, and verify the Welcome Back earnings calculation and claim flow.
+- [ ] **No passive income:** Close, background, or leave the game untouched for a minute. Return and confirm Credits have not grown.
 - [ ] **Monetization fail-closed behavior:** Confirm reward buttons and shop purchase controls are disabled and never show a fake countdown, fake price, fake receipt, or locally granted item.
 - [ ] **Audio and haptics:** Use Test Sound, adjust volume/mute, and toggle haptics.
 - [ ] **Local save persistence:** Play, close, and reopen. Confirm progress persists.
@@ -253,14 +253,13 @@ Until the list above is passed, monetization must remain visibly unavailable and
 - [ ] Career XP never advances beyond level 10,000; capped XP remains below the next threshold and saves successfully.
 - [ ] Career-level rewards are unchanged below the ceiling: +1 Gem and 80 Credits multiplied by the newly reached level for each level gained.
 - [ ] Imported finite numeric values above Number.MAX_SAFE_INTEGER and integer counters beyond the safe range are rejected.
-- [ ] The compounding mastery-income multiplier remains finite at the maximum allowed imported upgrade/research levels, while normal ranks retain the existing 1.01× formula.
 
 ## Additional monetization integrity checks
 
 - [ ] A schema-v10 save containing local purchase flags migrates to schema v11 with no mock purchase ownership.
 - [ ] A schema-v11 JSON file that adds purchase flags manually is normalized so that no local perk becomes a paid entitlement.
 - [ ] The Shop shows no fake price, TEST PURCHASE button, or local purchase success.
-- [ ] Rewarded actions show no simulated countdown and grant no reward or doubled offline credits.
+- [ ] Rewarded actions show no simulated countdown and grant no reward.
 - [ ] Restore Purchases remains disabled until the real Play Billing restore/verification path is configured.
 - [ ] Core gameplay, gem-paid recruitment, daily tasks, daily login rewards, and local save persistence remain functional independently of monetization.
 - [ ] The app does not apply the retired mock Double Income or Master Engineers purchase multipliers.

@@ -3,9 +3,11 @@ import { FLOOR_UPGRADES, RD_UPGRADES } from '../../data/upgrades';
 import { ENGINEERS } from '../../data/engineers';
 import { DAILY_TASKS } from '../../data/tasks';
 import { COUNTRY_CAMPAIGNS, INITIAL_COUNTRY_ID } from '../../data/countries';
-import type { CountryCampaignProgress, GameState } from '../../types/game';
+import type { CountryCampaignProgress, FacilityState, GameState } from '../../types/game';
 import type { FlowState } from '../../engine/flow/types';
 import { isFlowState } from '../../engine/flow/validate';
+import { FLOW_UPGRADES } from '../../engine/flow/config';
+import { upgradeCost } from '../../engine/economy';
 import { AD_FREE_DAILY_REWARD_LIMIT, FREE_REWARDED_AD_DAILY_LIMIT } from '../../engine/monetization';
 import { batchCapacity } from '../../engine/prestige';
 import { MAX_CAREER_LEVEL, xpForNextLevel } from '../../engine/progression';
@@ -23,7 +25,7 @@ const defaults: GameState = {
   dailyRewardClaimed: 0, dailyRewardStreak: 0, lastDailyClaimAt: 0, dailyEngineerPulls: 0,
   dailyEquipmentPulls: 0, dailyPullResetDate: '', totalUpgradesPurchased: 0,
   totalResearchPurchased: 0, totalFacilityUnlocks: 0,
-  patentNodes: [], settings: { music: 55, sounds: 75, mute: false, haptics: true, unitPaths: true },
+  facilityStates: {}, patentNodes: [], settings: { music: 55, sounds: 75, mute: false, haptics: true, unitPaths: true },
   lastSeenContentVersion: '', tutorialCompleted: false
 };
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -37,6 +39,14 @@ const asNonNegativeIntRecord = (value: unknown, maximum = MAX_SAVE_PROGRESSION_L
   }
   return result;
 };
+function normalizeFacilityStates(value: unknown): Record<string, FacilityState> {
+  const result: Record<string, FacilityState> = {};
+  for (const [id, item] of Object.entries(asRecord(value))) {
+    const record = asRecord(item);
+    result[id] = { upgradeLevels: asNonNegativeIntRecord(record.upgradeLevels), flow: normalizeFlow(record.flow) };
+  }
+  return result;
+}
 /** A damaged factory snapshot restarts the line; it never blocks loading a player's progress. */
 function normalizeFlow(value: unknown): FlowState | undefined {
   return isFlowState(value) ? value : undefined;
@@ -63,6 +73,7 @@ function normalizeCountryCampaign(value: unknown): CountryCampaignProgress | nul
     activeFacilityId,
     upgradeLevels: asNonNegativeIntRecord(record.upgradeLevels),
     rdLevels: asNonNegativeIntRecord(record.rdLevels),
+    facilityStates: normalizeFacilityStates(record.facilityStates),
     boostEndsAt: record.boostEndsAt as number,
     speedBoostEndsAt: record.speedBoostEndsAt as number,
     batchProgress: record.batchProgress as number,
@@ -203,6 +214,51 @@ function migrateV12ToV13(source: Record<string, unknown>): Record<string, unknow
   return { ...source, countryCampaigns: campaigns, batchProgress: 0, flow: undefined, saveVersion: 13 };
 }
 
+/**
+ * v14 removes mastery and lowers upgrade limits. Levels past a new limit are refunded at the
+ * price paid for them, and shards (including those spent on engineer mastery) become Gems.
+ */
+function refundOverLimit(record: Record<string, unknown>): Record<string, unknown> {
+  let refund = 0;
+  const trim = (value: unknown, items: { id: string; baseCost: number; growth: number; max: number }[]) => {
+    const levels = asNonNegativeIntRecord(value);
+    for (const item of items) {
+      const owned = levels[item.id] || 0;
+      for (let level = item.max; level < owned && refund < Number.MAX_SAFE_INTEGER; level += 1) {
+        refund += upgradeCost(item.baseCost, item.growth, level);
+      }
+      if (owned > item.max) levels[item.id] = item.max;
+    }
+    return levels;
+  };
+  const upgradeLevels = trim(record.upgradeLevels, FLOW_UPGRADES);
+  const rdLevels = trim(record.rdLevels, RD_UPGRADES);
+  const credits = typeof record.credits === 'number' ? record.credits : 0;
+  return { ...record, upgradeLevels, rdLevels, facilityStates: {},
+    credits: refund ? Math.min(Number.MAX_SAFE_INTEGER, credits + refund) : record.credits };
+}
+/** Earnings an older version was still holding for the player are added to the balance once. */
+function payHeldOffline(source: Record<string, unknown>) {
+  const held = Math.floor(Number(source.pendingOfflineCredits)) || 0;
+  const add = (value: unknown) => Math.min(Number.MAX_SAFE_INTEGER, (Number(value) || 0) + Math.max(0, held));
+  return held > 0 ? { credits: add(source.credits), runLifetimeCredits: add(source.runLifetimeCredits), pendingOfflineCredits: 0, pendingOfflineMs: 0 } : {};
+}
+
+function migrateV13ToV14(source: Record<string, unknown>): Record<string, unknown> {
+  const spent = Object.values(asNonNegativeIntRecord(source.engineerMastery))
+    .reduce((sum, rank) => sum + rank * (rank + 2), 0); // 3 + 5 + 7 ... shards
+  const shards = typeof source.wildcardShards === 'number' && source.wildcardShards > 0 ? source.wildcardShards : 0;
+  const gems = typeof source.gems === 'number' ? source.gems : defaults.gems;
+  const campaigns: Record<string, unknown> = {};
+  for (const [countryId, value] of Object.entries(asRecord(source.countryCampaigns))) {
+    campaigns[countryId] = refundOverLimit(asRecord(value));
+  }
+  const refunded = refundOverLimit({ ...source, credits: source.credits ?? defaults.credits });
+  return { ...refunded, countryCampaigns: campaigns,
+    gems: Math.min(Number.MAX_SAFE_INTEGER, gems + shards + spent), wildcardShards: 0, engineerMastery: {},
+    ...payHeldOffline(refunded), saveVersion: 14 };
+}
+
 export function migrateSave(raw: unknown): GameState {
   const isFreshSave = raw == null;
   const old = raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -227,6 +283,7 @@ export function migrateSave(raw: unknown): GameState {
     else if (version === 10) migrated = migrateV10ToV11(migrated);
     else if (version === 11) migrated = migrateV11ToV12(migrated);
     else if (version === 12) migrated = migrateV12ToV13(migrated);
+    else if (version === 13 && !isFreshSave) migrated = migrateV13ToV14(migrated);
   }
   const floorIds = Object.values(FLOOR_UPGRADES).flat().map(item => item.id);
   const rdIds = RD_UPGRADES.map(item => item.id);
@@ -261,6 +318,7 @@ export function migrateSave(raw: unknown): GameState {
   current.unlockedFacilityIds = [...new Set(current.unlockedFacilityIds.map(id => aliases[String(id)] || String(id)))];
   if (!current.unlockedFacilityIds.includes('garage-bench')) current.unlockedFacilityIds.unshift('garage-bench');
   if (!current.unlockedFacilityIds.includes(current.activeFacilityId)) current.activeFacilityId = current.unlockedFacilityIds[0] || 'garage-bench';
+  current.facilityStates = normalizeFacilityStates(current.facilityStates);
   const preservedCampaigns: Record<string, CountryCampaignProgress> = {};
   for (const [countryId, value] of Object.entries(asRecord(current.countryCampaigns))) {
     if (!/^[a-z0-9-]{2,64}$/.test(countryId)) continue;
@@ -276,6 +334,7 @@ export function migrateSave(raw: unknown): GameState {
     activeFacilityId: current.activeFacilityId,
     upgradeLevels: { ...current.upgradeLevels },
     rdLevels: { ...current.rdLevels },
+    facilityStates: current.facilityStates,
     boostEndsAt: current.boostEndsAt,
     speedBoostEndsAt: current.speedBoostEndsAt,
     batchProgress: current.batchProgress,

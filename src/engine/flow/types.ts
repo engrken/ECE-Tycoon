@@ -1,6 +1,6 @@
 /** Stations in route order: diagnostics, rework, calibration (checkpoint), final QA (gate). */
 export type StationIndex = 0 | 1 | 2 | 3;
-export type UnitStage = 'q0' | 's0' | 'q1' | 's1' | 'q2' | 's2' | 'room' | 'wait' | 'gate';
+export type UnitStage = 'q0' | 's0' | 'q1' | 's1' | 'q2' | 's2' | 'room' | 'wait' | 'gate' | 'bus';
 export type FlowUnit = {
   id: number;
   stage: UnitStage;
