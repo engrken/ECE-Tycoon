@@ -653,6 +653,16 @@ test('No Ads remains a planned Play product and local save flags never grant own
   assert.match(offer.detail, /five shared instant claims per day/);
   assert.doesNotMatch(offer.detail, /offline/i);
 });
+test('boosts add five minutes and stop at twenty', () => {
+  const { canExtendBoost, extendBoost } = monetizationModule;
+  const now = 1_000_000;
+  let endsAt = 0, claims = 0;
+  while (canExtendBoost(endsAt, now)) { endsAt = extendBoost(endsAt, now); claims += 1; }
+  assert.equal(claims, 4);
+  assert.equal(endsAt - now, 20 * 60_000);
+  assert.equal(canExtendBoost(endsAt, now + 5 * 60_000 - 1), false);
+  assert.equal(canExtendBoost(endsAt, now + 5 * 60_000), true);
+});
 test('No Ads replacement rewards have a five-claim daily cap', () => {
   assert.equal(monetizationModule.canClaimAdFreeReward(0), true);
   assert.equal(monetizationModule.canClaimAdFreeReward(4), true);

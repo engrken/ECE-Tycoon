@@ -1,3 +1,7 @@
+## 2026-12-28 — Ad-gated boosts
+
+- Speed ×2 and Income ×2 give 5 minutes a claim, up to 20 minutes each. Free players must finish a rewarded ad; No Ads owners claim without one. No ad provider is connected yet, so free players' buttons are disabled.
+
 ## 2026-12-28 — Own rooms per facility, fixed slots, higher prices
 
 - All 45 side rooms are distinct (`src/data/rooms.ts`); only the RF Chamber has RF tuning. Save keys are unchanged.

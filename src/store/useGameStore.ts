@@ -1,5 +1,5 @@
-import { canStartRewardedAd } from '../engine/monetization';
-import { ENABLE_REWARDED_ADS } from '../lib/config';
+import { canExtendBoost, extendBoost } from '../engine/monetization';
+import { adService } from '../lib/adapters/ads';
 import { maxedFacilities } from '../engine/economy';
 import { flowCost, roomPrice } from '../engine/flow/config';
 import { create } from 'zustand';
@@ -33,11 +33,11 @@ type Store = {
   resumeFromBackground: () => void; buyUpgrade: (id: string, group: string) => boolean;
   buyRd: (id: string) => boolean; buyPatentNode: (id: string) => boolean; unlockFacility: (id: string) => boolean; selectFacility: (id: string) => void; activateCountry: (countryId: string) => boolean;
   recordRewardedAd: (now: number) => boolean; applyVerifiedEntitlements: (perks: string[]) => Promise<void>;
-  claimAdFreeReward: (kind: 'income'|'speed'|'gem'|'engineer'|'equipment') => string | null;
+  claimAdFreeReward: (kind: 'gem'|'engineer'|'equipment') => string | null;
   claimTask: (taskId: string) => boolean; assignBest: () => void;
   pullEngineer: (gemCost: number, premium?: boolean) => string;
   pullEquipment: (gemCost: number, premium?: boolean) => string;
-  applyBoost: (kind: 'income'|'speed') => void; addXp: (xp: number) => void; claimDaily: () => void;
+  claimBoost: (kind: 'income'|'speed') => Promise<string>; addXp: (xp: number) => void; claimDaily: () => void;
   updateSettings: (patch: Partial<GameState['settings']>) => void;
   tapeOut: () => number; completeTutorial: () => void; reset: () => Promise<void>; replace: (game: GameState) => void;
 };
@@ -199,32 +199,41 @@ export const useGameStore = create<Store>((set, get) => ({
     set({ game: next });
     await persistSave(next);
   },
+  // Without No Ads the five minutes are only granted once an ad has been watched to the end.
+  claimBoost: async (kind) => {
+    const field = kind === 'income' ? 'boostEndsAt' : 'speedBoostEndsAt';
+    const name = kind === 'income' ? 'Income ×2' : 'Speed ×2';
+    const full = `${name} is full. You can add 5 minutes once it drops to 15.`;
+    if (!canExtendBoost(get().game[field], Date.now())) return full;
+    if (!get().game.ownedPerks.includes('no-forced-ads')) {
+      try {
+        const result = await adService.showRewarded(() => undefined);
+        if (!result.completed) return 'The ad was not finished, so no boost was added.';
+      } catch {
+        return 'Ads are not available yet. No ad was shown.';
+      }
+    }
+    const game = get().game, now = Date.now();
+    if (!canExtendBoost(game[field], now)) return full;
+    const next = { ...game, [field]: extendBoost(game[field], now) };
+    set({ game: next });
+    save(next);
+    return `${name} · 5 minutes added`;
+  },
   claimAdFreeReward: (kind) => {
     const current = get().game;
     const game = resetDaily(current);
     const paid = game.ownedPerks.includes('no-forced-ads');
-    // Without No Ads: boosts only, fewer a day and with a wait between them.
-    const allowed = paid ? canClaimAdFreeReward(game.dailyAdFreeClaims)
-      : !ENABLE_REWARDED_ADS && (kind === 'income' || kind === 'speed')
-        && canStartRewardedAd(game.dailyRewardedAdsShown, game.lastRewardedAdAt, Date.now());
-    if (!allowed) {
+    if (!paid || !canClaimAdFreeReward(game.dailyAdFreeClaims)) {
       if (game !== current) set({ game });
       return null;
     }
 
     const now = Date.now();
-    let next: GameState = paid
-      ? { ...game, dailyAdFreeClaims: addWithinSafeRange(game.dailyAdFreeClaims, 1, AD_FREE_DAILY_REWARD_LIMIT) }
-      : { ...game, dailyRewardedAdsShown: game.dailyRewardedAdsShown + 1, lastRewardedAdAt: now };
+    let next: GameState = { ...game, dailyAdFreeClaims: addWithinSafeRange(game.dailyAdFreeClaims, 1, AD_FREE_DAILY_REWARD_LIMIT) };
     let message: string;
 
-    if (kind === 'income') {
-      next = { ...next, boostEndsAt: Math.max(now, game.boostEndsAt) + 120_000 };
-      message = '2-minute double-income boost activated';
-    } else if (kind === 'speed') {
-      next = { ...next, speedBoostEndsAt: Math.max(now, game.speedBoostEndsAt) + 120_000 };
-      message = '2-minute double-speed boost activated';
-    } else if (kind === 'gem') {
+    if (kind === 'gem') {
       next = { ...next, gems: addWithinSafeRange(game.gems, 5) };
       message = '+5 Gems claimed';
     } else if (kind === 'engineer') {
@@ -333,9 +342,6 @@ export const useGameStore = create<Store>((set, get) => ({
     else set({ game: addXp({ ...base, equipmentIds: [...base.equipmentIds, item.id] }, 20) });
     return item.name;
   },
-  applyBoost: (kind) => set(({ game }) => ({ game: kind === 'income' ?
-    { ...game, boostEndsAt: Math.max(Date.now(), game.boostEndsAt) + 120000 } :
-    { ...game, speedBoostEndsAt: Math.max(Date.now(), game.speedBoostEndsAt) + 120000 } })),
   addXp: (amount) => set(({ game }) => ({ game: addXp(game, amount) })),
   claimDaily: () => set(({ game }) => {
     const now = Date.now(); if (game.lastDailyClaimAt && new Date(game.lastDailyClaimAt).toDateString() === new Date(now).toDateString()) return { game };
@@ -377,7 +383,7 @@ export const useGameStore = create<Store>((set, get) => ({
 
 // Spending, rewards and choices are saved at once. A tick or checkpoint may never come if the app is killed.
 const SAVED_ACTIONS = ['buyUpgrade', 'buyRd', 'buyPatentNode', 'unlockFacility', 'selectFacility', 'pullEngineer',
-  'pullEquipment', 'assignBest', 'claimTask', 'claimDaily', 'applyBoost', 'updateSettings', 'replace'] as const;
+  'pullEquipment', 'assignBest', 'claimTask', 'claimDaily', 'updateSettings', 'replace'] as const;
 const savedAfter = <A extends unknown[], R>(action: (...args: A) => R) => (...args: A): R => {
   const before = useGameStore.getState().game;
   const result = action(...args);

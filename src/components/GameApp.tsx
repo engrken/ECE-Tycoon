@@ -33,7 +33,7 @@ import { compact, peso, pluralize } from '../engine/format';
 import { rankForLevel, xpForNextLevel } from '../engine/progression';
 import { engineerPower } from '../engine/mastery';
 import { maxedFacilities, MAXED_FACILITY_BONUS } from '../engine/economy';
-import { canStartRewardedAd, rewardedAdCooldownRemainingMs, rewardedAdsRemaining, FREE_REWARDED_AD_DAILY_LIMIT } from '../engine/monetization';
+import { canExtendBoost } from '../engine/monetization';
 import { MAX_SAVE_PROGRESSION_LEVEL } from '../engine/safeNumbers';
 import { dailyLoginReward } from '../engine/rewards';
 import { gameAudio } from '../lib/adapters/audio';
@@ -124,16 +124,12 @@ export function GameApp(){
   const hasNoAdsEntitlement=game.ownedPerks.includes('no-forced-ads');
   const noAdsClaimsRemaining=adFreeRewardsRemaining(game.dailyAdFreeClaims);
   const canClaimAdFreeReward=hasNoAdsEntitlement&&noAdsClaimsRemaining>0;
-  const freeBoostsLeft=rewardedAdsRemaining(game.dailyRewardedAdsShown);
-  const freeBoostWait=Math.ceil(rewardedAdCooldownRemainingMs(game.lastRewardedAdAt,Date.now())/1000);
-  const canClaimBoost=hasNoAdsEntitlement?canClaimAdFreeReward:!ENABLE_REWARDED_ADS&&canStartRewardedAd(game.dailyRewardedAdsShown,game.lastRewardedAdAt,Date.now());
-  const boostLabel=hasNoAdsEntitlement?`CLAIM ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`
-    :!freeBoostsLeft?'TOMORROW':freeBoostWait?`IN ${Math.floor(freeBoostWait/60)}:${String(freeBoostWait%60).padStart(2,'0')}`:`FREE ${freeBoostsLeft}/${FREE_REWARDED_AD_DAILY_LIMIT}`;
+  // Ads need a rewarded ad provider; until one is set up, free players cannot claim.
+  const boostReady=hasNoAdsEntitlement||ENABLE_REWARDED_ADS;
   const rewardPolicyLabel=hasNoAdsEntitlement
-    ? noAdsClaimsRemaining>0
-      ? `NO ADS ACTIVE · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} SHARED INSTANT CLAIMS LEFT TODAY`
-      : 'NO ADS ACTIVE · DAILY CLAIMS USED · RESETS AT MIDNIGHT'
-    : `${freeBoostsLeft}/${FREE_REWARDED_AD_DAILY_LIMIT} FREE BOOSTS LEFT TODAY · NO ADS ARE SHOWN`;
+    ? `NO ADS ACTIVE · BOOSTS NEED NO AD · ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT} OTHER INSTANT CLAIMS LEFT TODAY`
+    : ENABLE_REWARDED_ADS ? 'WATCH AN AD FOR 5 MINUTES OF A BOOST · 20 MINUTES AT MOST'
+    : 'BOOSTS NEED AN AD OR NO ADS · ADS ARE NOT AVAILABLE YET';
   const active=FACILITIES.find(f=>f.id===game.activeFacilityId)||FACILITIES[0];
   const activeCountry=getCountryCampaign(game.activeCountryId);
   const taskProgress=(id:string)=>id==='dispatch'?game.dailyDispatches:id==='inspect'?game.dailyBoardsInspected:id==='play'?Math.floor(game.dailyPlaySeconds/60):id==='upgrade'?game.dailyUpgradeCount:id==='research'?game.dailyResearchCount:game.dailyCollectionCount;
@@ -313,29 +309,36 @@ export function GameApp(){
   useEffect(()=>{if(modal&&!previousModal.current)gameAudio.play('ui_modal_open');else if(!modal&&previousModal.current)gameAudio.play('ui_modal_close');previousModal.current=modal;},[modal]);
   useEffect(()=>{const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(modal){setModal(null);return true;}if(tab!=='floor'){setTab('floor');return true;}Alert.alert('Exit Bench to Fab?','Progress is saved automatically.',[{text:'Stay',style:'cancel'},{text:'Exit',style:'destructive',onPress:()=>void persistSave(useGameStore.getState().game)}]);return true;});return()=>sub.remove();},[modal,tab]);
 
-  const reward=(kind:'income'|'speed'|'gem'|'engineer'|'equipment')=>{
+  const reward=(kind:'gem'|'engineer'|'equipment')=>{
     const result=useGameStore.getState().claimAdFreeReward(kind);
-    if(!result){
-      notify(hasNoAdsEntitlement?'Your five No Ads claims have been used for today.':'No free boost is ready yet.');
-      return;
-    }
+    if(!result){notify('Your five No Ads claims have been used for today.');return;}
     gameAudio.play('task_claim');
     const remaining=adFreeRewardsRemaining(useGameStore.getState().game.dailyAdFreeClaims);
-    notify(hasNoAdsEntitlement?result+' · '+remaining+'/'+AD_FREE_DAILY_REWARD_LIMIT+' No Ads claims left today':result);
+    notify(result+' · '+remaining+'/'+AD_FREE_DAILY_REWARD_LIMIT+' No Ads claims left today');
+  };
+  const claimBoost=(kind:'income'|'speed')=>{
+    void useGameStore.getState().claimBoost(kind).then(message=>{if(message.endsWith('added'))gameAudio.play('task_claim');notify(message);});
+  };
+  const boostButton=(kind:'income'|'speed')=>{
+    const endsAt=kind==='income'?game.boostEndsAt:game.speedBoostEndsAt;
+    const left=Math.max(0,Math.ceil((endsAt-Date.now())/1000));
+    const clock=left?`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:'';
+    const room=canExtendBoost(endsAt,Date.now());
+    const action=!room?'FULL':hasNoAdsEntitlement?'+5 MIN':ENABLE_REWARDED_ADS?'AD +5 MIN':'ADS SOON';
+    return <View style={{flex:1}}><Btn title={`${kind==='income'?'INCOME':'SPEED'} ×2 · ${clock?clock+' · ':''}${action}`} disabled={!boostReady||!room}
+      kind={kind==='income'?'green':undefined} icon={kind==='income'?ARTWORK.ui.boostIncome:ARTWORK.ui.boostSpeed} onPress={()=>claimBoost(kind)}/></View>;
   };
 
   const floor=()=>{
     const production=FACILITY_PRODUCTION[active.id]||FACILITY_PRODUCTION['garage-bench'];
-    const boostClock=(endsAt:number)=>{const remaining=Math.max(0,Math.ceil((endsAt-Date.now())/1000));return remaining?`${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`:'';};
-    const speedTimer=boostClock(game.speedBoostEndsAt),incomeTimer=boostClock(game.boostEndsAt);
     return <View style={{flex:1,flexDirection:wide?'row':'column',gap:8,paddingHorizontal:10,paddingBottom:6}}>
       <ScrollView style={{flex:wide?3:1}} contentContainerStyle={{gap:8,paddingBottom:12}} onLayout={event=>setMapHeight(event.nativeEvent.layout.height)}>
         <ProductionMap viewHeight={mapHeight} facility={active} game={game} summary={lastSummary} sector={active.sector} intakeLabel={production.intakeLabel} reduceMotion={reduceMotion||!game.settings.unitPaths}
           onUnlockRoom={id=>{if(useGameStore.getState().unlockRoom(id)){gameAudio.play('upgrade_buy');notify('Side room opened');}}}/>
       <View style={[S.row,{alignItems:'stretch'}]}>
-        {hasNoAdsEntitlement&&<View style={{flex:1}}><Btn title={`+5 CORES · ${boostLabel}`} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={!canClaimAdFreeReward} onPress={()=>reward('gem')}/></View>}
-        <View style={{flex:1}}><Btn title={speedTimer?`SPEED ×2 · ${speedTimer}`:`SPEED ×2 · ${boostLabel}`} disabled={!canClaimBoost} icon={ARTWORK.ui.boostSpeed} onPress={()=>reward('speed')}/></View>
-        <View style={{flex:1}}><Btn title={incomeTimer?`INCOME ×2 · ${incomeTimer}`:`INCOME ×2 · ${boostLabel}`} disabled={!canClaimBoost} kind="green" icon={ARTWORK.ui.boostIncome} onPress={()=>reward('income')}/></View>
+        {hasNoAdsEntitlement&&<View style={{flex:1}}><Btn title={`+5 CORES · CLAIM ${noAdsClaimsRemaining}/${AD_FREE_DAILY_REWARD_LIMIT}`} kind="soft" icon={ARTWORK.ui.boostBonus} disabled={!canClaimAdFreeReward} onPress={()=>reward('gem')}/></View>}
+        {boostButton('speed')}
+        {boostButton('income')}
       </View>
       </ScrollView>
       <View style={wide?{flex:2}:{height:156}}>
